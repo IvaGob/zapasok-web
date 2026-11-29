@@ -263,12 +263,26 @@ def verify(task, done, directory, cfg, env):
     return n
 
 
-def play():
-    file = SDD / 'sounds/task-complete.wav'
-    player = shutil.which('paplay') or shutil.which('aplay')
-    if player and file.is_file():
-        try: subprocess.run([player, str(file)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
-        except (OSError, subprocess.TimeoutExpired): pass
+def play(event='task-complete'):
+    # Audio is optional: a missing player, file or audio server never fails a task.
+    file = SDD / 'sounds' / f'{event}.wav'
+    if not file.is_file(): return
+    for name in ('paplay', 'aplay'):
+        player = shutil.which(name)
+        if player:
+            try:
+                result = subprocess.run([player, str(file)], stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL, timeout=5, check=False)
+                if result.returncode == 0: return
+            except (OSError, subprocess.TimeoutExpired): pass
+
+
+def stop_sound(error):
+    message = str(error)
+    if message.startswith('NEEDS_APPROVAL:'): return 'needs-approval'
+    if message.startswith('BLOCKED:'): return 'blocked'
+    return 'task-failed'
+
 
 
 def append_progress(path, text):
@@ -283,7 +297,17 @@ def main():
     ap.add_argument('--allow-network', action='store_true', help='opt in to Codex developer sandbox network access')
     ap.add_argument('--max-retries', type=int, default=1, help='additional attempts per task (0–3)')
     ap.add_argument('--resume', action='store_true', help='resume dirty failed task after inspecting its changes')
+    decision_group = ap.add_mutually_exclusive_group()
+    decision_group.add_argument('--approve', metavar='TASK', help='record a human approval for the current task')
+    decision_group.add_argument('--feedback', metavar='TASK', help='record a human request for changes to the current task')
+    ap.add_argument('--reason', help='exact scope of approval or requested changes')
     args = ap.parse_args(); cfg = json.loads(CONFIG.read_text()); feature = args.feature or cfg['feature']
+    decision_task = args.approve or args.feedback
+    if decision_task:
+        if not args.reason or not args.reason.strip(): ap.error('provide --reason with a human decision')
+        if args.status or args.dry_run or args.all or args.iterations != 1 or not args.resume:
+            ap.error('human decisions require --resume --iterations 1 (no --all/status/dry-run)')
+    elif args.reason is not None: ap.error('--reason requires --approve or --feedback')
     if feature != cfg['feature']: raise Stop('This verification profile only supports the configured foundation feature.')
     if not 0 <= args.max_retries <= 3 or not 1 <= args.iterations <= 30: ap.error('iterations 1–30; retries 0–3')
     taskfile = ROOT / 'specs' / feature / 'tasks.md'; progress = taskfile.parent / 'progress.md'
@@ -308,7 +332,9 @@ def main():
     if git('branch', '--show-current') in ('', 'master', 'main'): raise Stop('Create/switch to a feature branch first.')
     if git('rev-parse', '--show-toplevel') != str(ROOT): raise Stop('Repository root mismatch')
     if pending[0].human or pending[0].id in cfg['human_tasks']:
-        print('[NEEDS_APPROVAL] Human must adopt T018 baselines, record evidence and commit manually.'); return 3
+        print('[NEEDS_APPROVAL] Human must adopt T018 baselines, record evidence and commit manually.', flush=True)
+        if not args.silent: play('needs-approval')
+        return 3
     for exe, expected in [('node', cfg['node']), ('npm', cfg['npm'])]:
         got = subprocess.check_output([exe, '--version'], text=True).strip()
         if got != expected: raise Stop(f'{exe}: expected {expected}, got {got}')
@@ -329,27 +355,48 @@ def main():
             if not (ROOT / 'tests/visual/baselines' / name).is_file():
                 raise Stop(f'T018 baseline missing: {name}')
     baselines = baseline_snapshot(); guard(head, baselines, feature)
+    decisions_path = SDD / 'logs' / 'human-decisions.json'
+    decisions = json.loads(decisions_path.read_text()) if decisions_path.exists() else {}
+    if decision_task:
+        if decision_task != pending[0].id: raise Stop('Human decision must target the current incomplete task.')
+        if not statefile.exists() or json.loads(statefile.read_text()) != {'task': decision_task, 'head': head}:
+            raise Stop('Human decision requires matching active task and Git HEAD.')
+        decisions[decision_task] = {'head': head, 'kind': 'approval' if args.approve else 'feedback',
+                                    'reason': args.reason.strip(), 'recorded_at': stamp()}
+        tmp = decisions_path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(decisions, ensure_ascii=False, indent=2) + '\n')
+        tmp.replace(decisions_path)
     limit = min(len(tasks), 30) if args.all else args.iterations
     for task in pending[:limit]:
         if not set(task.deps) <= done: raise Stop(f'Unmet prerequisites: {task.id}')
         if task.human or task.id in cfg['human_tasks']:
-            print(f'[NEEDS_APPROVAL] {task.id} — human review required.'); return 3
+            print(f'[NEEDS_APPROVAL] {task.id} — human review required.', flush=True)
+            if not args.silent: play('needs-approval')
+            return 3
         statefile.parent.mkdir(parents=True, exist_ok=True); statefile.write_text(json.dumps({'task':task.id,'head':head}))
         original = taskfile.read_text()
         base = SDD / 'logs' / f'{task.id}-{datetime.now().strftime("%Y%m%d-%H%M%S-%f")}'
+        decision = decisions.get(task.id)
+        if decision and decision.get('head') != head: decision = None
+        decision_context = ''
+        if decision:
+            decision_context = ('\nHuman decision for this selected task (scope-limited):\n'
+                                + json.dumps(decision, ensure_ascii=False, indent=2)
+                                + '\nFollow this decision within the approved task scope. It is not a test or review waiver. '
+                                  'Do not modify approved docs or baselines. Report any remaining blockers or conflicts.\n')
         feedback = ''; success = False
         for attempt in range(args.max_retries+1):
             directory = base / f'attempt-{attempt+1}'; directory.mkdir(parents=True)
             print(f'\n=== {task.id} / attempt {attempt+1} ===', flush=True)
             try:
-                dev = codex('implement', task, feature, directory, cfg, args, env, feedback)
+                dev = codex('implement', task, feature, directory, cfg, args, env, decision_context + feedback)
                 guard(head, baselines, feature)
                 if dev['status'] in ('BLOCKED','NEEDS_APPROVAL'): raise Stop(f'{dev["status"]}: {dev["summary"]}; {directory}')
                 if dev['status'] != 'PASS': raise Failed(dev['summary'])
                 count = verify(task, done, directory, cfg, env)
                 guard(head, baselines, feature)
                 review = codex('review', task, feature, directory, cfg, args, env,
-                               f'Developer result: {directory / "implement.json"}. Independent logs: {directory}.')
+                               decision_context + f'Developer result: {directory / "implement.json"}. Independent logs: {directory}.')
                 guard(head, baselines, feature)
                 if review['status'] in ('BLOCKED','NEEDS_APPROVAL'): raise Stop(f'{review["status"]}: {review["summary"]}; {directory}')
                 if review['status'] != 'PASS': raise Failed(review['summary'])
@@ -358,11 +405,14 @@ def main():
                 guard(head, baselines, feature)
                 feedback = f'Previous attempt failed: {e}. Inspect logs in {directory}; repair only the selected task.'
                 print(f'[FAIL] {feedback}', flush=True)
+                if attempt < args.max_retries and not args.silent: play('retry')
         if not success: raise Stop(f'Retry limit reached for {task.id}. Inspect {base}; work preserved.')
         # Controller, not developer, owns progress and checkbox. No hidden completion.
         if taskfile.read_text() != original: raise Stop('Task list changed unexpectedly')
         taskfile.write_text(re.sub(rf'^- \[ \] {task.id}\b', f'- [x] {task.id}', original, count=1, flags=re.M))
         entry = f'## {task.id} — {stamp()}\n\nDeveloper: {dev["summary"]}\n\nReviewer: {review["summary"]}\n\nIndependent checks: {count} commands passed (including any expected-negative probes); see local logs.\n\nEvidence: `{directory.relative_to(ROOT)}` (local logs)\n\n' + '\n'.join(f'- {x}' for x in dev['evidence'])
+        if decision:
+            entry += '\n\nHuman decision: ' + json.dumps(decision, ensure_ascii=False)
         append_progress(progress, entry)
         # Stage the specific changed paths; never add ignored artifacts.
         paths = sorted(changes())
@@ -370,15 +420,20 @@ def main():
         subprocess.run(['git','commit','-m',f'{task.id}: {task.text.splitlines()[0].split(task.id,1)[1].strip()[:100]}'], cwd=ROOT, check=True)
         head = git('rev-parse','HEAD'); done.add(task.id); statefile.unlink(missing_ok=True)
         print(f'[TASK_DONE] {task.id}: {len(done)}/{len(tasks)}', flush=True)
-        if not args.silent: play()
         if changes(): raise Stop('Unexpected post-commit changes; inspect manually')
-    if len(done) == len(tasks): print('[FEATURE_COMPLETE] All tasks marked complete; review before merging.')
+        if not args.silent and len(done) < len(tasks): play('task-complete')
+    if len(done) == len(tasks):
+        print('[FEATURE_COMPLETE] All tasks marked complete; review before merging.', flush=True)
+        if not args.silent: play('feature-complete')
     return 0
 
 
 if __name__ == '__main__':
     try: sys.exit(main())
     except (Stop, OSError, subprocess.CalledProcessError, ValueError) as e:
-        print(f'[STOP] {e}', file=sys.stderr); sys.exit(2)
+        print(f'[STOP] {e}', file=sys.stderr, flush=True)
+        if not any(flag in sys.argv[1:] for flag in ('--silent', '--status', '--dry-run')):
+            play(stop_sound(e))
+        sys.exit(2)
     except KeyboardInterrupt:
         print('\n[STOP] Interrupted. Inspect local changes before resuming.', file=sys.stderr); sys.exit(130)
