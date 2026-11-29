@@ -216,3 +216,19 @@ Evidence: `.sdd/logs/T010-20261129-215630-531546/attempt-1` (local logs)
 - `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0. All 70 unit and component tests passed. Log at `.sdd/logs/T010-20261129-215630-531546/attempt-1/quality-gates.log`.
 - `CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with all 15 Chromium tests passing. Log at `.sdd/logs/T010-20261129-215630-531546/attempt-1/e2e.log`. The prior browser artifacts are archived under `before-e2e.BFkGis/` and the new screenshots, measurements, and HTML report under `e2e.XkpVw6/` in the same evidence directory.
 - Post-run `curl --noproxy '*' --max-time 2 --silent --show-error` probes for `http://127.0.0.1:5173/` and `http://127.0.0.1:4173/` both returned the expected exit 7. `git status --short --untracked-files=all` showed only the two T010 files. Log at `.sdd/logs/T010-20261129-215630-531546/attempt-1/scope-and-cleanup.log`.
+
+## T011 — 2026-11-29T20:03:20+00:00
+
+Developer: Extended the component test to deliver a protected 401 before the redirect, a second protected 401 after login renders, and a public 401 from login. The test confirms that the session is cleared, navigation settles at /login, and login can still handle requests. This repair changed only the component test.
+
+Reviewer: T011 meets the approved acceptance criteria. The Fetch client signals 401 responses through a callback. In protected routes, AuthProvider clears the session and the existing route guard redirects to login. Repeated public 401s leave the route usable, and a protected 403 reaches the caller with the session intact.
+
+Independent checks: 5 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T011-20261129-215906-286914/attempt-2` (local logs)
+
+- `npm run test:unit -- tests/component/UnauthorizedRouting.test.jsx tests/unit/client.test.js && npm run build` passed with 19 tests and a successful production build.
+- `npm run lint`, `npm run format:check`, `npm run test:unit`, and `git diff --check` passed on the final revision. The full unit and component suite passed 73 tests. The first lint run flagged an unqualified `Response` reference, which the repair now accesses through `globalThis`. Log at .sdd/logs/T011-20261129-215906-286914/attempt-2/final-verification.log.
+- `CI=1 npm run test:e2e` passed 15 Chromium tests before the test-only lint fix. Desktop and mobile measurements are recorded in .sdd/logs/T011-20261129-215906-286914/attempt-2/e2e.log.
+- Copies of `test-results` and `playwright-report` are in .sdd/logs/T011-20261129-215906-286914/attempt-2/browser-before/ and .sdd/logs/T011-20261129-215906-286914/attempt-2/browser-after/.
+- `curl --noproxy '*' --max-time 2 --silent --show-error` returned the expected exit code 7 on both loopback ports, 5173 and 4173, after Playwright cleanup. Log at .sdd/logs/T011-20261129-215906-286914/attempt-2/scope-and-cleanup.log.

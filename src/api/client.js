@@ -14,6 +14,7 @@ export function createApiClient({
   fetchImpl = (...args) => globalThis.fetch(...args),
   requiresCsrf,
   getCsrfToken,
+  onUnauthorized,
 } = {}) {
   return async function request(
     url,
@@ -40,6 +41,9 @@ export function createApiClient({
     }
 
     const { status } = response;
+    signal?.throwIfAborted();
+    if (status === 401) onUnauthorized?.();
+
     let payload;
     let fieldErrors;
     try {
