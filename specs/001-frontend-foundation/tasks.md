@@ -130,7 +130,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
   - Acceptance — Extend the browser HTTP check from T013 to prove that the worker does not register when the flag is absent or false. Retain the positive interception assertion with the flag exactly true. Keep the harness, handler and fixture path out of builds and the app's routes.
   - Verify — `npm run test:e2e -- tests/e2e/mock-mode.spec.js`.
 
-- [ ] T014 [US3] Supply validated development-only roles in `src/api/mocks/sessionFixture.js`, `src/main.jsx`, `src/App.jsx`, `.env.example`, `tests/unit/sessionFixture.test.js`, `playwright.config.js` and `tests/e2e/bootstrap.spec.js`.
+- [x] T014 [US3] Supply validated development-only roles in `src/api/mocks/sessionFixture.js`, `src/main.jsx`, `src/App.jsx`, `.env.example`, `tests/unit/sessionFixture.test.js`, `playwright.config.js` and `tests/e2e/bootstrap.spec.js`.
   - Prerequisites — T023. **FR-004, FR-008**
   - Acceptance — Launch-scoped fixtures use the browser mock gate. Support Anonymous, Employee and Owner, with unrecognized values anonymous. Pass state into the existing provider without localStorage, credentials, auth endpoints or a production role switch.
   - Verify — `npm run test:unit -- tests/unit/sessionFixture.test.js && npm run build`. Extend the browser smoke to open an Owner route under the flagged Owner launch and check empty credential storage. Run `npm run test:e2e -- tests/e2e/bootstrap.spec.js`. T015 covers the full route matrix.

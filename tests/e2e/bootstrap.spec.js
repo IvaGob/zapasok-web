@@ -3,6 +3,42 @@ import { URL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { viewports } from './fixtures/viewports.js';
 
+test(
+  'the flagged Owner launch opens the purchase route without storing credentials',
+  { tag: '@dev-only' },
+  async ({ page }, testInfo) => {
+    const { ownerUrl } = testInfo.project.metadata;
+    await page.goto(`${ownerUrl}/purchase`);
+    await expect(page).toHaveURL(`${ownerUrl}/purchase`);
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: 'Закупівля' }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => globalThis.localStorage.length)).toBe(0);
+    expect(await page.evaluate(() => globalThis.sessionStorage.length)).toBe(0);
+    expect(await page.context().cookies()).toEqual([]);
+    await testInfo.attach('owner-purchase', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  },
+);
+
+for (const flag of ['absent', 'false', 'production']) {
+  test(
+    `the Owner launch stays anonymous with mocks ${flag}`,
+    { tag: flag === 'production' ? '@preview-only' : '@dev-only' },
+    async ({ page, baseURL }, testInfo) => {
+      const origin =
+        flag === 'production'
+          ? baseURL
+          : testInfo.project.metadata.mockDisabledOrigins[flag];
+      await page.goto(`${origin}/purchase`);
+      await expect(page).toHaveURL(`${origin}/login`);
+      await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    },
+  );
+}
+
 function relativeLuminance(rgb) {
   const channels = rgb.match(/[\d.]+/g).map(Number);
   expect(channels).toHaveLength(3);

@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const devUrl = 'http://127.0.0.1:5173';
+const ownerUrl = 'http://127.0.0.1:5176';
 const previewUrl = 'http://127.0.0.1:4173';
 const mockDisabledOrigins = {
   absent: 'http://127.0.0.1:5174',
@@ -27,7 +28,7 @@ export default defineConfig({
     {
       name: 'dev',
       grepInvert: /@preview-only/,
-      metadata: { mockDisabledOrigins },
+      metadata: { mockDisabledOrigins, ownerUrl },
       use: { baseURL: devUrl },
     },
     { name: 'preview', grepInvert: /@dev-only/, use: { baseURL: previewUrl } },
@@ -36,7 +37,7 @@ export default defineConfig({
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
       url: devUrl,
-      env: { VITE_USE_MOCKS: 'true' },
+      env: { VITE_USE_MOCKS: 'true', VITE_MOCK_ROLE: 'anonymous' },
       timeout: 30_000,
       reuseExistingServer: false,
     },
@@ -52,6 +53,7 @@ export default defineConfig({
         "await server.listen();'",
       ].join(' '),
       url: mockDisabledOrigins.absent,
+      env: { VITE_MOCK_ROLE: 'owner' },
       timeout: 30_000,
       reuseExistingServer: false,
     },
@@ -59,7 +61,15 @@ export default defineConfig({
       command:
         'npm run dev -- --host 127.0.0.1 --port 5175 --strictPort --bypass-lock',
       url: mockDisabledOrigins.false,
-      env: { VITE_USE_MOCKS: 'false' },
+      env: { VITE_USE_MOCKS: 'false', VITE_MOCK_ROLE: 'owner' },
+      timeout: 30_000,
+      reuseExistingServer: false,
+    },
+    {
+      command:
+        'npm run dev -- --host 127.0.0.1 --port 5176 --strictPort --bypass-lock',
+      url: ownerUrl,
+      env: { VITE_USE_MOCKS: 'true', VITE_MOCK_ROLE: 'owner' },
       timeout: 30_000,
       reuseExistingServer: false,
     },
@@ -67,6 +77,7 @@ export default defineConfig({
       command:
         'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
       url: previewUrl,
+      env: { VITE_USE_MOCKS: 'true', VITE_MOCK_ROLE: 'owner' },
       timeout: 60_000,
       reuseExistingServer: false,
     },

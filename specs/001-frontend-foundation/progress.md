@@ -281,3 +281,19 @@ Evidence: `.sdd/logs/T023-20261130-000931-144208/attempt-2` (local logs)
 - npm run lint, npm run format:check, npm run test:unit, and git diff --check exited 0 after formatting was fixed. All 85 unit and component tests passed. See quality-gates-final.log.
 - Both VITE_USE_MOCKS=true timeout 60s npm run build and env NODE_ENV=development VITE_USE_MOCKS=true timeout 60s npm run build -- --mode development exited 0. Fixture and worker searches returned the expected no-match exit 1 in both builds. The app source fixture search also exited 1. Post-run curl probes on ports 5173, 5174, 5175, and 4173 each returned the expected exit 7. See build-and-cleanup.log.
 - Logs and browser artifacts are under .sdd/logs/T023-20261130-000931-144208/attempt-2/. The targeted/, negative/, full/, and final/ directories each contain test-results/ and playwright-report/. Pre-run copies are in the corresponding before-* directories.
+
+## T014 — 2026-11-29T22:17:28+00:00
+
+Developer: Implemented launch-scoped Anonymous, Employee, and Owner fixtures behind the existing development browser mock gate. Unrecognized values resolve to Anonymous. App.jsx already passes initialRole to AuthProvider, so the bootstrap uses that existing interface.
+
+Reviewer: T014 satisfies FR-004 and FR-008. The existing browser mock gate controls launch-scoped roles, unrecognized values resolve to Anonymous, and the existing AuthProvider receives the role in memory.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T014-20261130-001444-928145/attempt-1` (local logs)
+
+- `npm run test:unit -- tests/unit/sessionFixture.test.js && npm run build` passed. All 9 focused unit cases passed.
+- `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e -- tests/e2e/bootstrap.spec.js` passed all 12 cases. The flagged Owner opened `/purchase` with empty localStorage, sessionStorage, and cookies. An Owner setting redirected to `/login` when the mock flag was absent, explicitly false, or supplied to production preview. Desktop and mobile shell and 404 contrast ranged from 5.11:1 to 15.72:1.
+- `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e` passed all 23 cases. `npm run lint`, `npm run format:check`, `npm run test:unit` (94 cases), and `git diff --check` exited 0.
+- `env NODE_ENV=development VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner timeout 60s npm run build -- --mode development` exited 0. `test ! -e dist/mockServiceWorker.js` exited 0 and the fixture and worker bundle search returned the expected no-match exit 1. Cleanup probes returned the expected connection-refused exit 7 on all five Playwright server ports.
+- Logs and browser artifacts are under `.sdd/logs/T014-20261130-001444-928145/attempt-1/`. The `before-bootstrap/`, `bootstrap/`, `before-full/`, and `full/` directories each preserve `test-results/` and `playwright-report/`. The Owner screenshot is attached to the purchase-route case in `bootstrap/playwright-report/index.html`.
