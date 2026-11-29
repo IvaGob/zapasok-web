@@ -331,3 +331,23 @@ Evidence: `.sdd/logs/T016-20261130-002130-800559/attempt-1` (local logs)
 - The focused command exited 1 as expected with deliberate leaks injected. The normal build rejected the bundled role fixture and the development override rejected `nested/mockServiceWorker.js`. Both browser checks still passed. The probe changes were restored. See `negative.log` and `negative.uQFSj5/playwright-report/index.html`.
 - `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e` exited 0 with 77 passing tests. See `full.log` and `full.fS1UIw/playwright-report/index.html`. Post-run curl probes returned exit 7 on all seven owned ports. See `server-cleanup.log`.
 - `npm run lint`, `npm run format:check`, `npm run test:unit`, `npm run build`, and `git diff --check` all exited 0. Unit and component tests passed 94 of 94. The ordinary build emitted no module report. See `quality-gates-final.log`.
+
+## T017 — 2026-11-29T22:38:21+00:00
+
+Developer: Regenerated and validated both authenticated Owner shell candidates on Ubuntu 26.04.1 LTS x86_64. The repeat capture produced byte-identical PNGs. The evidence is ready for the controller to record and for mandatory human review at T018.
+
+Reviewer: Both authenticated Owner shell candidates meet T017’s capture and handoff criteria. The controller has the metadata and hashes for the progress log. T018 still requires human review and baseline adoption.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T017-20261130-003529-392307/attempt-1` (local logs)
+
+- `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:visual:candidates` exited 0 on both runs with 2 passing captures each. Pillow decoded both PNGs, and `cmp` confirmed byte-identical repeats.
+- `.visual-candidates/shell-desktop.png` is 1440 × 900, 25,493 bytes, SHA-256 `6ad577ff9920d21ba8e949cf512c41c47022a46d4d2d2b931537e6097c025f71`.
+- `.visual-candidates/shell-mobile.png` is 390 × 844, 12,960 bytes, SHA-256 `152737cd3bf70b77b943b1cc0af306b74bece89c49238a4f755b7ef015497daa`.
+- Both captures used headless Chromium 159.0.8154.6 (Playwright 1.65.1, revision 1255), Linux kernel 7.0.0-44-generic, Node 24.15.0 and npm 11.12.1. The shared helper captured the viewport at `http://127.0.0.1:5176/` with the Owner fixture, DPR 1, Ukrainian locale, UTC, light theme, reduced motion, a fixed clock of `2026-11-29T12:00:00.000Z`, and loaded local Cyrillic Inter.
+- `npm run lint`, `npm run format:check`, `npm run test:unit`, `npm run build`, and `git diff --check` exited 0. Unit and component tests passed 94 of 94. `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e` exited 0 with 77 passing tests and left both candidates byte-identical.
+- `env -u PLAYWRIGHT_CAPTURE_CANDIDATES timeout 30s npm exec -- playwright test --project=visual-candidates --list` exited 1 as expected because the candidate project was unavailable without explicit opt-in. Baseline and snapshot paths were absent before and after verification. All seven owned ports returned connection refused after testing.
+- Logs and browser archives are under `.sdd/logs/T017-20261130-003529-392307/attempt-1/`. The capture reports and outputs are in `candidates/` and `repeat-candidates/`, the functional results are in `e2e/`, and `handoff.log` records environment, hashes, baseline-path checks, and server cleanup. The controller owns the progress log. Visual comparison remains pending T019.
+
+Human decision: {"head": "4f2e2bb71a71ec244d82fe2681cec2fd3085833f", "kind": "feedback", "reason": "Ubuntu 26.04.1 LTS x86_64 is now the approved\ncanonical visual testing environment.\nThe planning documentation has been updated by the human.\nPreserve all other visual testing requirements.\nRegenerate and validate the screenshot candidates in the\napproved environment and record their exact metadata and hashes.\nDo not approve or adopt visual baselines.\nT018 remains a mandatory human approval checkpoint.", "recorded_at": "2026-11-29T22:35:29+00:00"}

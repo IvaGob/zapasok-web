@@ -1,7 +1,10 @@
+import { env } from 'node:process';
 import { defineConfig } from '@playwright/test';
+import { shellContext, shellServer } from './tests/visual/shellCapture.js';
 
 const devUrl = 'http://127.0.0.1:5173';
-const ownerUrl = 'http://127.0.0.1:5176';
+const ownerUrl = shellServer.url;
+const captureCandidates = env.PLAYWRIGHT_CAPTURE_CANDIDATES === '1';
 const employeeUrl = 'http://127.0.0.1:5177';
 const previewUrl = 'http://127.0.0.1:4173';
 const overridePreviewUrl = 'http://127.0.0.1:4174';
@@ -91,14 +94,7 @@ export default defineConfig({
       timeout: 30_000,
       reuseExistingServer: false,
     },
-    {
-      command:
-        'npm run dev -- --host 127.0.0.1 --port 5176 --strictPort --bypass-lock',
-      url: ownerUrl,
-      env: { VITE_USE_MOCKS: 'true', VITE_MOCK_ROLE: 'owner' },
-      timeout: 30_000,
-      reuseExistingServer: false,
-    },
+    shellServer,
     {
       command:
         'npm run dev -- --host 127.0.0.1 --port 5177 --strictPort --bypass-lock',
@@ -120,4 +116,15 @@ export default defineConfig({
       4174,
     ),
   ],
+  ...(captureCandidates && {
+    projects: [
+      {
+        name: 'visual-candidates',
+        testDir: './tests/visual',
+        testMatch: '**/capture.spec.js',
+        use: shellContext,
+      },
+    ],
+    webServer: [shellServer],
+  }),
 });
