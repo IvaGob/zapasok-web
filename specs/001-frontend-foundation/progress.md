@@ -67,3 +67,20 @@ Evidence: `.sdd/logs/T025-20261129-205208-236237/attempt-1` (local logs)
 - `npm run test:e2e -- tests/e2e/runner.spec.js` with `PLAYWRIGHT_BROWSERS_PATH` set to an empty temporary directory exited 1 as expected. Both tests reported a missing Chromium executable, and both ports refused connections afterward. Log and archived artifacts: `.sdd/logs/T025-20261129-205208-236237/attempt-1/browser-failure.log` and `browser-failure/` in the same directory.
 - `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0. One unit-suite test passed. Log: `.sdd/logs/T025-20261129-205208-236237/attempt-1/quality-gates.log`.
 - Existing browser evidence was preserved at `.sdd/logs/T025-20261129-205208-236237/attempt-1/before-verification/`. Both functional screenshots are in `.sdd/logs/T025-20261129-205208-236237/attempt-1/functional/playwright-report/data/`.
+
+## T022 — 2026-11-29T18:57:23+00:00
+
+Developer: Dev and built preview rendered the first backend-free Ukrainian React shell. The shell uses browser-default styling for this bootstrap step. Shared design tokens and Inter are scheduled for T004.
+
+Reviewer: The backend-free React shell meets T022 acceptance in dev and built preview. The read-only review inspected the implementation, controller logs, and screenshots. Shared design tokens and Inter are scheduled for T004.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T022-20261129-205501-429088/attempt-1` (local logs)
+
+- The exact command `npm run test:unit -- tests/component/App.test.jsx && npm run build && npm run test:e2e -- tests/e2e/bootstrap.spec.js` exited 0. One component test and all four Chromium cases passed, and the production build succeeded.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with two tests passed. The initial lint failure from an undefined logging global was corrected.
+- `npm run test:e2e` exited 0 with all six configured browser tests passed. Both loopback ports refused connections afterward. The final browser runs used `CHOKIDAR_USEPOLLING=true` after the initial run reported file-watcher limits.
+- Both Ukrainian text elements measured 21:1 contrast in dev and preview at 1440 × 900 and 390 × 844. Each case found zero interactive targets, so the 44 × 44 CSS px measurement did not apply.
+- All four named desktop and mobile PNGs are under `.sdd/logs/T022-20261129-205501-429088/attempt-1/targeted-final/test-results/`. The matching HTML report and JSON measurement attachments are under `targeted-final/playwright-report/`.
+- The same evidence directory retains the prior artifacts in `before-bootstrap.0ql6xG/` and `bootstrap.7nf6zU/`, the full-suite artifacts in `e2e-full/`, and the final command logs in `targeted-final.log`, `quality-gates-final.log`, and `e2e-full.log`. T022 specifies no negative probe.

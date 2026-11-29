@@ -57,7 +57,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
 
 **Independent test** — Start with the backend stopped. Check the Ukrainian shell and reusable layout at desktop and mobile widths with controlled component inputs.
 
-- [ ] T022 [US1] Render the first Ukrainian React shell in `src/main.jsx`, `src/App.jsx`, `tests/component/App.test.jsx`, `tests/e2e/bootstrap.spec.js` and `tests/e2e/fixtures/viewports.js`.
+- [x] T022 [US1] Render the first Ukrainian React shell in `src/main.jsx`, `src/App.jsx`, `tests/component/App.test.jsx`, `tests/e2e/bootstrap.spec.js` and `tests/e2e/fixtures/viewports.js`.
   - Prerequisites — T025. **FR-001, FR-005, FR-010**
   - Acceptance — The backend-free shell renders in dev and built preview. Capture desktop and mobile Playwright attachments in this iteration and check visible Ukrainian text, contrast and any interactive targets present. Screenshot attachments are evidence only, with no baseline operations.
   - Verify — `npm run test:unit -- tests/component/App.test.jsx && npm run build && npm run test:e2e -- tests/e2e/bootstrap.spec.js`. Record both viewport attachments and measurements.
