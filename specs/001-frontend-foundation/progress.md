@@ -117,3 +117,20 @@ Evidence: `.sdd/logs/T005-20261129-210007-425873/attempt-1` (local logs)
 - Chromium measured 40 px gutters at 1440 × 900 and 20 px at 390 × 844. Both text elements measured 15.72:1 against the 4.5:1 minimum at both widths in development and preview. The 44 × 44 CSS px check was inapplicable because the shell contains zero interactive targets.
 - `CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with all 6 tests passed. The full-suite artifacts are in `e2e-full.dR43EX/` and the log is `e2e-full.log` in the supplied evidence directory. Prior artifacts were preserved in `before-bootstrap.VthWlX/`. Loopback ports 5173 and 4173 refused connections after the run.
 - T005 specifies no expected-negative probe. Visual regression comparison and the combined verification command are pending T019 and T024 respectively.
+
+## T006 — 2026-11-29T19:07:31+00:00
+
+Developer: Restored the approved mobile «Прийом» treatment. The white plus stays on a green pill before and after keyboard activation. Both navigation views continue to render the same supplied items.
+
+Reviewer: The authenticated layout meets T006 acceptance criteria. Both navigation views render the supplied items, the layout exposes a nested outlet and an AlertsBell slot, and the mobile «Прийом» action now matches the approved reference.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T006-20261129-210202-863625/attempt-2` (local logs)
+
+- `npm run test:unit -- tests/component/AppLayout.test.jsx && npm run build` passed. `npm ls react-router --depth=0` confirmed 8.5.3. The fixture HTML and navigation marker were absent from `dist`.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e -- tests/e2e/layout.spec.js` passed both viewport cases, including visibility, Tab focus, Enter activation, and the mobile «Прийом» colors in both route states.
+- At 1440 × 900, navigation targets measured 215 × 44 CSS px and minimum measured text contrast was 6.32:1. At 390 × 844, targets measured at least 73.19 × 61.25 CSS px and minimum measured text contrast was 5.56:1.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` passed with four unit and component tests. `CHOKIDAR_USEPOLLING=true npm run test:e2e` passed all eight browser tests. Both Playwright server ports were closed afterward.
+- [Desktop screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T006-20261129-210202-863625/attempt-2/layout/test-results/layout-shows-keyboard-acce-841d3-igation-on-desktop-dev-only-dev/desktop.png>) and [mobile screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T006-20261129-210202-863625/attempt-2/layout/test-results/layout-shows-keyboard-acce-5a26f-vigation-on-mobile-dev-only-dev/mobile.png>).
+- The [attempt evidence directory](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T006-20261129-210202-863625/attempt-2>) contains command logs and archived `test-results` and `playwright-report` directories in `before-layout.3jXScv`, `layout`, and `e2e-full`.
