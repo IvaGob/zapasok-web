@@ -27,6 +27,7 @@ export default defineConfig({
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
       url: devUrl,
+      env: { VITE_USE_MOCKS: 'true' },
       timeout: 30_000,
       reuseExistingServer: false,
     },

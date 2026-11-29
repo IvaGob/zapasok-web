@@ -248,3 +248,19 @@ Evidence: `.sdd/logs/T012-20261130-000213-780486/attempt-2` (local logs)
 - `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with 80 tests passed. Log at `.sdd/logs/T012-20261130-000213-780486/attempt-2/quality-gates.log`.
 - `CI=1 CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with 15 browser tests passed. Browser measurements are recorded in `.sdd/logs/T012-20261130-000213-780486/attempt-2/e2e.log`. Both `test-results` and `playwright-report` were archived under `browser-before/` and `browser-after/` in that attempt directory.
 - `npm ls msw --depth=0` confirmed MSW 3.0.8. The production bundle scan exited 1 with no fixture or worker matches, the worker absence check exited 0, and post-run curl probes on ports 5173 and 4173 both returned the expected exit 7. Results at `.sdd/logs/T012-20261130-000213-780486/attempt-2/scope-and-cleanup.log`.
+
+## T013 — 2026-11-29T22:09:26+00:00
+
+Developer: Browser MSW starts only on the Vite development server with VITE_USE_MOCKS exactly equal to true. The app waits for startup and displays an error if startup fails. The browser fixture verified real service-worker interception through the shared API client without a backend. Both flagged builds excluded MSW, the bootstrap, the worker asset, and the fixture.
+
+Reviewer: The implementation satisfies T013. The app starts MSW only during Vite development serve with VITE_USE_MOCKS exactly equal to true, waits for startup before rendering, and surfaces startup failures in a Ukrainian alert. The review was read-only and used the supplied execution logs.
+
+Independent checks: 7 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T013-20261130-000626-512943/attempt-1` (local logs)
+
+- `npm run test:unit -- tests/unit/mockBootstrap.test.js && env NODE_ENV=development VITE_USE_MOCKS=true npm run build -- --mode development && test ! -e dist/mockServiceWorker.js` exited 0 with 5 tests passing. Log in `.sdd/logs/T013-20261130-000626-512943/attempt-1/task-verification.log`.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e -- tests/e2e/mock-mode.spec.js` initially exited 1 because the login test matched two headings. After selecting «Вхід», both tests passed. The initial failure screenshot and report are in `.sdd/logs/T013-20261130-000626-512943/attempt-1/targeted/`. The passing screenshot and report are in `.sdd/logs/T013-20261130-000626-512943/attempt-1/targeted-final/`.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e` passed all 17 Chromium tests. Screenshots and the HTML report are in `.sdd/logs/T013-20261130-000626-512943/attempt-1/full-e2e/`. The adjacent `full-e2e.log` records viewport measurements, including a 57 × 61.25 CSS px minimum bottom-navigation target at 320 CSS px and minimum bottom-navigation text contrast of 5.56:1 at that width. Pre-run browser artifacts are archived in `before-targeted/`, `before-targeted-final/`, and `before-full-e2e/`.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with 85 tests passing. Log in `.sdd/logs/T013-20261130-000626-512943/attempt-1/quality-gates-final.log`.
+- `VITE_USE_MOCKS=true npm run build && test ! -e dist/mockServiceWorker.js` exited 0. The `rg` build scan returned the expected exit 1 with zero matches. Vite chunk metadata returned zero mock or fixture module matches for both flagged build modes. Post-run `curl` probes returned the expected exit 7 on ports 5173 and 4173. Logs are in `.sdd/logs/T013-20261130-000626-512943/attempt-1/` under `scope-and-cleanup.log`, `build-modules-production.log`, and `build-modules-development.log`.
