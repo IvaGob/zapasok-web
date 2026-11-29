@@ -171,7 +171,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
   - Acceptance — Run lint, format check, unit/component tests, build, functional E2E and read-only visual comparison in the contracted order. Propagate the first nonzero result.
   - Verify — `npm run verify`. Confirm the command chain is fail-fast and excludes candidate capture.
 
-- [ ] T020 Document reproducible contributor setup in `docs/development.md`.
+- [x] T020 Document reproducible contributor setup in `docs/development.md`.
   - Prerequisites — T024. **FR-001, FR-008, FR-011**
   - Acceptance — Document prerequisites, locked install, Chromium setup, backend-free startup, environment and role settings, every npm command including the combined command, production preview and SPA host behavior, screenshot environment and human approval procedure. Preserve original project documentation.
   - Verify — Follow the documented steps through `npm ci && npm run verify`. Use the bounded dev and preview checks from T001.

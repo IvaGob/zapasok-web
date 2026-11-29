@@ -412,3 +412,20 @@ Evidence: `.sdd/logs/T024-20261130-004846-525357/attempt-1` (local logs)
 - CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e exited 0 with 77 passing tests. This separate run preserved functional screenshots because the combined command's visual stage replaces Playwright's default output. Browser archives containing test-results and playwright-report are under before-verify/, verify/, before-functional/, and functional/ in the evidence directory.
 - At a 320 CSS px viewport, the smallest bottom-navigation links measured 57 × 61.25 CSS px and minimum text contrast was 5.56:1. See verify.log.
 - git diff --check and the SHA-256 check of both approved baselines passed. All seven Playwright server ports returned connection refused after verification. See baseline-integrity.log and server-cleanup.log in the evidence directory.
+
+## T020 — 2026-11-29T22:56:54+00:00
+
+Developer: Added the contributor guide covering locked setup, Chromium, backend-free startup and role fixtures, every npm script, production preview and SPA hosting, and human approval of visual baselines.
+
+Reviewer: The contributor guide meets T020 acceptance criteria. It covers locked setup, Chromium, backend-free startup and role fixtures, every npm script, production preview and SPA hosting, and human approval of visual baselines. The review was read-only and used saved execution logs for verification.
+
+Independent checks: 9 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T020-20261130-005216-775653/attempt-1` (local logs)
+
+- Evidence root: .sdd/logs/T020-20261130-005216-775653/attempt-1/
+- setup.log: Node 24.15.0, npm 11.12.1, npm ci, npm ls --depth=0, and npm exec -- playwright install chromium all verified successfully.
+- verify.log: npm ci && npm run verify exited 0. Lint, formatting, and build passed, along with 94 unit and component tests, 77 functional browser tests, and 2 visual comparisons. At 320 CSS px, the smallest measured navigation target was 57 × 61.25 CSS px and minimum text contrast was 5.56:1.
+- smoke-final.log: Both bounded strict-port dev and preview checks passed. Curl retrieved the SPA entry, JavaScript assets, and three deep-link fallbacks. Earlier cleanup probes briefly saw connection reset during shutdown. After a one-second settling interval, both ports returned the expected curl exit 7.
+- Browser artifacts are archived in before-verify/, functional/, and verify/, each containing test-results/ and playwright-report/. A temporary npm wrapper copied the functional artifacts before handing off to the visual stage.
+- scope-and-cleanup.log: git diff --check and both approved baseline hashes passed. All seven Playwright ports returned the expected curl exit 7.
