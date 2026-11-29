@@ -32,3 +32,20 @@ Evidence: `.sdd/logs/T002-20261129-203730-411361/attempt-1` (local logs)
 - `printf 'const value={a:1}\n' | npm exec -- prettier --check --stdin-filepath src/probe.js` exited 1, as expected. [Prettier negative probe log](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-prettier-negative.log)
 - `npm run lint && npm run format:check && npm run build` exited 0. ESLint reported zero warnings, Prettier accepted every matched file, and Vite built the production assets. [Positive verification log](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-positive.log)
 - `git diff --check` exited 0.
+
+## T003 — 2026-11-29T18:41:16+00:00
+
+Developer: Configured separate Node and jsdom Vitest projects under the one-shot npm run test:unit command. The React Testing Library smoke test verifies a visible heading rendered by a test-owned component. No browser artifacts were present to archive. Browser and visual gates are pending their setup tasks.
+
+Reviewer: T003 meets its acceptance criteria. The read-only review used the supplied controller and developer logs for execution evidence.
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T003-20261129-203929-672208/attempt-1` (local logs)
+
+- `npm install --no-audit --no-fund --save-dev --save-exact vitest@5.1.2 @testing-library/react@16.3.3 @testing-library/dom@10.4.2 jsdom@31.0.1` exited 0. `.sdd/logs/T003-20261129-203929-672208/attempt-1/t003-install.log`
+- `npm ci --no-audit --no-fund && npm ls --depth=0` exited 0 and confirmed the pinned versions. `.sdd/logs/T003-20261129-203929-672208/attempt-1/t003-lockfile.log`
+- `npm run test:unit && npm run lint && npm run format:check && npm run build` exited 0. One jsdom test passed, lint reported zero warnings, formatting passed, and the build succeeded. `.sdd/logs/T003-20261129-203929-672208/attempt-1/t003-positive.log`
+- `npm run test:unit -- --reporter=verbose` exited 0 with both the temporary Node probe and the jsdom smoke test passing. The probe verified that `document` was undefined and was removed afterward. `.sdd/logs/T003-20261129-203929-672208/attempt-1/t003-mixed.log`
+- `npm run test:unit -- tests/unit/nonexistent-t003.test.js` exited 1 with `No test files found`, as expected. `.sdd/logs/T003-20261129-203929-672208/attempt-1/t003-missing.log`
+- `git diff --check` exited 0. The final status listed only the four T003 files.

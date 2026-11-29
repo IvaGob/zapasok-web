@@ -43,7 +43,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
   - Acceptance — ESLint checks foundation code with zero warnings and Prettier runs in check mode. Each gate rejects deliberately invalid input and passes on the real tree after removing the temporary examples.
   - Verify — `npm run lint && npm run format:check && npm run build`. For negative checks use `printf 'const unused = 1;\n' | npm exec -- eslint --stdin --stdin-filename src/probe.js --max-warnings 0` and `printf 'const value={a:1}\n' | npm exec -- prettier --check --stdin-filepath src/probe.js`. Expect nonzero from each.
 
-- [ ] T003 Configure Vitest and React Testing Library in `vitest.config.js`, `package.json`, `package-lock.json` and `tests/component/RenderSmoke.test.jsx`.
+- [x] T003 Configure Vitest and React Testing Library in `vitest.config.js`, `package.json`, `package-lock.json` and `tests/component/RenderSmoke.test.jsx`.
   - Prerequisites — T002. **FR-010, FR-011**
   - Acceptance — A real jsdom test renders a test-owned React component and asserts its visible output without requiring application UI. Node-based unit tests can run separately from DOM tests within the same command. The script terminates after one run and fails on missing tests.
   - Verify — `npm run test:unit && npm run lint && npm run format:check && npm run build`.
