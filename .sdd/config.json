@@ -1,0 +1,32 @@
+{
+  "feature": "001-frontend-foundation",
+  "node": "v24.15.0",
+  "npm": "11.12.1",
+  "max_iterations": 5,
+  "codex_timeout": 1800,
+  "command_timeout": 900,
+  "human_tasks": ["T018"],
+  "gate_tasks": {
+    "T001": ["build"],
+    "T002": ["lint", "format:check"],
+    "T003": ["test:unit"],
+    "T025": ["test:e2e"],
+    "T019": ["test:visual"],
+    "T024": ["verify"]
+  },
+  "targeted": {
+    "T022": ["bootstrap.spec.js"],
+    "T004": ["bootstrap.spec.js"],
+    "T005": ["bootstrap.spec.js"],
+    "T006": ["layout.spec.js"],
+    "T008": ["routing-shell.spec.js"],
+    "T026": ["routing-shell.spec.js"],
+    "T009": ["bootstrap.spec.js"],
+    "T013": ["mock-mode.spec.js"],
+    "T023": ["mock-mode.spec.js"],
+    "T014": ["bootstrap.spec.js"],
+    "T015": ["routes.spec.js"],
+    "T016": ["production-isolation.spec.js"]
+  },
+  "design_tasks": ["T022", "T004", "T005", "T006", "T008", "T026", "T009", "T015", "T017", "T019"]
+}

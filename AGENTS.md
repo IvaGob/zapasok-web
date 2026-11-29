@@ -294,3 +294,33 @@ A task is complete only when:
 
 If validation cannot be completed, report the blocker
 and leave the task incomplete.
+
+## Ralph Loop Controller Mode
+
+When operating under the Ralph Loop Controller,
+the following rules override earlier task completion
+and progress tracking instructions.
+
+- The controller selects the task.
+- The agent implements only the selected task.
+- The agent runs task-specific verification.
+- The agent reports actual results and evidence.
+- The agent must not edit task completion checkboxes.
+- The agent must not modify progress.md.
+- The agent must not create Git commits.
+- The agent must not modify the controller,
+  its configuration or its prompts.
+
+The controller is responsible for:
+
+- Independent verification
+- Requesting independent code review
+- Updating tasks.md
+- Updating progress.md
+- Creating Git commits
+- Playing completion notifications
+
+Human approval remains mandatory for T018.
+
+Automated agents must never approve or replace
+visual regression baselines.
