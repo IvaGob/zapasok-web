@@ -166,7 +166,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
 
 ## Phase 7 — Polish and final validation
 
-- [ ] T024 Add the strict combined script in `package.json`.
+- [x] T024 Add the strict combined script in `package.json`.
   - Prerequisites — T019. **FR-010, FR-011**
   - Acceptance — Run lint, format check, unit/component tests, build, functional E2E and read-only visual comparison in the contracted order. Propagate the first nonzero result.
   - Verify — `npm run verify`. Confirm the command chain is fail-fast and excludes candidate capture.

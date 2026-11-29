@@ -396,3 +396,19 @@ Evidence: `.sdd/logs/T019-20261130-004512-841574/attempt-1` (local logs)
 - The same negative command exited 1 against disposable copies. The altered desktop image reported 1,292,005 differing pixels and produced a diff PNG. The mobile comparison passed. Both copies were unchanged, and the temporary config was removed. [Mismatch report](.sdd/logs/T019-20261130-004512-841574/attempt-1/visual-mismatch/playwright-report/index.html) · [Integrity log](.sdd/logs/T019-20261130-004512-841574/attempt-1/integrity.log)
 - `npm run test:e2e` exited 0 with 77 functional tests passing. Default Playwright discovery listed 79 functional and visual tests and excluded candidate capture. Explicit candidate discovery exited 1 without opt-in and listed two captures with opt-in. [Functional report](.sdd/logs/T019-20261130-004512-841574/attempt-1/functional/playwright-report/index.html) · [Project selection log](.sdd/logs/T019-20261130-004512-841574/attempt-1/project-selection.log)
 - `npm run lint`, `npm run format:check`, `npm run test:unit`, `npm run build`, and `git diff --check` all exited 0. Unit and component tests passed 94 of 94. Each browser run's `test-results` and `playwright-report` were archived separately, and all seven Playwright server ports were clear afterward. [Quality gates](.sdd/logs/T019-20261130-004512-841574/attempt-1/quality-gates.log) · [Server cleanup](.sdd/logs/T019-20261130-004512-841574/attempt-1/server-cleanup.txt)
+
+## T024 — 2026-11-29T22:52:12+00:00
+
+Developer: Added npm run verify. It runs lint, formatting, unit and component tests, build, functional E2E, and read-only visual comparison in the contracted order. It propagates the first nonzero exit code and excludes candidate capture.
+
+Reviewer: `npm run verify` runs all six required gates in the contracted order, propagates the first nonzero exit code, and excludes candidate capture. The review used saved execution evidence and read-only repository checks.
+
+Independent checks: 7 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T024-20261130-004846-525357/attempt-1` (local logs)
+
+- CI=1 CHOKIDAR_USEPOLLING=true timeout 240s npm run verify exited 0. Lint, formatting, and build passed, along with 94 unit and component tests, 77 functional browser tests, and both visual comparisons. Log: .sdd/logs/T024-20261130-004846-525357/attempt-1/verify.log
+- A PATH-injected npm shim made format:check exit 23. npm run verify returned 23 and the trace contained only lint and format:check. The script inspection confirmed exact gate order, read-only visual comparison, and candidate capture exclusion. See fail-fast.log and script-order.log in the evidence directory.
+- CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e exited 0 with 77 passing tests. This separate run preserved functional screenshots because the combined command's visual stage replaces Playwright's default output. Browser archives containing test-results and playwright-report are under before-verify/, verify/, before-functional/, and functional/ in the evidence directory.
+- At a 320 CSS px viewport, the smallest bottom-navigation links measured 57 × 61.25 CSS px and minimum text contrast was 5.56:1. See verify.log.
+- git diff --check and the SHA-256 check of both approved baselines passed. All seven Playwright server ports returned connection refused after verification. See baseline-integrity.log and server-cleanup.log in the evidence directory.
