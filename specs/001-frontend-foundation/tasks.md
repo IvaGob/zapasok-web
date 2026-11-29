@@ -115,7 +115,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
   - Acceptance — A fixture 401 from a protected context invalidates controlled state and reaches login. Repeated public 401s leave the route usable. A 403 retains the session. Keep routing out of the Fetch client and use an explicit signal to the session boundary.
   - Verify — `npm run test:unit -- tests/component/UnauthorizedRouting.test.jsx tests/unit/client.test.js && npm run build`.
 
-- [ ] T012 [US3] Add test-owned HTTP interception in `tests/fixtures/httpHandlers.js`, `tests/fixtures/mswServer.js`, `tests/unit/client.http.test.js`, `package.json` and `package-lock.json`.
+- [x] T012 [US3] Add test-owned HTTP interception in `tests/fixtures/httpHandlers.js`, `tests/fixtures/mswServer.js`, `tests/unit/client.http.test.js`, `package.json` and `package-lock.json`.
   - Prerequisites — T011. **FR-008, FR-009, FR-010**
   - Acceptance — Implement [data-model.md](data-model.md) **Controlled response.method/path match**, **Controlled response.status**, **Controlled response.body** and **Controlled response.transport failure**. Test success, empty, validation, unauthorized, forbidden, server error and network failure using MSW at the HTTP boundary. Reset overrides and close the server. Fixtures stay outside the production source tree and define no project endpoints.
   - Verify — `npm run test:unit -- tests/unit/client.http.test.js && npm run build`.

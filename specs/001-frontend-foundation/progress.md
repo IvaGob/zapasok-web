@@ -232,3 +232,19 @@ Evidence: `.sdd/logs/T011-20261129-215906-286914/attempt-2` (local logs)
 - `CI=1 npm run test:e2e` passed 15 Chromium tests before the test-only lint fix. Desktop and mobile measurements are recorded in .sdd/logs/T011-20261129-215906-286914/attempt-2/e2e.log.
 - Copies of `test-results` and `playwright-report` are in .sdd/logs/T011-20261129-215906-286914/attempt-2/browser-before/ and .sdd/logs/T011-20261129-215906-286914/attempt-2/browser-after/.
 - `curl --noproxy '*' --max-time 2 --silent --show-error` returned the expected exit code 7 on both loopback ports, 5173 and 4173, after Playwright cleanup. Log at .sdd/logs/T011-20261129-215906-286914/attempt-2/scope-and-cleanup.log.
+
+## T012 — 2026-11-29T22:06:22+00:00
+
+Developer: The network-failure test now verifies that the intended MSW handler runs exactly once and that the client reports a transport error. A temporary URL mismatch confirmed that an unhandled request fails the new assertion.
+
+Reviewer: T012 meets its acceptance criteria. The seven tests exercise the shared Fetch client through MSW with synthetic method and path matches. Handler overrides reset after each test, and interception closes after the suite.
+
+Independent checks: 5 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T012-20261130-000213-780486/attempt-2` (local logs)
+
+- `npm run test:unit -- tests/unit/client.http.test.js && npm run build` exited 0. All 7 HTTP tests passed and the production build succeeded. Log at `.sdd/logs/T012-20261130-000213-780486/attempt-2/task-verification.log`.
+- `npm run test:unit -- tests/unit/client.http.test.js -t 'distinguishes network failure'` exited 1 as expected with the temporary URL mismatch. The handler spy recorded zero calls. The matching URL was restored before final verification. Log at `.sdd/logs/T012-20261130-000213-780486/attempt-2/negative-handler-match.log`.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with 80 tests passed. Log at `.sdd/logs/T012-20261130-000213-780486/attempt-2/quality-gates.log`.
+- `CI=1 CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with 15 browser tests passed. Browser measurements are recorded in `.sdd/logs/T012-20261130-000213-780486/attempt-2/e2e.log`. Both `test-results` and `playwright-report` were archived under `browser-before/` and `browser-after/` in that attempt directory.
+- `npm ls msw --depth=0` confirmed MSW 3.0.8. The production bundle scan exited 1 with no fixture or worker matches, the worker absence check exited 0, and post-run curl probes on ports 5173 and 4173 both returned the expected exit 7. Results at `.sdd/logs/T012-20261130-000213-780486/attempt-2/scope-and-cleanup.log`.
