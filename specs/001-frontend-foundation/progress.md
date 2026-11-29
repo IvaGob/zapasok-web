@@ -351,3 +351,32 @@ Evidence: `.sdd/logs/T017-20261130-003529-392307/attempt-1` (local logs)
 - Logs and browser archives are under `.sdd/logs/T017-20261130-003529-392307/attempt-1/`. The capture reports and outputs are in `candidates/` and `repeat-candidates/`, the functional results are in `e2e/`, and `handoff.log` records environment, hashes, baseline-path checks, and server cleanup. The controller owns the progress log. Visual comparison remains pending T019.
 
 Human decision: {"head": "4f2e2bb71a71ec244d82fe2681cec2fd3085833f", "kind": "feedback", "reason": "Ubuntu 26.04.1 LTS x86_64 is now the approved\ncanonical visual testing environment.\nThe planning documentation has been updated by the human.\nPreserve all other visual testing requirements.\nRegenerate and validate the screenshot candidates in the\napproved environment and record their exact metadata and hashes.\nDo not approve or adopt visual baselines.\nT018 remains a mandatory human approval checkpoint.", "recorded_at": "2026-11-29T22:35:29+00:00"}
+
+## T018 — Human Visual Baseline Approval
+
+- Status: APPROVED
+- Approved by: Human project maintainer
+- Date: 2026-11-30T00:44:10+02:00
+- Environment: Ubuntu 26.04.1 LTS x86_64
+- Node.js: v24.15.0
+- npm: 11.12.1
+- Playwright: Version 1.65.1
+- Desktop viewport: 1440x900
+- Mobile viewport: 390x844
+- Device pixel ratio: 1
+- Locale: uk-UA
+- Timezone: UTC
+- Theme: Light
+- Font: Bundled Inter
+- Visual inspection: Approved
+- Candidate adoption: Completed
+- Candidate comparison: Passed
+
+### Approved baseline SHA-256 hashes
+
+6ad577ff9920d21ba8e949cf512c41c47022a46d4d2d2b931537e6097c025f71  tests/visual/baselines/shell-desktop.png
+152737cd3bf70b77b943b1cc0af306b74bece89c49238a4f755b7ef015497daa  tests/visual/baselines/shell-mobile.png
+
+The human maintainer reviewed and adopted both visual
+baselines. Automated agents are not authorized to
+replace these baselines without further human approval.
