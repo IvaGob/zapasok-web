@@ -264,3 +264,20 @@ Evidence: `.sdd/logs/T013-20261130-000626-512943/attempt-1` (local logs)
 - `CHOKIDAR_USEPOLLING=true npm run test:e2e` passed all 17 Chromium tests. Screenshots and the HTML report are in `.sdd/logs/T013-20261130-000626-512943/attempt-1/full-e2e/`. The adjacent `full-e2e.log` records viewport measurements, including a 57 × 61.25 CSS px minimum bottom-navigation target at 320 CSS px and minimum bottom-navigation text contrast of 5.56:1 at that width. Pre-run browser artifacts are archived in `before-targeted/`, `before-targeted-final/`, and `before-full-e2e/`.
 - `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with 85 tests passing. Log in `.sdd/logs/T013-20261130-000626-512943/attempt-1/quality-gates-final.log`.
 - `VITE_USE_MOCKS=true npm run build && test ! -e dist/mockServiceWorker.js` exited 0. The `rg` build scan returned the expected exit 1 with zero matches. Vite chunk metadata returned zero mock or fixture module matches for both flagged build modes. Post-run `curl` probes returned the expected exit 7 on ports 5173 and 4173. Logs are in `.sdd/logs/T013-20261130-000626-512943/attempt-1/` under `scope-and-cleanup.log`, `build-modules-production.log`, and `build-modules-development.log`.
+
+## T023 — 2026-11-29T22:14:40+00:00
+
+Developer: The absent-flag server clears the inherited flag and disables Vite dotenv loading. Chromium verified zero worker registrations and no controller with the flag absent or explicitly false, and confirmed real service-worker interception with the flag exactly true.
+
+Reviewer: The browser tests verify that the mock worker stays unregistered when VITE_USE_MOCKS is absent or false and intercepts a real shared-client request when the flag is exactly true. The read-only review relied on the supplied execution logs and did not rerun the suites.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T023-20261130-000931-144208/attempt-2` (local logs)
+
+- CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e -- tests/e2e/mock-mode.spec.js exited 0 with 4 passing tests. The same command also passed with VITE_USE_MOCKS=true in both the parent environment and a temporary .env.local. Logs are final.log and targeted.log.
+- With dotenv loading temporarily restored and .env.local setting the flag to true, the focused command with -g 'flag is absent' exited 1 as expected. Chromium detected one worker registration and an active controller. The repaired configuration was restored and the temporary dotenv file was removed. See negative.log.
+- CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e exited 0 with 19 passing tests. At 320 CSS px, the smallest bottom-navigation link measured 57 × 61.25 CSS px and the minimum link contrast was 5.56:1. See full-e2e.log.
+- npm run lint, npm run format:check, npm run test:unit, and git diff --check exited 0 after formatting was fixed. All 85 unit and component tests passed. See quality-gates-final.log.
+- Both VITE_USE_MOCKS=true timeout 60s npm run build and env NODE_ENV=development VITE_USE_MOCKS=true timeout 60s npm run build -- --mode development exited 0. Fixture and worker searches returned the expected no-match exit 1 in both builds. The app source fixture search also exited 1. Post-run curl probes on ports 5173, 5174, 5175, and 4173 each returned the expected exit 7. See build-and-cleanup.log.
+- Logs and browser artifacts are under .sdd/logs/T023-20261130-000931-144208/attempt-2/. The targeted/, negative/, full/, and final/ directories each contain test-results/ and playwright-report/. Pre-run copies are in the corresponding before-* directories.

@@ -2,6 +2,10 @@ import { defineConfig } from '@playwright/test';
 
 const devUrl = 'http://127.0.0.1:5173';
 const previewUrl = 'http://127.0.0.1:4173';
+const mockDisabledOrigins = {
+  absent: 'http://127.0.0.1:5174',
+  false: 'http://127.0.0.1:5175',
+};
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -20,7 +24,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'dev', grepInvert: /@preview-only/, use: { baseURL: devUrl } },
+    {
+      name: 'dev',
+      grepInvert: /@preview-only/,
+      metadata: { mockDisabledOrigins },
+      use: { baseURL: devUrl },
+    },
     { name: 'preview', grepInvert: /@dev-only/, use: { baseURL: previewUrl } },
   ],
   webServer: [
@@ -28,6 +37,29 @@ export default defineConfig({
       command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
       url: devUrl,
       env: { VITE_USE_MOCKS: 'true' },
+      timeout: 30_000,
+      reuseExistingServer: false,
+    },
+    // The flag matrix needs concurrent Vite processes for the same project.
+    // Playwright owns each process on its own strict loopback port.
+    {
+      // Clear the inherited flag and prevent Vite from restoring it from dotenv files.
+      command: [
+        'env -u VITE_USE_MOCKS node --input-type=module -e',
+        '\'import { createServer } from "vite";',
+        'const server = await createServer({ envDir: false,',
+        'server: { host: "127.0.0.1", port: 5174, strictPort: true } });',
+        "await server.listen();'",
+      ].join(' '),
+      url: mockDisabledOrigins.absent,
+      timeout: 30_000,
+      reuseExistingServer: false,
+    },
+    {
+      command:
+        'npm run dev -- --host 127.0.0.1 --port 5175 --strictPort --bypass-lock',
+      url: mockDisabledOrigins.false,
+      env: { VITE_USE_MOCKS: 'false' },
       timeout: 30_000,
       reuseExistingServer: false,
     },

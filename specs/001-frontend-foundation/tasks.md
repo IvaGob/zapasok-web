@@ -125,7 +125,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
   - Acceptance — Require Vite serve, development mode and the exact flag string `true`. Await startup and surface errors. Use a serve-only worker asset and exclude the worker and bootstrap from every build, including a development override. Provide no placeholder API handlers for actual operations.
   - Verify — `npm run test:unit -- tests/unit/mockBootstrap.test.js && env NODE_ENV=development VITE_USE_MOCKS=true npm run build -- --mode development && test ! -e dist/mockServiceWorker.js`. Run `npm run test:e2e -- tests/e2e/mock-mode.spec.js` against the flagged development server. The test-only harness uses the gated worker, a synthetic handler and the shared client to prove real interception without a backend. T023 extends this check to disabled settings.
 
-- [ ] T023 [US3] Verify the development mock flag matrix in `tests/e2e/mock-mode.spec.js` and `playwright.config.js`.
+- [x] T023 [US3] Verify the development mock flag matrix in `tests/e2e/mock-mode.spec.js` and `playwright.config.js`.
   - Prerequisites — T012, T013 and T025. **FR-006, FR-008–FR-010**
   - Acceptance — Extend the browser HTTP check from T013 to prove that the worker does not register when the flag is absent or false. Retain the positive interception assertion with the flag exactly true. Keep the harness, handler and fixture path out of builds and the app's routes.
   - Verify — `npm run test:e2e -- tests/e2e/mock-mode.spec.js`.
