@@ -1,0 +1,105 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="frontend_components_zapasok" name="Компоненти">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1580" pageHeight="1600" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="app" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;App.jsx&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;font-size:19px;color:#5E574F&quot;&gt;підключає tokens.css&lt;/i&gt;" vertex="1">
+          <mxGeometry height="86" width="440" x="570" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;AuthProvider&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;user, role, login(), logout()&lt;br&gt;&lt;i style=&quot;color:#5E574F&quot;&gt;дані з /api/auth/me&lt;/i&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="134" width="440" x="570" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="router" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;AppRouter&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;font-size:19px;color:#5E574F&quot;&gt;React Router&lt;/i&gt;" vertex="1">
+          <mxGeometry height="86" width="440" x="570" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="publay" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;PublicLayout&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;font-size:19px;color:#5E574F&quot;&gt;вхід і відновлення пароля&lt;/i&gt;" vertex="1">
+          <mxGeometry height="86" width="470" x="40" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="reqauth" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;RequireAuth&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;font-size:19px;color:#5E574F&quot;&gt;немає сесії → /login&lt;/i&gt;" vertex="1">
+          <mxGeometry height="86" width="440" x="570" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="authpages" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;Сторінки входу&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;LoginPage&lt;br&gt;ForgotPasswordPage&lt;br&gt;ResetPasswordPage&lt;br&gt;&lt;i style=&quot;color:#5E574F&quot;&gt;стани: лист надіслано, змінено,&lt;/i&gt;&lt;br&gt;&lt;i style=&quot;color:#5E574F&quot;&gt;посилання недійсне&lt;/i&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="224" width="470" x="40" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="layout" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;AppLayout&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;Sidebar (ПК) / BottomNav (телефон)&lt;br&gt;AlertsBell: лічильник з /api/today&lt;/div&gt;" vertex="1">
+          <mxGeometry height="134" width="440" x="570" y="580" as="geometry" />
+        </mxCell>
+        <mxCell id="pages" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;Сторінки&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;TodayPage&lt;br&gt;StockPage&lt;br&gt;ProductPage&lt;br&gt;ReceivePage&lt;br&gt;ShiftClosePage&lt;/div&gt;" vertex="1">
+          <mxGeometry height="224" width="440" x="570" y="790" as="geometry" />
+        </mxCell>
+        <mxCell id="reqown" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;RequireOwner&lt;/b&gt;&lt;br&gt;&lt;i style=&quot;font-size:19px;color:#5E574F&quot;&gt;працівник → /&lt;/i&gt;" vertex="1">
+          <mxGeometry height="86" width="470" x="1070" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="ownpages" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;Сторінки власника&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;PurchasePage&lt;br&gt;ProductsAdminPage&lt;br&gt;SuppliersAdminPage&lt;/div&gt;" vertex="1">
+          <mxGeometry height="164" width="470" x="1070" y="820" as="geometry" />
+        </mxCell>
+        <mxCell id="shared" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;components/&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;StatusBadge, AlertRow, Card&lt;br&gt;FormField, QuantityInput&lt;br&gt;DataTable, SupplierOrderCard&lt;br&gt;EmptyState, Spinner&lt;/div&gt;" vertex="1">
+          <mxGeometry height="194" width="470" x="1070" y="1110" as="geometry" />
+        </mxCell>
+        <mxCell id="hooks" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;hooks/&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;useAuth()&lt;br&gt;useApi(): data, loading, error&lt;/div&gt;" vertex="1">
+          <mxGeometry height="134" width="470" x="40" y="900" as="geometry" />
+        </mxCell>
+        <mxCell id="api" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#E6F1FB;strokeColor=#185FA5;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;b&gt;api/&lt;/b&gt;&lt;hr style=&quot;border:none;border-top:1px solid #185FA5;margin:8px -6px&quot;&gt;&lt;div style=&quot;text-align:left;font-size:20px;line-height:1.5&quot;&gt;&lt;b&gt;client.js&lt;/b&gt;&lt;br&gt;credentials: include&lt;br&gt;заголовок X-XSRF-TOKEN&lt;br&gt;401 → /login, помилки → поля&lt;br&gt;&lt;b&gt;endpoints.js&lt;/b&gt;&lt;br&gt;getToday, getProducts, closeShift…&lt;br&gt;&lt;b&gt;mocks/  (VITE_USE_MOCKS=true)&lt;/b&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="284" width="470" x="40" y="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="spring" parent="1" style="fontFamily=Helvetica;html=1;whiteSpace=wrap;rounded=1;arcSize=6;fillColor=#FFF1D6;strokeColor=#9A5B00;strokeWidth=2.4;verticalAlign=top;align=center;spacingTop=6;fontSize=23;" value="&lt;i style=&quot;font-size:17px;color:#5E574F&quot;&gt;«external»&lt;/i&gt;&lt;br&gt;&lt;b&gt;Spring Boot  /api/**&lt;/b&gt;" vertex="1">
+          <mxGeometry height="100" width="470" x="40" y="1480" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" edge="1" parent="1" source="app" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="auth" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="auth" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="router" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="router" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="publay" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="275" y="363" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="router" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="reqauth" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="publay" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="authpages" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="reqauth" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="layout" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="layout" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="pages" value="Outlet">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="layout" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="reqown" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1305" y="645" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="reqown" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="ownpages" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="pages" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0;exitY=0.62;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;dashed=1;dashPattern=10 7;" target="hooks" value="дані">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="authpages" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;dashed=1;dashPattern=10 7;" target="hooks" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="ownpages" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;dashed=1;dashPattern=10 7;" target="shared" value="використовують">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="pages" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;endArrow=open;dashed=1;dashPattern=10 7;" target="shared" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="hooks" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;dashed=1;dashPattern=10 7;" target="api" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="api" style="fontFamily=Helvetica;html=1;rounded=0;strokeColor=#2B2622;strokeWidth=2.2;fontSize=19;fontStyle=2;fontColor=#5E574F;labelBackgroundColor=#FFFFFF;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=open;" target="spring" value="HTTP + JSON">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

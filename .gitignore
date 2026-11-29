@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+coverage/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+playwright/.auth/
+
+# Local SDD artifacts
+.sdd/logs/
+.sdd/artifacts/
+
+# Python
+__pycache__/
+.venv/
+
+# Editors
+.idea/
+.vscode/
+
+# System
+.DS_Store
