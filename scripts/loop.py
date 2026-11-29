@@ -192,7 +192,7 @@ def codex(role, task, feature, directory, cfg, args, env, context=''):
     schema_path = directory / 'schema.json'; schema_path.write_text(json.dumps(schema))
     result = directory / f'{role}.json'
     prompt = (SDD / 'prompts' / f'{role}.md').read_text() + f'\nActive feature: specs/{feature}\nSelected task:\n{task.text}\nEvidence directory: {directory}\n{context}\n'
-    command = ['codex', 'exec', '--ask-for-approval', 'never', '--sandbox', 'workspace-write' if role == 'implement' else 'read-only',
+    command = ['codex', '--ask-for-approval', 'never', 'exec', '--sandbox', 'workspace-write' if role == 'implement' else 'read-only',
                '--output-schema', str(schema_path), '--output-last-message', str(result)]
     if role == 'implement' and args.allow_network:
         command += ['-c', 'sandbox_workspace_write.network_access=true']
