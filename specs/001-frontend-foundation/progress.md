@@ -100,3 +100,20 @@ Evidence: `.sdd/logs/T004-20261129-205724-673312/attempt-1` (local logs)
 - `npm run test:e2e` exited 0 with all 6 browser tests passed. Both browser runs used `CHOKIDAR_USEPOLLING=true`. Ports 5173 and 4173 refused connections after the full run. `git diff --check` exited 0. T004 specified no expected-negative probe.
 - [Desktop screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T004-20261129-205724-673312/attempt-1/bootstrap/test-results/bootstrap-renders-the-Ukrainian-shell-at-desktop-size-preview/desktop.png>) and [mobile screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T004-20261129-205724-673312/attempt-1/bootstrap/test-results/bootstrap-renders-the-Ukrainian-shell-at-mobile-size-preview/mobile.png>) from the production preview.
 - Dev and preview screenshots, measurement JSON, and Playwright reports are archived under `.sdd/logs/T004-20261129-205724-673312/attempt-1/bootstrap/`. The same evidence directory holds the full-suite artifacts in `full-e2e/` and pre-run copies in `before-targeted.muizJ4/` and `before-targeted-retry.ewNcJk/`.
+
+## T005 — 2026-11-29T19:02:01+00:00
+
+Developer: Implemented the public shell with a semantic main landmark and a reusable Ukrainian route placeholder. The layout accepts children so it can host a router outlet in the next phase. The placeholder uses the shared design tokens because it has no dedicated Figma screen. No human approval is required for T005.
+
+Reviewer: T005 meets its acceptance criteria. The public shell renders a visible Ukrainian heading inside a semantic main landmark, uses responsive gutters, and accepts children so it can host the router outlet in the next phase. The review was read-only and relied on archived test runs.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T005-20261129-210007-425873/attempt-1` (local logs)
+
+- `npm run test:unit -- tests/component/App.test.jsx && npm run build` exited 0 with 2 component tests passed. Log at `.sdd/logs/T005-20261129-210007-425873/attempt-1/component-build.log`.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with 3 tests passed and zero lint warnings. Log at `.sdd/logs/T005-20261129-210007-425873/attempt-1/quality-gates.log`.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e -- tests/e2e/bootstrap.spec.js` exited 0 with 4 tests passed. The `bootstrap.nuZTaV/` archive contains `test-results/` and `playwright-report/` with desktop and mobile screenshots and measurement attachments for development and production preview.
+- Chromium measured 40 px gutters at 1440 × 900 and 20 px at 390 × 844. Both text elements measured 15.72:1 against the 4.5:1 minimum at both widths in development and preview. The 44 × 44 CSS px check was inapplicable because the shell contains zero interactive targets.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with all 6 tests passed. The full-suite artifacts are in `e2e-full.dR43EX/` and the log is `e2e-full.log` in the supplied evidence directory. Prior artifacts were preserved in `before-bootstrap.VthWlX/`. Loopback ports 5173 and 4173 refused connections after the run.
+- T005 specifies no expected-negative probe. Visual regression comparison and the combined verification command are pending T019 and T024 respectively.
