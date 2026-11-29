@@ -4,10 +4,24 @@ const devUrl = 'http://127.0.0.1:5173';
 const ownerUrl = 'http://127.0.0.1:5176';
 const employeeUrl = 'http://127.0.0.1:5177';
 const previewUrl = 'http://127.0.0.1:4173';
+const overridePreviewUrl = 'http://127.0.0.1:4174';
+const previewOutDir = 'node_modules/.cache/production-isolation/normal';
+const overrideOutDir = 'node_modules/.cache/production-isolation/development';
 const mockDisabledOrigins = {
   absent: 'http://127.0.0.1:5174',
   false: 'http://127.0.0.1:5175',
 };
+
+function isolationPreview(build, outDir, url, port) {
+  return {
+    command: `${build} && npm run preview -- --outDir ${outDir} --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`,
+    stdout: 'pipe',
+    url,
+    env: { PLAYWRIGHT_BUILD_OUT_DIR: outDir },
+    timeout: 60_000,
+    reuseExistingServer: false,
+  };
+}
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -32,7 +46,18 @@ export default defineConfig({
       metadata: { mockDisabledOrigins, ownerUrl, employeeUrl },
       use: { baseURL: devUrl },
     },
-    { name: 'preview', grepInvert: /@dev-only/, use: { baseURL: previewUrl } },
+    {
+      name: 'preview',
+      grepInvert: /@dev-only/,
+      metadata: { buildOutDir: previewOutDir },
+      use: { baseURL: previewUrl },
+    },
+    {
+      name: 'preview-development-override',
+      testMatch: '**/production-isolation.spec.js',
+      metadata: { buildOutDir: overrideOutDir },
+      use: { baseURL: overridePreviewUrl },
+    },
   ],
   webServer: [
     {
@@ -82,13 +107,17 @@ export default defineConfig({
       timeout: 30_000,
       reuseExistingServer: false,
     },
-    {
-      command:
-        'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-      url: previewUrl,
-      env: { VITE_USE_MOCKS: 'true', VITE_MOCK_ROLE: 'owner' },
-      timeout: 60_000,
-      reuseExistingServer: false,
-    },
+    isolationPreview(
+      'env -u NODE_ENV VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner npm run build',
+      previewOutDir,
+      previewUrl,
+      4173,
+    ),
+    isolationPreview(
+      'env NODE_ENV=development VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner npm run build -- --mode development',
+      overrideOutDir,
+      overridePreviewUrl,
+      4174,
+    ),
   ],
 });

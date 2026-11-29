@@ -144,7 +144,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
   - Acceptance — Test all 39 combinations, both navigation variants, direct URLs and representative reloads, reset query and the 404 in each state. Capture desktop and mobile evidence of the real authenticated shell and assert no stored mock credentials in each controlled role.
   - Verify — `npm run test:e2e -- tests/e2e/routes.spec.js`.
 
-- [ ] T016 [US4] Add the production isolation scenario in `tests/e2e/production-isolation.spec.js`, `playwright.config.js`, `vite.config.js` and `package.json`.
+- [x] T016 [US4] Add the production isolation scenario in `tests/e2e/production-isolation.spec.js`, `playwright.config.js`, `vite.config.js` and `package.json`.
   - Prerequisites — T015 and T023. **FR-008, FR-010, FR-011**
   - Acceptance — Standalone E2E runs two isolated builds with mocks and an Owner fixture enabled, one normal and one with the development override. Use build module metadata that maps emitted chunks to source IDs. Fail if either build includes MSW, browser mock bootstrap, role fixture or browser harness modules, or includes the worker asset. Preview each build on an origin distinct from development in a clean context. Assert zero registrations, zero stored mock credentials, redirects to `/login` from both `/stock` and `/purchase`, and working public and 404 views.
   - Verify — `npm run test:e2e -- tests/e2e/production-isolation.spec.js`. The owned jobs run `env VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner npm run build` with NODE_ENV unset, and `env NODE_ENV=development VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner npm run build -- --mode development`. Keep their output paths separate and retain module-exclusion and preview assertions for both.

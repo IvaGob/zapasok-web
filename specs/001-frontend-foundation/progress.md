@@ -314,3 +314,20 @@ Evidence: `.sdd/logs/T015-20261130-001732-867196/attempt-1` (local logs)
 - Both authenticated roles were captured at 1440 × 900 and 390 × 844. The focused report also includes the expanded Owner mobile menu. Existing checks measured a minimum bottom-navigation link size of 57 × 61.25 CSS px and minimum text contrast of 5.56:1 at 320 CSS px. [Focused report](.sdd/logs/T015-20261130-001732-867196/attempt-1/targeted/playwright-report/index.html) · [Measurements](.sdd/logs/T015-20261130-001732-867196/attempt-1/measurements.log)
 - `test-results` and `playwright-report` were archived under `before-targeted/`, `targeted/`, `before-full/`, and `full/` in `.sdd/logs/T015-20261130-001732-867196/attempt-1/`.
 - `curl --noproxy '*' --max-time 2` returned the expected connection-refused exit 7 on ports 5173–5177 and 4173 after Playwright exited. [Cleanup log](.sdd/logs/T015-20261130-001732-867196/attempt-1/scope-and-cleanup.log)
+
+## T016 — 2026-11-29T22:26:06+00:00
+
+Developer: Added production isolation checks for both flagged builds. Each build used a separate output directory and preview origin. Both excluded mock modules and the worker asset, registered zero service workers, stored no credentials, redirected /stock and /purchase to /login, and rendered the Ukrainian public and 404 views.
+
+Reviewer: T016 meets the approved production isolation criteria. The read-only review covered the tracked diff, the untracked test, and the archived verification evidence. No files were modified during review.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T016-20261130-002130-800559/attempt-1` (local logs)
+
+- Evidence root is `.sdd/logs/T016-20261130-002130-800559/attempt-1/`. Each browser run has separate before-and-after archives containing `test-results` and `playwright-report`.
+- `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e -- tests/e2e/production-isolation.spec.js` exited 0 with 4 passing tests. See `focused-clean.log` and `focused-clean.jYeLWG/playwright-report/index.html`. An initial run hit Vite’s preview lock and is archived under `targeted.ahqb4x`. The second preview now uses `--bypass-lock` with a strict port and server reuse disabled.
+- The focused run built and previewed both outputs successfully. The owned commands were `env -u NODE_ENV VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner npm run build` and `env NODE_ENV=development VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner npm run build -- --mode development`. The archived maps under `builds/` show 53 source IDs in one JavaScript chunk per build. See `build-measurements.log`.
+- The focused command exited 1 as expected with deliberate leaks injected. The normal build rejected the bundled role fixture and the development override rejected `nested/mockServiceWorker.js`. Both browser checks still passed. The probe changes were restored. See `negative.log` and `negative.uQFSj5/playwright-report/index.html`.
+- `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e` exited 0 with 77 passing tests. See `full.log` and `full.fS1UIw/playwright-report/index.html`. Post-run curl probes returned exit 7 on all seven owned ports. See `server-cleanup.log`.
+- `npm run lint`, `npm run format:check`, `npm run test:unit`, `npm run build`, and `git diff --check` all exited 0. Unit and component tests passed 94 of 94. The ordinary build emitted no module report. See `quality-gates-final.log`.

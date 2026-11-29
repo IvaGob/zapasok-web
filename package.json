@@ -14,7 +14,7 @@
     "test:unit": "vitest run",
     "lint": "eslint --max-warnings 0 \"{src/**/*,tests/**/*,*.config}.{js,jsx}\"",
     "format:check": "prettier --check \"{src,tests}/**/*.{js,jsx,css,html,json}\" \"*.config.js\" index.html package.json .prettierrc.json",
-    "test:e2e": "playwright test --project=dev --project=preview"
+    "test:e2e": "playwright test --project=dev --project=preview --project=preview-development-override"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
