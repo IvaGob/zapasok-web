@@ -134,3 +134,19 @@ Evidence: `.sdd/logs/T006-20261129-210202-863625/attempt-2` (local logs)
 - `npm run lint && npm run format:check && npm run test:unit && git diff --check` passed with four unit and component tests. `CHOKIDAR_USEPOLLING=true npm run test:e2e` passed all eight browser tests. Both Playwright server ports were closed afterward.
 - [Desktop screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T006-20261129-210202-863625/attempt-2/layout/test-results/layout-shows-keyboard-acce-841d3-igation-on-desktop-dev-only-dev/desktop.png>) and [mobile screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T006-20261129-210202-863625/attempt-2/layout/test-results/layout-shows-keyboard-acce-5a26f-vigation-on-mobile-dev-only-dev/mobile.png>).
 - The [attempt evidence directory](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T006-20261129-210202-863625/attempt-2>) contains command logs and archived `test-results` and `playwright-report` directories in `before-layout.3jXScv`, `layout`, and `e2e-full`.
+
+## T007 — 2026-11-29T19:09:31+00:00
+
+Developer: Implemented in-memory session state. The provider defaults to anonymous, accepts Employee or Owner through an explicit initialRole prop, rejects invalid roles, and clears the session on invalidation. Tests cover both roles, invalid inputs, remounting, and absence of Web Storage writes. App and route guard integration is scheduled for T008.
+
+Reviewer: T007 meets the session-state acceptance criteria. AuthProvider starts anonymous, accepts only Employee or Owner as a test-provided initial role, and returns to anonymous on invalidation. Session state stays in React memory.
+
+Independent checks: 5 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T007-20261129-210732-913719/attempt-1` (local logs)
+
+- `npm run test:unit -- tests/component/AuthProvider.test.jsx && npm run build` exited 0. All 8 focused cases passed, including invalid-role rejection. Log at `.sdd/logs/T007-20261129-210732-913719/attempt-1/task-verification.log`.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0. All 12 unit and component tests passed. Log at `.sdd/logs/T007-20261129-210732-913719/attempt-1/quality-gates.log`.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with all 8 browser tests passing. The existing layout checks measured minimum navigation contrast of 6.32:1 on desktop and 5.56:1 on mobile, with minimum targets of 215 × 44 and 73.19 × 61.25 CSS px, respectively. Log at `.sdd/logs/T007-20261129-210732-913719/attempt-1/e2e.log`.
+- Prior browser artifacts are archived under `.sdd/logs/T007-20261129-210732-913719/attempt-1/before-e2e.yxhh7M/`. This run's screenshots and report are under `.sdd/logs/T007-20261129-210732-913719/attempt-1/e2e.55yEXA/`. Both archives contain `test-results/` and `playwright-report/`.
+- `git status --short` showed only the T007 source and test paths. Post-run `curl` probes returned the expected exit 7 on both ports 5173 and 4173. Log at `.sdd/logs/T007-20261129-210732-913719/attempt-1/scope-and-cleanup.log`.

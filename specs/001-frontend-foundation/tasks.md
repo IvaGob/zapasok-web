@@ -81,7 +81,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
 
 **Independent test** — Use provider-controlled state to exercise all 39 documented route/session outcomes, then check role navigation and the wildcard separately.
 
-- [ ] T007 [US2] Introduce ephemeral session state via `src/auth/AuthProvider.jsx`, `src/auth/useAuth.js` and `tests/component/AuthProvider.test.jsx`.
+- [x] T007 [US2] Introduce ephemeral session state via `src/auth/AuthProvider.jsx`, `src/auth/useAuth.js` and `tests/component/AuthProvider.test.jsx`.
   - Prerequisites — T006. **FR-002, FR-004, FR-008**
   - Acceptance — Implement [data-model.md](data-model.md) **Session state.role** and **Session state.lifecycle**. Anonymous is the default, test-provided Employee and Owner are valid, and invalidation returns to anonymous. Reject invalid controlled roles without granting access. No session value goes to persistent storage.
   - Verify — `npm run test:unit -- tests/component/AuthProvider.test.jsx && npm run build`.
