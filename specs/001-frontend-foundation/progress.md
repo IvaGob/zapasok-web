@@ -84,3 +84,19 @@ Evidence: `.sdd/logs/T022-20261129-205501-429088/attempt-1` (local logs)
 - Both Ukrainian text elements measured 21:1 contrast in dev and preview at 1440 × 900 and 390 × 844. Each case found zero interactive targets, so the 44 × 44 CSS px measurement did not apply.
 - All four named desktop and mobile PNGs are under `.sdd/logs/T022-20261129-205501-429088/attempt-1/targeted-final/test-results/`. The matching HTML report and JSON measurement attachments are under `targeted-final/playwright-report/`.
 - The same evidence directory retains the prior artifacts in `before-bootstrap.0ql6xG/` and `bootstrap.7nf6zU/`, the full-suite artifacts in `e2e-full/`, and the final command logs in `targeted-final.log`, `quality-gates-final.log`, and `e2e-full.log`. T022 specifies no negative probe.
+
+## T004 — 2026-11-29T18:59:49+00:00
+
+Developer: Added Figma-derived design tokens and responsive base styles for the Ukrainian bootstrap shell. Chromium confirmed that locally bundled Inter rendered both text elements, with every font request served from the application origin. Both elements measured 15.72:1 contrast at desktop and mobile sizes. The shell had zero interactive targets, so the 44 × 44 CSS px check had no controls to measure. The shell uses the 768 px breakpoint documented in research.md. No accessibility conflict was found in the rendered shell.
+
+Reviewer: T004 meets acceptance for the bootstrap shell. The shared tokens match the approved visual system, and Chromium evidence confirms that locally bundled Inter rendered the Ukrainian text in development and production preview. The review was read-only and used the archived validation runs.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T004-20261129-205724-673312/attempt-1` (local logs)
+
+- `npm install --no-audit --no-fund --save-exact @fontsource-variable/inter@5.3.0` exited 0.
+- The initial verification stopped at lint because the Playwright test needed an explicit `node:url` import. The corrected chain `npm run test:unit && npm run lint && npm run format:check && npm run build && npm run test:e2e -- tests/e2e/bootstrap.spec.js` exited 0 with 2 unit tests and 4 browser tests passed. The log is `.sdd/logs/T004-20261129-205724-673312/attempt-1/targeted-retry.log`.
+- `npm run test:e2e` exited 0 with all 6 browser tests passed. Both browser runs used `CHOKIDAR_USEPOLLING=true`. Ports 5173 and 4173 refused connections after the full run. `git diff --check` exited 0. T004 specified no expected-negative probe.
+- [Desktop screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T004-20261129-205724-673312/attempt-1/bootstrap/test-results/bootstrap-renders-the-Ukrainian-shell-at-desktop-size-preview/desktop.png>) and [mobile screenshot](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T004-20261129-205724-673312/attempt-1/bootstrap/test-results/bootstrap-renders-the-Ukrainian-shell-at-mobile-size-preview/mobile.png>) from the production preview.
+- Dev and preview screenshots, measurement JSON, and Playwright reports are archived under `.sdd/logs/T004-20261129-205724-673312/attempt-1/bootstrap/`. The same evidence directory holds the full-suite artifacts in `full-e2e/` and pre-run copies in `before-targeted.muizJ4/` and `before-targeted-retry.ewNcJk/`.

@@ -1,4 +1,5 @@
 import { stdout } from 'node:process';
+import { URL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { viewports } from './fixtures/viewports.js';
 
@@ -17,6 +18,17 @@ for (const [name, viewport] of Object.entries(viewports)) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
+    const fontRequests = [];
+    page.on('request', (request) => {
+      if (request.resourceType() === 'font') fontRequests.push(request.url());
+    });
+    const cyrillicResponse = page.waitForResponse(
+      (response) =>
+        response.request().resourceType() === 'font' &&
+        /inter-cyrillic-wght-normal[^/]*\.woff2$/.test(
+          new URL(response.url()).pathname,
+        ),
+    );
     const response = await page.goto('/');
     expect(response.ok()).toBe(true);
     await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
@@ -34,6 +46,57 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(description).toBeInViewport({ ratio: 1 });
     await expect(heading).toBeVisible();
     await expect(description).toBeVisible();
+
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const fontResponse = await cyrillicResponse;
+    expect(fontResponse.ok()).toBe(true);
+    const origin = new URL(response.url()).origin;
+    expect(fontRequests.map((url) => new URL(url).origin)).toEqual(
+      fontRequests.map(() => origin),
+    );
+
+    await expect(main).toHaveCSS(
+      'padding',
+      name === 'desktop' ? '40px' : '20px',
+    );
+    await expect(heading).toHaveCSS(
+      'font-size',
+      name === 'desktop' ? '30px' : '26px',
+    );
+    await expect(heading).toHaveCSS('font-weight', '700');
+    await expect(description).toHaveCSS('font-size', '15px');
+    await expect(description).toHaveCSS('font-weight', '400');
+    await expect(main).toHaveCSS('font-family', '"Inter Variable", sans-serif');
+    await expect(page.locator('body')).toHaveCSS(
+      'background-color',
+      'rgb(247, 245, 241)',
+    );
+    await expect(heading).toHaveCSS('color', 'rgb(31, 27, 22)');
+    await expect(description).toHaveCSS('color', 'rgb(31, 27, 22)');
+
+    // Chromium reports the font that actually supplied each rendered glyph.
+    const session = await page.context().newCDPSession(page);
+    await session.send('DOM.enable');
+    await session.send('CSS.enable');
+    const { root } = await session.send('DOM.getDocument');
+    const fontsByElement = {};
+    for (const selector of ['main h1', 'main p']) {
+      const { nodeId } = await session.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector,
+      });
+      const { fonts } = await session.send('CSS.getPlatformFontsForNode', {
+        nodeId,
+      });
+      expect(fonts.length).toBeGreaterThan(0);
+      for (const font of fonts) {
+        expect(font.isCustomFont).toBe(true);
+        expect(font.familyName).toMatch(/^Inter/);
+        expect(font.glyphCount).toBeGreaterThan(0);
+      }
+      fontsByElement[selector] = fonts;
+    }
+    await session.detach();
 
     const screenshot = testInfo.outputPath(`${name}.png`);
     await page.screenshot({ path: screenshot });
@@ -68,11 +131,18 @@ for (const [name, viewport] of Object.entries(viewports)) {
         'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]',
       )
       .filter({ visible: true })
-      .count();
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const { width, height } = element.getBoundingClientRect();
+          return { tag: element.tagName, width, height };
+        }),
+      );
     const evidence = {
       project: testInfo.project.name,
       viewport,
       measurements,
+      fontRequests,
+      fontsByElement,
       targets,
     };
     stdout.write(JSON.stringify(evidence) + '\n');
@@ -83,6 +153,9 @@ for (const [name, viewport] of Object.entries(viewports)) {
     for (const { text, ratio } of measurements) {
       expect(ratio, text).toBeGreaterThanOrEqual(4.5);
     }
-    expect(targets).toBe(0);
+    for (const { tag, width, height } of targets) {
+      expect(width, tag).toBeGreaterThanOrEqual(44);
+      expect(height, tag).toBeGreaterThanOrEqual(44);
+    }
   });
 }
