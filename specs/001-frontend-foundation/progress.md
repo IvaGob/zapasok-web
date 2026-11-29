@@ -150,3 +150,19 @@ Evidence: `.sdd/logs/T007-20261129-210732-913719/attempt-1` (local logs)
 - `CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with all 8 browser tests passing. The existing layout checks measured minimum navigation contrast of 6.32:1 on desktop and 5.56:1 on mobile, with minimum targets of 215 × 44 and 73.19 × 61.25 CSS px, respectively. Log at `.sdd/logs/T007-20261129-210732-913719/attempt-1/e2e.log`.
 - Prior browser artifacts are archived under `.sdd/logs/T007-20261129-210732-913719/attempt-1/before-e2e.yxhh7M/`. This run's screenshots and report are under `.sdd/logs/T007-20261129-210732-913719/attempt-1/e2e.55yEXA/`. Both archives contain `test-results/` and `playwright-report/`.
 - `git status --short` showed only the T007 source and test paths. Post-run `curl` probes returned the expected exit 7 on both ports 5173 and 4173. Log at `.sdd/logs/T007-20261129-210732-913719/attempt-1/scope-and-cleanup.log`.
+
+## T008 — 2026-11-29T19:19:00+00:00
+
+Developer: Repaired the «Вхід» heading in the guarded route tree. It now uses the shared 17 px bold section typography and a 16 px top margin derived from the 4 px spacing grid. Browser assertions confirmed all three values at desktop and mobile widths.
+
+Reviewer: T008 meets its acceptance criteria. All 13 routes use the approved layouts and guards. Public routes remain available in every session state, and the reset query stays in the URL without being rendered or logged by the app.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T008-20261129-211321-590881/attempt-2` (local logs)
+
+- `npm run test:unit -- tests/component/AppRouter.test.jsx && npm run build && npm run test:e2e -- tests/e2e/routing-shell.spec.js` exited 0 with 9 component tests and 3 browser tests passing. Browser runs used `CHOKIDAR_USEPOLLING=true`.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with 21 tests passing. `npm run test:e2e` exited 0 with 11 tests passing.
+- Reviewed all six desktop and mobile captures. The login heading measured 15.72:1 contrast at both widths. The lowest measured contrast was 5.56:1. The Home link measured 215 × 44 CSS px on desktop and 382 × 60 CSS px on mobile.
+- Production preview ignored the Owner role query and redirected to `/login`. The `rg` fixture scan of `dist` returned the expected exit 1. After Playwright finished, `curl` returned the expected exit 7 on both server ports.
+- Logs and screenshot review are under `.sdd/logs/T008-20261129-211321-590881/attempt-2/`. The `before-targeted/`, `targeted/`, `before-full-e2e/`, and `full-e2e/` directories preserve the browser artifacts. `capture-review.png` shows the six targeted captures.
