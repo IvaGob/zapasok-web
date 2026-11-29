@@ -166,3 +166,21 @@ Evidence: `.sdd/logs/T008-20261129-211321-590881/attempt-2` (local logs)
 - Reviewed all six desktop and mobile captures. The login heading measured 15.72:1 contrast at both widths. The lowest measured contrast was 5.56:1. The Home link measured 215 × 44 CSS px on desktop and 382 × 60 CSS px on mobile.
 - Production preview ignored the Owner role query and redirected to `/login`. The `rg` fixture scan of `dist` returned the expected exit 1. After Playwright finished, `curl` returned the expected exit 7 on both server ports.
 - Logs and screenshot review are under `.sdd/logs/T008-20261129-211321-590881/attempt-2/`. The `before-targeted/`, `targeted/`, `before-full-e2e/`, and `full-e2e/` directories preserve the browser artifacts. `capture-review.png` shows the six targeted captures.
+
+## T026 — 2026-11-29T19:53:47+00:00
+
+Developer: Fixed the 320 CSS px Owner bottom bar so all five labels, including the active «Закупівля», fit on one line. The regression test checks the rendered text itself for wrapping and overflow. Role visibility and keyboard navigation passed.
+
+Reviewer: T026 meets its acceptance criteria. Both navigation views use the same role-filtered route metadata. Employees have four mobile items and no Owner links. Owners have five mobile items in one row, an accessible header menu for Products and Suppliers, and both links grouped under «Адмінка» on desktop. The existing route guards are intact.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T026-20261129-214653-944760/attempt-2` (local logs)
+
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e -- tests/e2e/routing-shell.spec.js -g 'mobile size'` exited 1 before the CSS repair. The new assertion measured two lines for «Закупівля». The failure screenshot and report are archived in `.sdd/logs/T026-20261129-214653-944760/attempt-2/negative-wrap/`.
+- `npm run test:unit -- tests/component/AppRouter.test.jsx && npm run test:e2e -- tests/e2e/routing-shell.spec.js && npm run build` exited 0 with polling enabled. All 39 route and session cases and all 3 targeted browser tests passed. The log is in `attempt-2/targeted-final.log`.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0 with 51 tests passing. `CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with 11 tests passing. The logs are in `attempt-2/quality-gates-final.log` and `attempt-2/full-e2e-final.log`.
+- Desktop and mobile screenshots, including `mobile-owner-320.png`, and measurement attachments are archived in `attempt-2/targeted-final/test-results/` and `attempt-2/targeted-final/playwright-report/`. At 320 CSS px, the smallest bottom link measured 57 × 61.25 CSS px. Minimum measured text contrast was 5.56:1, and active «Закупівля» measured 7.49:1.
+- `attempt-2/architecture.md` records component ownership and the deferred client, useApi, and endpoint boundaries. The `rg` probes found no direct layout or page requests and no routing fixture in the production build, each returning the expected exit 1. Both server-port probes returned the expected curl exit 7 after Playwright cleanup. Results are in `attempt-2/scope-and-cleanup.log`.
+
+Human decision: {"head": "efdbe3d67a60c79974748e6eadb99bb2581a51a4", "kind": "feedback", "reason": "Preserve the original Figma navigation design.\nOn desktop, group Products and Suppliers under the\nOwner-only Адмінка section.\nOn mobile, preserve exactly five bottom navigation items\nin one row for the Owner and four for the Employee.\nProvide a separate accessible Owner-only administration\nmenu in the header for Products and Suppliers.\nThis mobile administration menu is an approved design extension.\nPreserve all existing routes and authorization guards.\nUpdate relevant tests and verify accessibility,\nresponsive layout and role-based visibility.\nDo not modify original Figma references.", "recorded_at": "2026-11-29T19:46:53+00:00"}

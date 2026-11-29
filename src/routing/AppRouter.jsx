@@ -1,13 +1,12 @@
 import { Outlet, Route, Routes } from 'react-router';
+import { useAuth } from '../auth/useAuth.js';
 import AppLayout from '../layouts/AppLayout.jsx';
 import PublicLayout from '../layouts/PublicLayout.jsx';
 import RoutePlaceholder from '../pages/RoutePlaceholder.jsx';
 import RequireAuth from './RequireAuth.jsx';
 import RequireOwner from './RequireOwner.jsx';
-import { routes } from './routes.js';
+import { navigationFor, routes } from './routes.js';
 import styles from './AppRouter.module.css';
-
-const homeNavigation = [{ to: '/', label: routes.authenticated[0].label }];
 
 function placeholderRoute({ path, label }) {
   return (
@@ -32,6 +31,7 @@ function placeholderRoute({ path, label }) {
 }
 
 export default function AppRouter() {
+  const { role } = useAuth();
   return (
     <Routes>
       <Route
@@ -44,7 +44,7 @@ export default function AppRouter() {
         {routes.public.map(placeholderRoute)}
       </Route>
       <Route element={<RequireAuth />}>
-        <Route element={<AppLayout items={homeNavigation} />}>
+        <Route element={<AppLayout items={navigationFor(role)} />}>
           {routes.authenticated.map(placeholderRoute)}
           <Route element={<RequireOwner />}>
             {routes.owner.map(placeholderRoute)}

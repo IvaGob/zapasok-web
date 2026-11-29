@@ -21,7 +21,9 @@ async function capture(page, testInfo, name) {
 
   const contrast = [];
   const text = page
-    .locator('main h1, main h2, main p, nav a, aside > div, aside > div > span')
+    .locator(
+      'main h1, main h2, main p, nav h2, nav a, header button, aside > div, aside > div > span',
+    )
     .filter({ visible: true });
   for (const item of await text.all()) {
     await expect(item).toBeInViewport({ ratio: 1 });
@@ -43,7 +45,10 @@ async function capture(page, testInfo, name) {
   }
 
   const targets = [];
-  for (const target of await page.getByRole('link').all()) {
+  for (const target of await page
+    .getByRole('link')
+    .or(page.getByRole('button'))
+    .all()) {
     await expect(target).toBeInViewport({ ratio: 1 });
     const { width, height } = await target.boundingBox();
     expect(width).toBeGreaterThanOrEqual(44);
@@ -57,6 +62,37 @@ async function capture(page, testInfo, name) {
     body: JSON.stringify(evidence, null, 2),
     contentType: 'application/json',
   });
+}
+
+async function expectSingleRow(nav) {
+  await nav.evaluate(() => document.fonts.ready.then(() => undefined));
+  const links = await nav.getByRole('link').all();
+  const boxes = await Promise.all(links.map((link) => link.boundingBox()));
+  expect(new Set(boxes.map(({ y }) => y)).size).toBe(1);
+  expect(await nav.evaluate((element) => element.scrollWidth)).toBe(
+    (await nav.boundingBox()).width,
+  );
+  for (const link of links) {
+    const { label, lines, fits } = await link.evaluate((element) => {
+      const { Node } = element.ownerDocument.defaultView;
+      const text = Array.from(element.childNodes).find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+      );
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const bounds = element.getBoundingClientRect();
+      const rects = Array.from(range.getClientRects());
+      return {
+        label: text.textContent,
+        lines: rects.length,
+        fits: rects.every(
+          (rect) => rect.left >= bounds.left && rect.right <= bounds.right,
+        ),
+      };
+    });
+    expect(lines, `${label} line count`).toBe(1);
+    expect(fits, `${label} fits within its link`).toBe(true);
+  }
 }
 
 for (const [name, viewport] of Object.entries(viewports)) {
@@ -88,12 +124,23 @@ for (const [name, viewport] of Object.entries(viewports)) {
     const nav = page.getByRole('navigation', {
       name: name === 'desktop' ? 'Основна навігація' : 'Нижня навігація',
     });
-    await expect(nav.getByRole('link')).toHaveText(['Сьогодні']);
+    const employeeDestinations = [
+      ['Сьогодні', '/'],
+      ['Склад', '/stock'],
+      [name === 'desktop' ? 'Надходження' : 'Прийом', '/receive'],
+      [name === 'desktop' ? 'Закриття зміни' : 'Зміна', '/shift'],
+    ];
+    await expect(nav.getByRole('link')).toHaveText(
+      employeeDestinations.map(([label]) => label),
+    );
     await expect(
       page.locator(
         'a[href="/purchase"], a[href="/products"], a[href="/suppliers"]',
       ),
     ).toHaveCount(0);
+    const adminButton = page.getByRole('button', { name: 'Адмінка' });
+    await expect(adminButton).toHaveCount(0);
+    if (name === 'mobile') await expectSingleRow(nav);
     await capture(page, testInfo, `${name}-authenticated`);
     await page.keyboard.press('Tab');
     const home = nav.getByRole('link', { name: 'Сьогодні' });
@@ -103,6 +150,93 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(
       page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
     ).toBeVisible();
+
+    await openFixture('/purchase', 'Owner');
+    const adminDestinations = [
+      ['Продукти', '/products'],
+      ['Постачальники', '/suppliers'],
+    ];
+    const destinations = [
+      ...employeeDestinations,
+      ['Закупівля', '/purchase'],
+      ...(name === 'desktop' ? adminDestinations : []),
+    ];
+    await expect(nav.getByRole('link')).toHaveText(
+      destinations.map(([label]) => label),
+    );
+    await expect(nav.getByRole('link', { name: 'Закупівля' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await capture(page, testInfo, `${name}-owner`);
+    if (name === 'mobile') {
+      await expectSingleRow(nav);
+      await page.setViewportSize({ ...viewport, width: 320 });
+      await expectSingleRow(nav);
+      await capture(page, testInfo, 'mobile-owner-320');
+      await page.setViewportSize(viewport);
+
+      const admin = page.getByRole('navigation', { name: 'Адмінка' });
+      await expect(admin).toHaveCount(0);
+      await page.keyboard.press('Tab');
+      await expect(adminButton).toBeFocused();
+      await expect(adminButton).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Enter');
+      await expect(adminButton).toHaveAttribute('aria-expanded', 'true');
+      await expect(admin.getByRole('link')).toHaveText(
+        adminDestinations.map(([label]) => label),
+      );
+      await capture(page, testInfo, 'mobile-owner-administration');
+      await page.keyboard.press('Tab');
+      await expect(admin.getByRole('link', { name: 'Продукти' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(adminButton).toBeFocused();
+      await expect(adminButton).toHaveAttribute('aria-expanded', 'false');
+      await expect(admin).toHaveCount(0);
+    } else {
+      await expect(adminButton).toHaveCount(0);
+      await expect(
+        nav.getByRole('region', { name: 'Адмінка' }).getByRole('link'),
+      ).toHaveText(adminDestinations.map(([label]) => label));
+    }
+    for (const [label, path] of destinations) {
+      await page.keyboard.press('Tab');
+      const link = nav.getByRole('link', { name: label });
+      await expect(link).toBeFocused();
+      await expect(link).toHaveCSS('outline-style', 'solid');
+      await expect(link).toHaveAttribute('href', path);
+    }
+    if (name === 'mobile') {
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/purchase$/);
+      await page.keyboard.press('Shift+Tab');
+      for (let step = 0; step < 4; step += 1) {
+        await page.keyboard.press('Shift+Tab');
+      }
+      await expect(adminButton).toBeFocused();
+      await page.keyboard.press('Space');
+      const admin = page.getByRole('navigation', { name: 'Адмінка' });
+      for (const [label, path] of adminDestinations) {
+        await page.keyboard.press('Tab');
+        const link = admin.getByRole('link', { name: label });
+        await expect(link).toBeFocused();
+        await expect(link).toHaveCSS('outline-style', 'solid');
+        await expect(link).toHaveAttribute('href', path);
+      }
+    }
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/suppliers$/);
+    await expect(
+      page.getByRole('main').getByRole('heading', {
+        name: 'Постачальники',
+      }),
+    ).toBeVisible();
+    if (name === 'mobile') {
+      await expect(adminButton).toBeFocused();
+      await expect(adminButton).toHaveAttribute('aria-expanded', 'false');
+    }
+    await page.reload();
+    await expect(page).toHaveURL(/\/login$/);
 
     await page.goto('/purchase');
     await expect(page).toHaveURL(/\/login$/);
