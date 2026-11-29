@@ -176,7 +176,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
   - Acceptance — Document prerequisites, locked install, Chromium setup, backend-free startup, environment and role settings, every npm command including the combined command, production preview and SPA host behavior, screenshot environment and human approval procedure. Preserve original project documentation.
   - Verify — Follow the documented steps through `npm ci && npm run verify`. Use the bounded dev and preview checks from T001.
 
-- [ ] T021 Validate the completed clean-checkout workflow from `docs/development.md` and record final evidence in the implementation progress log.
+- [x] T021 Validate the completed clean-checkout workflow from `docs/development.md` and record final evidence in the implementation progress log.
   - Prerequisites — T020. **FR-010, FR-011, SC-001–SC-005**
   - Acceptance — `verify` runs lint, formatting, unit/component tests, build, E2E and visual in order and propagates a failure without swallowing it. All gates pass from a clean locked setup in the reference environment and approval evidence exists for each compared screenshot. Record actual results against SC-001–SC-005 before marking the feature complete.
   - Verify — `npm ci && npm run verify`. Check the command chain and suite reports for omissions, skipped coverage and baseline writes.

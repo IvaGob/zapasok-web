@@ -429,3 +429,20 @@ Evidence: `.sdd/logs/T020-20261130-005216-775653/attempt-1` (local logs)
 - smoke-final.log: Both bounded strict-port dev and preview checks passed. Curl retrieved the SPA entry, JavaScript assets, and three deep-link fallbacks. Earlier cleanup probes briefly saw connection reset during shutdown. After a one-second settling interval, both ports returned the expected curl exit 7.
 - Browser artifacts are archived in before-verify/, functional/, and verify/, each containing test-results/ and playwright-report/. A temporary npm wrapper copied the functional artifacts before handing off to the visual stage.
 - scope-and-cleanup.log: git diff --check and both approved baseline hashes passed. All seven Playwright ports returned the expected curl exit 7.
+
+## T021 — 2026-11-29T23:01:42+00:00
+
+Developer: The clean, locked install and all six verification gates passed in the reference environment. Evidence for SC-001–SC-005 is ready for the controller to record. The tracked working tree is clean.
+
+Reviewer: The clean locked run passed all six gates in the documented reference environment. The saved evidence supports SC-001–SC-005. This review was read-only and relied on archived runs. The controller owns recording the evidence in the progress log before marking the task complete.
+
+Independent checks: 9 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T021-20261130-005658-696107/attempt-1` (local logs)
+
+- `npm ci && npm run verify` exited 0. Lint, formatting, 94 unit and component tests, build, 77 functional browser tests, and 2 visual comparisons ran in order. Both Playwright reports recorded zero skipped tests.
+- `npm run verify` propagated the injected formatting exit code 23. Only lint and formatting appeared in the trace.
+- `npm exec -- playwright test --config playwright.visual-negative.config.js --update-snapshots=none` exited 1 for both the missing and mismatched disposable baselines. The first probe used an incorrect path token. Both corrected probes produced the expected diagnostics, and approved baseline hashes and timestamps stayed unchanged.
+- All 39 route and session combinations passed. Both screenshot attachments matched the T018 human-approved hashes. Keyboard checks passed, and minimum measured text contrast was 5.56:1.
+- The HTTP checks and both flagged production isolation builds passed. The previews registered zero mock workers and stored zero credentials. Dev and preview smoke checks passed, and all seven loopback ports refused connections after cleanup.
+- Evidence is under `.sdd/logs/T021-20261130-005658-696107/attempt-1/validation.z31QXM/`. `controller-evidence.md` maps the results to SC-001–SC-005. Browser archives are in `before-verify/`, `functional/`, `after-verify/`, and the per-probe `visual-*` directories.
