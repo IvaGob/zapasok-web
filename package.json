@@ -10,14 +10,20 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "eslint --max-warnings 0 \"{src/**/*,tests/**/*,*.config}.{js,jsx}\"",
+    "format:check": "prettier --check \"{src,tests}/**/*.{js,jsx,css,html,json}\" \"*.config.js\" index.html package.json .prettierrc.json"
   },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@vitejs/plugin-react": "6.3.0",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.10.1",
     "vite": "8.4.0"
   }
 }

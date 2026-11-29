@@ -38,7 +38,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
 
 ## Phase 2 — Foundational Tooling
 
-- [ ] T002 Configure lint and formatting in `eslint.config.js`, `package.json`, `package-lock.json`, and applicable Prettier configuration.
+- [x] T002 Configure lint and formatting in `eslint.config.js`, `package.json`, `package-lock.json`, and applicable Prettier configuration.
   - Prerequisites — T001. **FR-011**
   - Acceptance — ESLint checks foundation code with zero warnings and Prettier runs in check mode. Each gate rejects deliberately invalid input and passes on the real tree after removing the temporary examples.
   - Verify — `npm run lint && npm run format:check && npm run build`. For negative checks use `printf 'const unused = 1;\n' | npm exec -- eslint --stdin --stdin-filename src/probe.js --max-warnings 0` and `printf 'const value={a:1}\n' | npm exec -- prettier --check --stdin-filepath src/probe.js`. Expect nonzero from each.

@@ -15,3 +15,20 @@ Evidence: `.sdd/logs/T001-20261129-190917-551580/attempt-1` (local logs)
 - dev-smoke.log records `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` and the bounded curl checks. The HTML contained an empty mount. Both /@vite/client and /src/main.jsx returned JavaScript and passed `node --input-type=module --check`.
 - preview-smoke.log records `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` and the bounded curl checks. The HTML contained an empty mount. /assets/index-BW1mNQ5U.js returned JavaScript and passed `node --input-type=module --check`.
 - `git diff --check` exited 0. Lint and formatting are pending T002, unit and component tests T003, the browser runner T025, application screenshots T022, visual regression T019, and combined verification T024. No Playwright artifacts existed to preserve. T001 requires no negative probes or UI measurements.
+
+## T002 — 2026-11-29T18:39:28+00:00
+
+Developer: Configured zero-warning ESLint and Prettier check mode for foundation code. Both stdin probes failed as expected, then lint, formatting, and the production build passed on the real tree. Unit, browser, visual, and combined gates are pending T003, T025, T019, and T024 respectively. No browser artifacts were present to preserve.
+
+Reviewer: T002 meets FR-011 and the approved command contract. ESLint passed with zero warnings, Prettier passed in check mode, and both deliberately invalid stdin probes exited 1. The controller log confirms the production build succeeded.
+
+Independent checks: 5 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T002-20261129-203730-411361/attempt-1` (local logs)
+
+- `npm install --save-dev --save-exact eslint@10.16.0 @eslint/js@10.0.1 eslint-plugin-react-hooks@7.1.1 prettier@3.10.1` exited 0. [.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-install.log](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-install.log)
+- `npm ci && npm ls --depth=0` exited 0 and confirmed the approved direct pins. [Lockfile verification log](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-lockfile.log)
+- `printf 'const unused = 1;\n' | npm exec -- eslint --stdin --stdin-filename src/probe.js --max-warnings 0` exited 1 with `no-unused-vars`, as expected. [ESLint negative probe log](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-eslint-negative.log)
+- `printf 'const value={a:1}\n' | npm exec -- prettier --check --stdin-filepath src/probe.js` exited 1, as expected. [Prettier negative probe log](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-prettier-negative.log)
+- `npm run lint && npm run format:check && npm run build` exited 0. ESLint reported zero warnings, Prettier accepted every matched file, and Vite built the production assets. [Positive verification log](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/T002-20261129-203730-411361/attempt-1/t002-positive.log)
+- `git diff --check` exited 0.
