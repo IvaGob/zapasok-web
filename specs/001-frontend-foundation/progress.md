@@ -201,3 +201,18 @@ Evidence: `.sdd/logs/T009-20261129-215411-145310/attempt-1` (local logs)
 - `npm run lint`, `npm run format:check`, `npm run test:unit`, and `git diff --check` exited 0. All 54 unit and component tests passed. A Node assertion confirmed 13 unique documented routes with the wildcard excluded.
 - `CHOKIDAR_USEPOLLING=true npm run test:e2e` passed all 15 tests. Post-run `curl` probes on ports 5173 and 4173 both returned the expected exit 7.
 - Logs and browser artifacts are in `.sdd/logs/T009-20261129-215411-145310/attempt-1/`. The `before-bootstrap.eQR2v9/` and `before-full-e2e.vS9ghF/` directories preserve pre-run artifacts. The `bootstrap/` and `full-e2e/` directories contain the corresponding `test-results/` and `playwright-report/` archives.
+
+## T010 — 2026-11-29T19:59:02+00:00
+
+Developer: Implemented the centralized credentialed Fetch client. It preserves caller options and non-CSRF headers, sets the CSRF header only when the configured rule matches and a token is available, and distinguishes HTTP, transport, and decoding failures while preserving cancellation. Successful responses default to JSON decoding and can use a caller-supplied decoder. An empty response resolves to undefined. HTTP 401 retains its status for the routing integration in T011.
+
+Reviewer: The centralized Fetch client and its tests satisfy T010. The client enforces credential inclusion and contract-driven CSRF handling, preserves HTTP status and cancellation, and supports caller-mapped field errors. This review made no changes and relied on the supplied logs for test and build execution.
+
+Independent checks: 5 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T010-20261129-215630-531546/attempt-1` (local logs)
+
+- `npm run test:unit -- tests/unit/client.test.js && npm run build` exited 0. All 16 focused tests passed and Vite built successfully. Log at `.sdd/logs/T010-20261129-215630-531546/attempt-1/task-verification-final.log`.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0. All 70 unit and component tests passed. Log at `.sdd/logs/T010-20261129-215630-531546/attempt-1/quality-gates.log`.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e` exited 0 with all 15 Chromium tests passing. Log at `.sdd/logs/T010-20261129-215630-531546/attempt-1/e2e.log`. The prior browser artifacts are archived under `before-e2e.BFkGis/` and the new screenshots, measurements, and HTML report under `e2e.XkpVw6/` in the same evidence directory.
+- Post-run `curl --noproxy '*' --max-time 2 --silent --show-error` probes for `http://127.0.0.1:5173/` and `http://127.0.0.1:4173/` both returned the expected exit 7. `git status --short --untracked-files=all` showed only the two T010 files. Log at `.sdd/logs/T010-20261129-215630-531546/attempt-1/scope-and-cleanup.log`.

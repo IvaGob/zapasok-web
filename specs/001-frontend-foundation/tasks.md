@@ -105,7 +105,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
 
 **Independent test** — Drive the client with synthetic responses, exercise session invalidation and the development gate, and verify production isolation through T016.
 
-- [ ] T010 [US3] Implement the centralized credentialed Fetch client in `src/api/client.js` and `tests/unit/client.test.js`.
+- [x] T010 [US3] Implement the centralized credentialed Fetch client in `src/api/client.js` and `tests/unit/client.test.js`.
   - Prerequisites — T009. **FR-006, FR-007, FR-009**
   - Acceptance — Implement [data-model.md](data-model.md) **HTTP request options.target URL**, **HTTP request options.Fetch options**, **HTTP request options.CSRF applicability**, **HTTP request options.token**, **HTTP result or error.payload**, **HTTP result or error.kind**, **HTTP result or error.status** and **HTTP result or error.field details**. Assert credential inclusion, header preservation, applicable and inapplicable CSRF rules, no token case, successful and bodyless responses, status preservation, mapped field errors, transport errors, decoding failure and cancellation. Include pre-supplied mixed-case CSRF headers under matching, nonmatching and missing-token conditions as specified in the [HTTP interface](contracts/interfaces.md#http-client). Use injected Fetch fixtures and caller-owned synthetic data.
   - Verify — `npm run test:unit -- tests/unit/client.test.js && npm run build`.
