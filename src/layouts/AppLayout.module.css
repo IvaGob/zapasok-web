@@ -1,0 +1,203 @@
+.layout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  block-size: 100dvh;
+}
+
+.main {
+  min-inline-size: 0;
+  overflow: auto;
+}
+
+.alerts {
+  float: inline-end;
+  margin-inline-start: calc(4 * var(--space-unit));
+}
+
+.sidebar {
+  display: none;
+}
+
+.bottomNav {
+  background: white;
+  border-block-start: 1px solid var(--color-border);
+  padding: var(--space-unit) var(--space-unit)
+    max(var(--space-unit), env(safe-area-inset-bottom));
+}
+
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--space-unit);
+}
+
+.bottomNav li {
+  flex: 1 1 0;
+}
+
+.links a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-unit);
+  min-block-size: var(--min-target-size);
+  min-inline-size: var(--min-target-size);
+  padding: var(--space-unit);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.bottomNav a {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  font-size: var(--font-size-column-label);
+  color: var(--color-muted);
+}
+
+.links a[aria-current='page'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.links a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.mobileHeader {
+  position: relative;
+  display: flex;
+  justify-content: end;
+  padding-block-end: var(--space-unit);
+}
+
+.mobileHeader button,
+.mobileHeader nav {
+  border: 1px solid var(--color-border);
+  background: white;
+  border-radius: var(--radius-control);
+}
+
+.mobileHeader button {
+  min-block-size: var(--min-target-size);
+  min-inline-size: var(--min-target-size);
+  padding-inline: calc(3 * var(--space-unit));
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.mobileHeader button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.mobileHeader nav {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  padding: var(--space-unit);
+}
+
+.mobileHeader .links {
+  flex-direction: column;
+}
+
+.mobileHeader a {
+  padding-inline: calc(3 * var(--space-unit));
+}
+
+@media (min-width: 768px) {
+  .layout {
+    grid-template: minmax(0, 1fr) / 248px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: block;
+    overflow: auto;
+    background: white;
+    border-inline-end: 1px solid var(--color-border);
+    padding: calc(6 * var(--space-unit)) calc(4 * var(--space-unit));
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: calc(3 * var(--space-unit));
+    margin: 0 calc(2 * var(--space-unit)) calc(10 * var(--space-unit));
+    font-size: var(--font-size-section);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .brand span {
+    display: grid;
+    place-items: center;
+    inline-size: calc(9 * var(--space-unit));
+    block-size: calc(9 * var(--space-unit));
+    border-radius: var(--radius-control);
+    background: var(--color-primary);
+    color: white;
+    font-size: var(--font-size-title-mobile);
+  }
+
+  .sidebar .links {
+    flex-direction: column;
+  }
+
+  .sidebar a {
+    gap: calc(3 * var(--space-unit));
+    padding-inline: calc(4 * var(--space-unit));
+  }
+
+  .administration {
+    margin-block-start: calc(8 * var(--space-unit));
+  }
+
+  .administration h2 {
+    margin: 0 calc(2 * var(--space-unit)) var(--space-unit);
+    color: var(--color-muted);
+    font-size: var(--font-size-column-label);
+  }
+
+  .bottomNav,
+  .mobileHeader {
+    display: none;
+  }
+}
+
+.links a > span {
+  display: grid;
+  place-items: center;
+}
+
+.bottomNav a {
+  min-block-size: calc(15 * var(--space-unit));
+}
+
+.bottomNav a > span {
+  inline-size: calc(12 * var(--space-unit));
+  block-size: calc(8 * var(--space-unit));
+  max-inline-size: 100%;
+  border-radius: calc(4 * var(--space-unit));
+}
+
+.bottomNav a[aria-current='page'] {
+  background: transparent;
+}
+
+.bottomNav a[aria-current='page'] > span {
+  background: var(--color-primary-soft);
+}
+
+.bottomNav a.receiveLink > span {
+  inline-size: var(--min-target-size);
+  background: var(--color-primary);
+  color: white;
+}

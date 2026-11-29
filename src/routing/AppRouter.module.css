@@ -1,0 +1,6 @@
+.loginHeading {
+  margin: calc(4 * var(--space-unit)) 0 0;
+  font-size: var(--font-size-section);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Перевірка браузера</title>
+  </head>
+  <body>
+    <h1>Перевірка браузера</h1>
+    <button type="button">Перевірити</button>
+    <p role="status"></p>
+    <script type="module">
+      document.querySelector('button').addEventListener('click', () => {
+        document.querySelector('[role="status"]').textContent =
+          'Браузер працює';
+      });
+    </script>
+  </body>
+</html>

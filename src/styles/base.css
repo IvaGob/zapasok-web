@@ -1,0 +1,55 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  --page-gutter: var(--gutter-mobile);
+  --font-size-title: var(--font-size-title-mobile);
+
+  margin: 0;
+  background-color: var(--color-background);
+  color: var(--color-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  body {
+    --page-gutter: var(--gutter-desktop);
+    --font-size-title: var(--font-size-title-desktop);
+  }
+}
+
+main {
+  padding: var(--page-gutter);
+}
+
+h1 {
+  margin: 0 0 calc(2 * var(--space-unit));
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+input:not([type='hidden']),
+select,
+textarea {
+  min-inline-size: var(--min-target-size);
+  min-block-size: var(--min-target-size);
+}
