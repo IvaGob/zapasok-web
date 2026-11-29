@@ -49,3 +49,21 @@ Evidence: `.sdd/logs/T003-20261129-203929-672208/attempt-1` (local logs)
 - `npm run test:unit -- --reporter=verbose` exited 0 with both the temporary Node probe and the jsdom smoke test passing. The probe verified that `document` was undefined and was removed afterward. `.sdd/logs/T003-20261129-203929-672208/attempt-1/t003-mixed.log`
 - `npm run test:unit -- tests/unit/nonexistent-t003.test.js` exited 1 with `No test files found`, as expected. `.sdd/logs/T003-20261129-203929-672208/attempt-1/t003-missing.log`
 - `git diff --check` exited 0. The final status listed only the four T003 files.
+
+## T025 — 2026-11-29T18:54:59+00:00
+
+Developer: Both Chromium smoke checks passed. The development check exercised the Vite fixture, and the standalone preview check rebuilt and served the production entry. Both loopback ports refused connections after successful runs and after a forced browser launch failure. The production build excluded the test fixture.
+
+Reviewer: The implementation meets T025 acceptance. This read-only review inspected the working tree and supplied verification artifacts without rerunning commands that write files.
+
+Independent checks: 7 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T025-20261129-205208-236237/attempt-1` (local logs)
+
+- `npm ci` and `npm ls @playwright/test --depth=0` exited 0 and confirmed Playwright 1.65.1. Install log: `.sdd/logs/T025-20261129-205208-236237/attempt-1/locked-install.log`.
+- `npm exec -- playwright install-deps chromium --dry-run` exited 0 and confirmed all required system libraries were already installed on Ubuntu 26.04 x64. `npm exec -- playwright install chromium` exited 0 and installed Chromium 159.0.8154.6. Logs: `.sdd/logs/T025-20261129-205208-236237/attempt-1/chromium-deps.log` and `chromium-install.log` in the same directory.
+- `npm run build && npm run test:e2e -- tests/e2e/runner.spec.js` exited 0 with two passed tests and zero skips. The fixture was absent from `dist`, and ports 5173 and 4173 refused connections afterward. Log and archived artifacts: `.sdd/logs/T025-20261129-205208-236237/attempt-1/functional.log` and `functional/` in the same directory.
+- `npm exec -- playwright test --project=preview tests/e2e/runner.spec.js` exited 0 with one passed test. The `dist/index.html` modification timestamp advanced, confirming a fresh build. Log and archived artifacts: `.sdd/logs/T025-20261129-205208-236237/attempt-1/preview-only.log` and `preview-only/` in the same directory.
+- `npm run test:e2e -- tests/e2e/runner.spec.js` with `PLAYWRIGHT_BROWSERS_PATH` set to an empty temporary directory exited 1 as expected. Both tests reported a missing Chromium executable, and both ports refused connections afterward. Log and archived artifacts: `.sdd/logs/T025-20261129-205208-236237/attempt-1/browser-failure.log` and `browser-failure/` in the same directory.
+- `npm run lint && npm run format:check && npm run test:unit && git diff --check` exited 0. One unit-suite test passed. Log: `.sdd/logs/T025-20261129-205208-236237/attempt-1/quality-gates.log`.
+- Existing browser evidence was preserved at `.sdd/logs/T025-20261129-205208-236237/attempt-1/before-verification/`. Both functional screenshots are in `.sdd/logs/T025-20261129-205208-236237/attempt-1/functional/playwright-report/data/`.

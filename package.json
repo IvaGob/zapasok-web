@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test:unit": "vitest run",
     "lint": "eslint --max-warnings 0 \"{src/**/*,tests/**/*,*.config}.{js,jsx}\"",
-    "format:check": "prettier --check \"{src,tests}/**/*.{js,jsx,css,html,json}\" \"*.config.js\" index.html package.json .prettierrc.json"
+    "format:check": "prettier --check \"{src,tests}/**/*.{js,jsx,css,html,json}\" \"*.config.js\" index.html package.json .prettierrc.json",
+    "test:e2e": "playwright test --project=dev --project=preview"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@vitejs/plugin-react": "6.3.0",
