@@ -184,3 +184,20 @@ Evidence: `.sdd/logs/T026-20261129-214653-944760/attempt-2` (local logs)
 - `attempt-2/architecture.md` records component ownership and the deferred client, useApi, and endpoint boundaries. The `rg` probes found no direct layout or page requests and no routing fixture in the production build, each returning the expected exit 1. Both server-port probes returned the expected curl exit 7 after Playwright cleanup. Results are in `attempt-2/scope-and-cleanup.log`.
 
 Human decision: {"head": "efdbe3d67a60c79974748e6eadb99bb2581a51a4", "kind": "feedback", "reason": "Preserve the original Figma navigation design.\nOn desktop, group Products and Suppliers under the\nOwner-only Адмінка section.\nOn mobile, preserve exactly five bottom navigation items\nin one row for the Owner and four for the Employee.\nProvide a separate accessible Owner-only administration\nmenu in the header for Products and Suppliers.\nThis mobile administration menu is an approved design extension.\nPreserve all existing routes and authorization guards.\nUpdate relevant tests and verify accessibility,\nresponsive layout and role-based visibility.\nDo not modify original Figma references.", "recorded_at": "2026-11-29T19:46:53+00:00"}
+
+## T009 — 2026-11-29T19:56:26+00:00
+
+Developer: Unknown URLs render a Ukrainian 404 for visitors, Employees, and Owners without redirecting. The wildcard sits outside both guards, and the documented route count is 13. With no dedicated Figma screen, the view uses the existing public layout, responsive title, and muted helper text.
+
+Reviewer: The Ukrainian 404 renders at the original URL for anonymous visitors, Employees, and Owners. The wildcard is outside both guards, and the documented route count remains 13. The read-only review relied on archived test runs and Playwright captures.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T009-20261129-215411-145310/attempt-1` (local logs)
+
+- Before implementation, `npm run test:unit -- tests/component/AppRouter.test.jsx` exited 1 as expected. All three new 404 cases failed, and the existing 39 route cases passed. Log: `.sdd/logs/T009-20261129-215411-145310/attempt-1/before-fallback.log`.
+- `npm run test:unit -- tests/component/AppRouter.test.jsx && npm run build` exited 0 with all 42 cases passing and a successful build.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e -- tests/e2e/bootstrap.spec.js` passed 8 tests. Reviewed 404 captures at 1440 × 900 and 390 × 844. In dev and preview, contrast measured 15.72:1 for the heading and 5.11:1 for the helper text. The 44 × 44 CSS px check was inapplicable because the view has no controls.
+- `npm run lint`, `npm run format:check`, `npm run test:unit`, and `git diff --check` exited 0. All 54 unit and component tests passed. A Node assertion confirmed 13 unique documented routes with the wildcard excluded.
+- `CHOKIDAR_USEPOLLING=true npm run test:e2e` passed all 15 tests. Post-run `curl` probes on ports 5173 and 4173 both returned the expected exit 7.
+- Logs and browser artifacts are in `.sdd/logs/T009-20261129-215411-145310/attempt-1/`. The `before-bootstrap.eQR2v9/` and `before-full-e2e.vS9ghF/` directories preserve pre-run artifacts. The `bootstrap/` and `full-e2e/` directories contain the corresponding `test-results/` and `playwright-report/` archives.

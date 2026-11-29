@@ -46,6 +46,7 @@ function destinations(view) {
 
 test.each([
   ...[undefined, 'Employee', 'Owner'].flatMap((role) => [
+    ['/unknown-page', role, '/unknown-page', '404 — Сторінку не знайдено', []],
     ...publicRoutes.map(([path, label]) => [path, role, path, label, []]),
     ...employeeRoutes.map(([path, label]) => [
       path,

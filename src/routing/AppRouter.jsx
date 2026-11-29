@@ -2,6 +2,7 @@ import { Outlet, Route, Routes } from 'react-router';
 import { useAuth } from '../auth/useAuth.js';
 import AppLayout from '../layouts/AppLayout.jsx';
 import PublicLayout from '../layouts/PublicLayout.jsx';
+import NotFound from '../pages/NotFound.jsx';
 import RoutePlaceholder from '../pages/RoutePlaceholder.jsx';
 import RequireAuth from './RequireAuth.jsx';
 import RequireOwner from './RequireOwner.jsx';
@@ -51,6 +52,7 @@ export default function AppRouter() {
           </Route>
         </Route>
       </Route>
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

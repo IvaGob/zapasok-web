@@ -13,6 +13,72 @@ function relativeLuminance(rgb) {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
+async function verifyAccessibility(
+  page,
+  testInfo,
+  viewport,
+  textElements,
+  extra,
+) {
+  const measurements = [];
+  for (const text of textElements) {
+    const colors = await text.evaluate((element) => {
+      const view = element.ownerDocument.defaultView;
+      const foreground = view.getComputedStyle(element).color;
+      // Chromium's light canvas is white when the entire ancestor chain is transparent.
+      let background = 'rgb(255, 255, 255)';
+      for (let current = element; current; current = current.parentElement) {
+        const color = view.getComputedStyle(current).backgroundColor;
+        if (color !== 'rgba(0, 0, 0, 0)') {
+          background = color;
+          break;
+        }
+      }
+      return { foreground, background };
+    });
+    const foreground = relativeLuminance(colors.foreground);
+    const background = relativeLuminance(colors.background);
+    const ratio =
+      (Math.max(foreground, background) + 0.05) /
+      (Math.min(foreground, background) + 0.05);
+    measurements.push({ text: await text.textContent(), ...colors, ratio });
+  }
+
+  const targets = await page
+    .locator(
+      'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]',
+    )
+    .filter({ visible: true })
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const { width, height } = element.getBoundingClientRect();
+        return { tag: element.tagName, width, height };
+      }),
+    );
+  const evidence = {
+    project: testInfo.project.name,
+    viewport,
+    measurements,
+    ...extra,
+    targets,
+    targetSizeCheck: targets.length
+      ? 'applicable'
+      : 'inapplicable (no controls)',
+  };
+  stdout.write(JSON.stringify(evidence) + '\n');
+  await testInfo.attach('measurements', {
+    body: JSON.stringify(evidence, null, 2),
+    contentType: 'application/json',
+  });
+  for (const { text, ratio } of measurements) {
+    expect(ratio, text).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const { tag, width, height } of targets) {
+    expect(width, tag).toBeGreaterThanOrEqual(44);
+    expect(height, tag).toBeGreaterThanOrEqual(44);
+  }
+}
+
 for (const [name, viewport] of Object.entries(viewports)) {
   test(`renders the Ukrainian shell at ${name} size`, async ({
     page,
@@ -102,60 +168,54 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await page.screenshot({ path: screenshot });
     await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
 
-    const measurements = [];
-    for (const text of [heading, description]) {
-      const colors = await text.evaluate((element) => {
-        const view = element.ownerDocument.defaultView;
-        const foreground = view.getComputedStyle(element).color;
-        // Chromium's light canvas is white when the entire ancestor chain is transparent.
-        let background = 'rgb(255, 255, 255)';
-        for (let current = element; current; current = current.parentElement) {
-          const color = view.getComputedStyle(current).backgroundColor;
-          if (color !== 'rgba(0, 0, 0, 0)') {
-            background = color;
-            break;
-          }
-        }
-        return { foreground, background };
-      });
-      const foreground = relativeLuminance(colors.foreground);
-      const background = relativeLuminance(colors.background);
-      const ratio =
-        (Math.max(foreground, background) + 0.05) /
-        (Math.min(foreground, background) + 0.05);
-      measurements.push({ text: await text.textContent(), ...colors, ratio });
-    }
-
-    const targets = await page
-      .locator(
-        'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]',
-      )
-      .filter({ visible: true })
-      .evaluateAll((elements) =>
-        elements.map((element) => {
-          const { width, height } = element.getBoundingClientRect();
-          return { tag: element.tagName, width, height };
-        }),
-      );
-    const evidence = {
-      project: testInfo.project.name,
+    await verifyAccessibility(
+      page,
+      testInfo,
       viewport,
-      measurements,
-      fontRequests,
-      fontsByElement,
-      targets,
-    };
-    stdout.write(JSON.stringify(evidence) + '\n');
-    await testInfo.attach('measurements', {
-      body: JSON.stringify(evidence, null, 2),
-      contentType: 'application/json',
+      [heading, description],
+      {
+        fontRequests,
+        fontsByElement,
+      },
+    );
+  });
+
+  test(`renders the Ukrainian 404 at ${name} size`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    const response = await page.goto('/unknown-page');
+    expect(response.ok()).toBe(true);
+    await expect(page).toHaveURL('/unknown-page');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+    const main = page.getByRole('main');
+    const heading = main.getByRole('heading', {
+      level: 1,
+      name: '404 — Сторінку не знайдено',
+      exact: true,
     });
-    for (const { text, ratio } of measurements) {
-      expect(ratio, text).toBeGreaterThanOrEqual(4.5);
-    }
-    for (const { tag, width, height } of targets) {
-      expect(width, tag).toBeGreaterThanOrEqual(44);
-      expect(height, tag).toBeGreaterThanOrEqual(44);
-    }
+    const description = main.getByText('Перевірте адресу сторінки.', {
+      exact: true,
+    });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    await expect(description).toBeInViewport({ ratio: 1 });
+    await expect(main).toHaveCSS(
+      'padding',
+      name === 'desktop' ? '40px' : '20px',
+    );
+    await expect(heading).toHaveCSS(
+      'font-size',
+      name === 'desktop' ? '30px' : '26px',
+    );
+    await expect(description).toHaveCSS('font-size', '13.5px');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const screenshot = testInfo.outputPath(`404-${name}.png`);
+    await page.screenshot({ path: screenshot });
+    await testInfo.attach(`404-${name}`, {
+      path: screenshot,
+      contentType: 'image/png',
+    });
+    await verifyAccessibility(page, testInfo, viewport, [heading, description]);
   });
 }
