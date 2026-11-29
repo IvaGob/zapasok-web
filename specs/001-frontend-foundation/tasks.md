@@ -139,7 +139,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
 
 **Independent test** — Run the documented clean setup and each verification script. Confirm finite exit status and read-only comparisons in the reference environment.
 
-- [ ] T015 [US4] Extend browser access coverage in `playwright.config.js` and `tests/e2e/routes.spec.js`.
+- [x] T015 [US4] Extend browser access coverage in `playwright.config.js` and `tests/e2e/routes.spec.js`.
   - Prerequisites — T014 and T025. **FR-003, FR-004, FR-010, FR-012**
   - Acceptance — Test all 39 combinations, both navigation variants, direct URLs and representative reloads, reset query and the 404 in each state. Capture desktop and mobile evidence of the real authenticated shell and assert no stored mock credentials in each controlled role.
   - Verify — `npm run test:e2e -- tests/e2e/routes.spec.js`.

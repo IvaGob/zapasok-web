@@ -297,3 +297,20 @@ Evidence: `.sdd/logs/T014-20261130-001444-928145/attempt-1` (local logs)
 - `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e` passed all 23 cases. `npm run lint`, `npm run format:check`, `npm run test:unit` (94 cases), and `git diff --check` exited 0.
 - `env NODE_ENV=development VITE_USE_MOCKS=true VITE_MOCK_ROLE=owner timeout 60s npm run build -- --mode development` exited 0. `test ! -e dist/mockServiceWorker.js` exited 0 and the fixture and worker bundle search returned the expected no-match exit 1. Cleanup probes returned the expected connection-refused exit 7 on all five Playwright server ports.
 - Logs and browser artifacts are under `.sdd/logs/T014-20261130-001444-928145/attempt-1/`. The `before-bootstrap/`, `bootstrap/`, `before-full/`, and `full/` directories each preserve `test-results/` and `playwright-report/`. The Owner screenshot is attached to the purchase-route case in `bootstrap/playwright-report/index.html`.
+
+## T015 — 2026-11-29T22:21:26+00:00
+
+Developer: Verified all 39 direct route and session combinations against the real application. Coverage also includes representative reloads, reset query preservation without disclosure, the Ukrainian 404 in all three states, role-sensitive desktop and mobile navigation, and empty credential storage. The Employee fixture uses a dedicated Playwright-owned loopback server on port 5177. MSW logged pass-through warnings on some reloads, and the tests passed.
+
+Reviewer: T015 meets its acceptance criteria. The read-only review inspected the tracked diff, the untracked browser test, the approved requirements and contracts, and the archived controller evidence. Browser and build commands were assessed from the supplied logs.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T015-20261130-001732-867196/attempt-1` (local logs)
+
+- `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e -- tests/e2e/routes.spec.js` exited 0 with 50 passing tests. [Focused log](.sdd/logs/T015-20261130-001732-867196/attempt-1/targeted.log)
+- `CI=1 CHOKIDAR_USEPOLLING=true timeout 200s npm run test:e2e` exited 0 with 73 passing tests. [Full log](.sdd/logs/T015-20261130-001732-867196/attempt-1/full.log)
+- `npm run lint`, `npm run format:check`, `npm run test:unit`, `npm run build`, and `git diff --check` exited 0. All 94 unit and component tests passed. [Quality gates](.sdd/logs/T015-20261130-001732-867196/attempt-1/quality-gates.log) · [Build](.sdd/logs/T015-20261130-001732-867196/attempt-1/build.log)
+- Both authenticated roles were captured at 1440 × 900 and 390 × 844. The focused report also includes the expanded Owner mobile menu. Existing checks measured a minimum bottom-navigation link size of 57 × 61.25 CSS px and minimum text contrast of 5.56:1 at 320 CSS px. [Focused report](.sdd/logs/T015-20261130-001732-867196/attempt-1/targeted/playwright-report/index.html) · [Measurements](.sdd/logs/T015-20261130-001732-867196/attempt-1/measurements.log)
+- `test-results` and `playwright-report` were archived under `before-targeted/`, `targeted/`, `before-full/`, and `full/` in `.sdd/logs/T015-20261130-001732-867196/attempt-1/`.
+- `curl --noproxy '*' --max-time 2` returned the expected connection-refused exit 7 on ports 5173–5177 and 4173 after Playwright exited. [Cleanup log](.sdd/logs/T015-20261130-001732-867196/attempt-1/scope-and-cleanup.log)
