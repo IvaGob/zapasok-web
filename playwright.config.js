@@ -61,6 +61,13 @@ export default defineConfig({
       metadata: { buildOutDir: overrideOutDir },
       use: { baseURL: overridePreviewUrl },
     },
+    {
+      name: 'visual',
+      testDir: './tests/visual',
+      testMatch: '**/shell.spec.js',
+      snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
+      use: shellContext,
+    },
   ],
   webServer: [
     {

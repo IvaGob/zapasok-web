@@ -15,6 +15,7 @@
     "lint": "eslint --max-warnings 0 \"{src/**/*,tests/**/*,*.config}.{js,jsx}\"",
     "format:check": "prettier --check \"{src,tests}/**/*.{js,jsx,css,html,json}\" \"*.config.js\" index.html package.json .prettierrc.json",
     "test:e2e": "playwright test --project=dev --project=preview --project=preview-development-override",
+    "test:visual": "playwright test --project=visual --update-snapshots=none",
     "test:visual:candidates": "PLAYWRIGHT_CAPTURE_CANDIDATES=1 playwright test --project=visual-candidates"
   },
   "dependencies": {

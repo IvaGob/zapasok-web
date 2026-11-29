@@ -380,3 +380,19 @@ Human decision: {"head": "4f2e2bb71a71ec244d82fe2681cec2fd3085833f", "kind": "fe
 The human maintainer reviewed and adopted both visual
 baselines. Automated agents are not authorized to
 replace these baselines without further human approval.
+
+## T019 — 2026-11-29T22:48:42+00:00
+
+Developer: Enabled the read-only visual gate using the shared shell capture helper and a zero-pixel-difference allowance. Both viewport captures were byte-identical to the human-approved baselines. Neither negative probe wrote to its baseline directory, and approved file hashes and timestamps stayed identical throughout verification.
+
+Reviewer: The read-only visual gate meets T019 acceptance criteria. I inspected the tracked diff and untracked test, checked the current baseline hashes, and reviewed the saved execution evidence. I did not rerun commands that write artifacts.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/T019-20261130-004512-841574/attempt-1` (local logs)
+
+- `npm run test:visual` exited 0 on Ubuntu 26.04.1 LTS x86_64 with Node 24.15.0, npm 11.12.1, and Playwright 1.65.1. Desktop 1440 × 900 and mobile 390 × 844 both passed. [Positive report](.sdd/logs/T019-20261130-004512-841574/attempt-1/visual-positive/playwright-report/index.html)
+- `npm exec -- playwright test --config playwright.visual-negative.config.js --update-snapshots=none` exited 1 against the empty directory and named both missing PNGs. The directory stayed empty. [Missing baseline report](.sdd/logs/T019-20261130-004512-841574/attempt-1/visual-empty/playwright-report/index.html)
+- The same negative command exited 1 against disposable copies. The altered desktop image reported 1,292,005 differing pixels and produced a diff PNG. The mobile comparison passed. Both copies were unchanged, and the temporary config was removed. [Mismatch report](.sdd/logs/T019-20261130-004512-841574/attempt-1/visual-mismatch/playwright-report/index.html) · [Integrity log](.sdd/logs/T019-20261130-004512-841574/attempt-1/integrity.log)
+- `npm run test:e2e` exited 0 with 77 functional tests passing. Default Playwright discovery listed 79 functional and visual tests and excluded candidate capture. Explicit candidate discovery exited 1 without opt-in and listed two captures with opt-in. [Functional report](.sdd/logs/T019-20261130-004512-841574/attempt-1/functional/playwright-report/index.html) · [Project selection log](.sdd/logs/T019-20261130-004512-841574/attempt-1/project-selection.log)
+- `npm run lint`, `npm run format:check`, `npm run test:unit`, `npm run build`, and `git diff --check` all exited 0. Unit and component tests passed 94 of 94. Each browser run's `test-results` and `playwright-report` were archived separately, and all seven Playwright server ports were clear afterward. [Quality gates](.sdd/logs/T019-20261130-004512-841574/attempt-1/quality-gates.log) · [Server cleanup](.sdd/logs/T019-20261130-004512-841574/attempt-1/server-cleanup.txt)
