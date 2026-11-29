@@ -31,7 +31,7 @@ Execute in the listed dependency order. IDs are stable labels. Select tasks in d
 
 ## Phase 1 — Setup
 
-- [ ] T001 Bootstrap the JavaScript/JSX Vite entry infrastructure and exact runtime dependency pins in `package.json`, `package-lock.json`, `.nvmrc`, `vite.config.js`, `index.html`, `src/main.jsx` and `.gitignore`.
+- [x] T001 Bootstrap the JavaScript/JSX Vite entry infrastructure and exact runtime dependency pins in `package.json`, `package-lock.json`, `.nvmrc`, `vite.config.js`, `index.html`, `src/main.jsx` and `.gitignore`.
   - Prerequisites — Approved task list and the runtime in [research.md](research.md), plus a POSIX shell and curl for bounded HTTP smoke. **FR-001, FR-011**
   - Acceptance — Clean install resolves dependencies without bypass flags. Dev and built preview return the application entry and its JS assets without a backend. The entry provides an empty mount with no user-facing screen. T022 introduces the first rendered shell. Ignore only relevant generated files and preserve existing entries.
   - Verify — `node --version && npm --version && npm ci && npm ls --depth=0 && npm run build`. Start each of `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort` and `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort` in an owned process. For each port run `curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-max-time 10 --max-time 3 http://127.0.0.1:5173/` or the equivalent command with port `4173`. For each response, fetch the entry script URL referenced in the returned HTML with `curl --fail --silent --show-error --max-time 3` and confirm it returns JS. Stop each owned process after the check.
