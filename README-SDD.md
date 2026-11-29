@@ -78,3 +78,30 @@ controller command; other paths or developer-side runs must be archived by the
 agent. A task-specific progress log is committed; detailed local logs are ignored.
 The configuration is specific to this feature; later specs need new gate mappings.
 Standalone reviewer CLI mode is not part of this v1; review runs automatically.
+
+## v2 transition
+
+The repository still uses its v1 configuration. The controller reads it through
+a compatibility adapter and can load v2 profiles in repositories with a v2 global
+config. The [upgrade plan](docs/tooling/ralph-v2-plan.md) describes the schema and
+cutover. The v1 log paths above remain valid for past runs.
+
+Run the offline controller suite and read-only CLI checks with:
+
+```sh
+python3 -B -m unittest discover -s scripts -p 'test_loop*.py'
+python3 -B scripts/loop.py --version
+python3 -B scripts/loop.py --features
+python3 -B scripts/loop.py --doctor
+python3 -B scripts/loop.py --feature 001-frontend-foundation --dry-run
+```
+
+New attempt evidence goes under `.sdd/logs/<feature>/runs/`. Use
+`git rev-parse --absolute-git-dir` to locate the worktree's Git directory.
+Inside it, `ralph/<feature>/` holds authoritative resume and decision state and
+any pending finalization journal. After a failed finalization, inspect that
+journal and the Git index, then use `--feature <slug> --resume` from the same
+branch and worktree. The controller only resumes a matching snapshot or an
+exact prepared commit. Git plumbing publishes the verified and reviewed tree
+using a conditional ref update. Porcelain commit hooks and automatic commit
+signing do not run on this path.
