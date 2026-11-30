@@ -299,9 +299,14 @@ and leave the task incomplete.
 
 When operating under the Ralph Loop Controller,
 the following rules override earlier task completion
-and progress tracking instructions.
+and progress tracking instructions. See the Spec Kit and Ralph workflow in
+[README-SDD.md](README-SDD.md). Task IDs belong to the selected specification.
 
 - The controller selects the task.
+- Reviewers remain read-only.
+- Human checkpoints require real human decisions.
+- Use the design index and configure Figma references relevant to the task.
+- Any Git push is human-controlled.
 - The agent implements only the selected task.
 - The agent runs task-specific verification.
 - The agent reports actual results and evidence.

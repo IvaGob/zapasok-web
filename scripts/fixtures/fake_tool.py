@@ -51,5 +51,17 @@ elif tool == 'npm':
         sys.exit(1)
     if os.environ.get('RALPH_TEST_FAIL_CHECK') in args:
         sys.exit(1)
+    if args[:1] == ['run']:
+        scripts = ['test:unit', 'test:e2e', 'test:visual'] if args[1] == 'verify' else args[1:2]
+        for script in scripts:
+            print(f'> fixture@0.0.0 {script}')
+            if os.environ.get('RALPH_TEST_NO_TESTS') == script:
+                continue
+            if script == 'test:unit':
+                print('      Tests  1 passed (1)')
+            elif script in ('test:e2e', 'test:visual'):
+                print('  1 passed (1s)')
+            if os.environ.get('RALPH_TEST_SKIPPED_TESTS') == script:
+                print('  1 skipped')
 else:
     sys.exit('Invalid fixture invocation')

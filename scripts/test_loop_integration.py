@@ -164,7 +164,11 @@ class ConfigurationTest(ProfileRepository):
     def test_ambiguous_and_duplicate_aliases(self):
         self.feature('alpha', {'branches': ['alternate']})
         self.feature('beta')
+        self.commit_fixture()
         self.assertIn('Candidates: alpha, beta', self.cli('--status', code=2))
+        self.assertIn('Candidates: alpha, beta', self.cli(code=2))
+        self.assertFalse((self.repo / '.sdd/logs').exists())
+        self.assertFalse((self.repo / '.git/ralph').exists())
         self.feature('beta', {'branches': ['alternate']})
         self.assertIn('Ambiguous branch alternate', self.cli('--features', code=2))
         self.assertEqual(self.calls(), [])
@@ -187,8 +191,50 @@ class ConfigurationTest(ProfileRepository):
         self.write('.sdd/config.json', fixture)
         self.assertIn('Mixed v1/v2 configuration', self.cli('--features', code=2))
 
+    def test_feature_template_selects_automatically_and_completed_feature_exits(self):
+        template = (SOURCE.parent / '.sdd/templates/ralph.feature.json').read_text()
+        self.feature('alpha', done=True)
+        self.feature('beta')
+        self.write('specs/beta/ralph.json', template)
+        self.commit_fixture()
+        self.assertIn('alpha: 1/1', self.cli('--feature', 'alpha'))
+        self.assertEqual(self.calls(), [])
+        self.assertFalse((self.repo / '.sdd/logs').exists())
+        self.assertIn('beta: 0/1', self.cli())
+        self.assertIn('- [x] T001', (self.repo / 'specs/beta/tasks.md').read_text())
+
 
 class ExecutionSafetyTest(LegacyRepository):
+    def test_completed_legacy_fixture_cutover_preserves_archive_and_evidence(self):
+        from ralph_config import migrate_v1
+
+        global_path = '.sdd/config.json'
+        feature_dir = f'specs/{FOUNDATION}'
+        taskfile = self.repo / feature_dir / 'tasks.md'
+        taskfile.write_text(taskfile.read_text().replace('- [ ]', '- [x]'))
+        archive = '.sdd/logs/T018-legacy/attempt-1/review.log'
+        self.write(archive, 'legacy review evidence\n')
+        self.write(f'{feature_dir}/progress.md',
+                   f'## T018 — human approval\n\n- Status: APPROVED\n'
+                   f'- Date: 2026-11-30T00:44:10+02:00\n- Evidence: {archive}\n')
+        baseline = 'tests/visual/baselines/shell-desktop.png'
+        self.write(baseline, 'approved bytes')
+        self.commit_fixture()
+        protected = {name: (self.repo / name).read_bytes()
+                     for name in (archive, baseline, f'{feature_dir}/tasks.md', f'{feature_dir}/progress.md')}
+        approvals = self.cli('--approvals')
+        legacy = json.loads((self.repo / global_path).read_text())
+        for _ in range(2):
+            config, profile = migrate_v1(legacy)
+            for name, data in ((global_path, config), (f'{feature_dir}/ralph.json', profile)):
+                self.write(name, json.dumps(data, indent=2) + '\n')
+            self.assertIn('26/26 complete', self.cli('--dry-run'))
+            self.assertEqual(self.cli('--approvals'), approvals)
+            self.assertIn('No historical execution statistics', self.cli('--stats'))
+            self.assertEqual({name: (self.repo / name).read_bytes() for name in protected}, protected)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse((self.repo / f'.sdd/logs/{FOUNDATION}').exists())
+
     def test_stale_branch_and_worktree_resume(self):
         self.env['RALPH_TEST_STATUS'] = 'FAIL'
         head = self.git('rev-parse', 'HEAD')
@@ -294,6 +340,27 @@ class VerificationTest(ProfileRepository):
         self.assertEqual(sum(call[0] == 'codex' for call in self.calls()), 1)
         self.assertEqual(self.git('rev-parse', 'HEAD'), head)
 
+    def test_success_exit_without_required_test_results_prevents_review(self):
+        self.feature('alpha')
+        self.commit_fixture()
+        head = self.git('rev-parse', 'HEAD')
+        self.env['RALPH_TEST_NO_TESTS'] = 'test:visual'
+        self.assertIn('Required tests must run and pass: test:visual', self.cli('--max-retries', '0', code=2))
+        del self.env['RALPH_TEST_NO_TESTS']
+        self.env['RALPH_TEST_SKIPPED_TESTS'] = 'test:e2e'
+        self.assertIn('Required tests must run and pass: test:e2e',
+                      self.cli('--resume', '--max-retries', '0', code=2))
+        self.assertEqual(self.git('rev-parse', 'HEAD'), head)
+        self.assertEqual([call[call.index('--sandbox') + 1] for call in self.calls() if call[0] == 'codex'],
+                         ['workspace-write', 'workspace-write'])
+
+    def test_mature_profile_cannot_waive_or_shadow_global_verification(self):
+        self.feature('alpha', {'verification': {'profile': 'bootstrap'}})
+        self.assertIn('unapproved verification profile', self.cli(code=2))
+        self.feature('alpha', {'verification': {'commands': {'project-verify': {'argv': ['npm', 'run', 'lint']}}}})
+        self.assertIn('feature commands shadow global commands', self.cli(code=2))
+        self.assertEqual(self.calls(), [])
+
     def test_mandatory_failure_preserves_baselines_and_blocks_commit(self):
         self.feature('alpha')
         self.write('tests/visual/baselines/fixture.png', 'approved bytes')
@@ -322,6 +389,11 @@ class VerificationTest(ProfileRepository):
         self.assertTrue((self.repo / '.git/ralph/alpha/human-decisions.json').exists())
         self.assertTrue(list((self.repo / '.sdd/logs/beta/runs').glob('*/T001/attempt-1/implement.log')))
         self.assertIn('- [x] T001', (self.repo / 'specs/beta/tasks.md').read_text())
+        for feature in ('alpha', 'beta'):
+            stats = self.cli('--feature', feature, '--stats')
+            self.assertIn('Completed tasks: 1/1', stats)
+            self.assertIn('T001', stats)
+        self.assertFalse((self.repo / '.git/ralph/beta/human-decisions.json').exists())
 
 
 class ImageTest(ProfileRepository):

@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 
-VERSION = '2.0.0-dev'
+VERSION = '2.0.0'
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 TASK = re.compile(r'T[0-9]{3}')
 FOUNDATION = '001-frontend-foundation'

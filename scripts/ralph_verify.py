@@ -1,4 +1,5 @@
 """Resolve verification phases from reviewed configuration."""
+import re
 import socket
 from pathlib import Path
 
@@ -47,6 +48,26 @@ def npm_script(root, name, chain=None):
                 raise Stop(f'Missing required npm script in {name}: {script}')
 
 
+def check_test_results(log, scripts, failure):
+    patterns = {
+        'test:unit': r'^\s*Tests\s+[1-9]\d* passed\b',
+        'test:e2e': r'^\s*[1-9]\d* passed\s+\(',
+        'test:visual': r'^\s*[1-9]\d* passed\s+\(',
+    }
+    if not any(script in patterns for script in scripts):
+        return
+    output = re.sub(r'\x1b\[[0-9;]*m', '', log.read_text(errors='replace'))
+    sections = re.split(r'^> \S+@\S+ (\S+)[ \t]*$', output, flags=re.MULTILINE)
+    for script in scripts:
+        if script not in patterns:
+            continue
+        results = [body for name, body in zip(sections[1::2], sections[2::2]) if name == script]
+        if (len(results) != 1 or not re.search(patterns[script], results[0], re.MULTILINE)
+                or re.search(r'^\s*(?:Tests\s+)?(?:\d+ passed\s*\|\s*)?\d+ (?:skipped|todo|did not run)\b',
+                             results[0], re.MULTILINE)):
+            raise failure(f'Required tests must run and pass: {script}; see {log}')
+
+
 def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, archive, failure, *, candidate_checks=None):
     if candidate_checks:
         commands = global_cfg['verification']['commands'] | profile.get('verification', {}).get('commands', {})
@@ -81,6 +102,8 @@ def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, ar
                 1 if diagnostic else 0)
             if diagnostic and diagnostic not in log.read_text(errors='replace'):
                 raise failure(f'Expected failure diagnostic missing; see {log}')
+            if not diagnostic and argv[:2] == ['npm', 'run']:
+                check_test_results(log, check.get('npm_chain', argv[2:3]), failure)
         finally:
             archive(directory / f'reports-{label}')
         for name in check.get('absent', []):
