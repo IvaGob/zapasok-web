@@ -1,0 +1,469 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "bootstrap",
+    "commands": {
+      "foundation-lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "foundation-format:check": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "foundation-test:unit": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit"
+        ]
+      },
+      "foundation-build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "foundation-test:e2e": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e"
+        ]
+      },
+      "foundation-test:visual": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual"
+        ]
+      },
+      "locked-install": {
+        "argv": [
+          "npm",
+          "ci"
+        ]
+      },
+      "list-dependencies": {
+        "argv": [
+          "npm",
+          "ls",
+          "--depth=0"
+        ]
+      },
+      "install-chromium": {
+        "argv": [
+          "npm",
+          "exec",
+          "--no",
+          "--",
+          "playwright",
+          "install",
+          "chromium"
+        ]
+      },
+      "lint-negative": {
+        "argv": [
+          "npm",
+          "exec",
+          "--no",
+          "--",
+          "eslint",
+          "--stdin",
+          "--stdin-filename",
+          "src/probe.js",
+          "--max-warnings",
+          "0"
+        ],
+        "stdin": "const unused = 1;\n",
+        "expected_failure": "no-unused-vars"
+      },
+      "format-negative": {
+        "argv": [
+          "npm",
+          "exec",
+          "--no",
+          "--",
+          "prettier",
+          "--check",
+          "--stdin-filepath",
+          "src/probe.js"
+        ],
+        "stdin": "const value={a:1}\n",
+        "expected_failure": "(stdin)"
+      },
+      "mocks-override-build": {
+        "argv": [
+          "npm",
+          "run",
+          "build",
+          "--",
+          "--mode",
+          "development"
+        ],
+        "env": {
+          "NODE_ENV": "development",
+          "VITE_USE_MOCKS": "true"
+        },
+        "absent": [
+          "dist/mockServiceWorker.js"
+        ]
+      },
+      "runner-probe": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/runner.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/runner.spec.js"
+        ]
+      },
+      "visual-candidates": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual:candidates"
+        ],
+        "png_artifacts": [
+          ".visual-candidates/shell-desktop.png",
+          ".visual-candidates/shell-mobile.png"
+        ]
+      },
+      "smoke-dev": {
+        "smoke": {
+          "script": "dev",
+          "port": 5173
+        }
+      },
+      "smoke-preview": {
+        "smoke": {
+          "script": "preview",
+          "port": 4173
+        }
+      },
+      "T022-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/bootstrap.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/bootstrap.spec.js"
+        ]
+      },
+      "T004-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/bootstrap.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/bootstrap.spec.js"
+        ]
+      },
+      "T005-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/bootstrap.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/bootstrap.spec.js"
+        ]
+      },
+      "T006-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/layout.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/layout.spec.js"
+        ]
+      },
+      "T008-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/routing-shell.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/routing-shell.spec.js"
+        ]
+      },
+      "T026-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/routing-shell.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/routing-shell.spec.js"
+        ]
+      },
+      "T009-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/bootstrap.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/bootstrap.spec.js"
+        ]
+      },
+      "T013-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/mock-mode.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/mock-mode.spec.js"
+        ]
+      },
+      "T023-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/mock-mode.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/mock-mode.spec.js"
+        ]
+      },
+      "T014-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/bootstrap.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/bootstrap.spec.js"
+        ]
+      },
+      "T015-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/routes.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/routes.spec.js"
+        ]
+      },
+      "T016-target-1": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/production-isolation.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/production-isolation.spec.js"
+        ]
+      }
+    },
+    "bootstrap_gates": [
+      {
+        "id": "T002",
+        "enable_at_task": "T002",
+        "checks": [
+          "foundation-lint",
+          "foundation-format:check"
+        ]
+      },
+      {
+        "id": "T003",
+        "enable_at_task": "T003",
+        "checks": [
+          "foundation-test:unit"
+        ]
+      },
+      {
+        "id": "T001",
+        "enable_at_task": "T001",
+        "checks": [
+          "foundation-build"
+        ]
+      },
+      {
+        "id": "T025",
+        "enable_at_task": "T025",
+        "checks": [
+          "foundation-test:e2e"
+        ]
+      },
+      {
+        "id": "T019",
+        "enable_at_task": "T019",
+        "checks": [
+          "foundation-test:visual"
+        ]
+      },
+      {
+        "id": "T024",
+        "enable_at_task": "T024",
+        "checks": [
+          "project-verify"
+        ],
+        "supersedes": [
+          "foundation-lint",
+          "foundation-format:check",
+          "foundation-test:unit",
+          "foundation-build",
+          "foundation-test:e2e",
+          "foundation-test:visual"
+        ]
+      }
+    ],
+    "task_checks": {
+      "T001": [
+        "locked-install",
+        "list-dependencies"
+      ],
+      "T002": [
+        "lint-negative",
+        "format-negative"
+      ],
+      "T013": [
+        "mocks-override-build",
+        "T013-target-1"
+      ],
+      "T017": [
+        "visual-candidates"
+      ],
+      "T020": [
+        "locked-install",
+        "list-dependencies"
+      ],
+      "T021": [
+        "locked-install",
+        "list-dependencies"
+      ],
+      "T025": [
+        "install-chromium",
+        "runner-probe"
+      ],
+      "T022": [
+        "T022-target-1"
+      ],
+      "T004": [
+        "T004-target-1"
+      ],
+      "T005": [
+        "T005-target-1"
+      ],
+      "T006": [
+        "T006-target-1"
+      ],
+      "T008": [
+        "T008-target-1"
+      ],
+      "T026": [
+        "T026-target-1"
+      ],
+      "T009": [
+        "T009-target-1"
+      ],
+      "T023": [
+        "T023-target-1"
+      ],
+      "T014": [
+        "T014-target-1"
+      ],
+      "T015": [
+        "T015-target-1"
+      ],
+      "T016": [
+        "T016-target-1"
+      ]
+    },
+    "after_gates": {
+      "T001": [
+        "smoke-dev",
+        "smoke-preview"
+      ],
+      "T020": [
+        "smoke-dev",
+        "smoke-preview"
+      ]
+    }
+  },
+  "images": {
+    "tasks": {
+      "T022": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T004": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T005": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T006": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T008": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T026": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T009": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T015": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T017": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ],
+      "T019": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png"
+      ]
+    }
+  },
+  "checkpoints": {
+    "T018": {
+      "mode": "manual_baseline",
+      "instruction": "Human must adopt T018 baselines, record evidence and commit manually.",
+      "baseline_paths": [
+        "tests/visual/baselines/shell-desktop.png",
+        "tests/visual/baselines/shell-mobile.png"
+      ]
+    }
+  }
+}

@@ -1,72 +1,196 @@
-# zapasOk Ralph Loop — v1
-
-Linux/Ubuntu, Python 3.10+, Node 24.15.0, npm 11.12.1, authenticated Codex CLI.
-No Python dependencies beyond the standard library. This profile is specifically
-for the approved `001-frontend-foundation/tasks.md` (26 tasks).
+# zapasOk Ralph Loop 2.0.0
 
 ## Setup
 
-Extract the archive at the repository root without overwriting existing files.
-Keep existing notification scripts; the loop plays the included WAV directly.
-Add the following explicit override to the end of AGENTS.md (and review it):
+Use Linux/Ubuntu, Python 3.10+, Git, Node 24.15.0, npm 11.12.1, and an
+authenticated Codex CLI on PATH. Ralph uses the Python standard library.
+Install the frontend's locked dependencies and the Playwright Chromium used by
+the controller as described in [Development](docs/development.md). The controller
+uses `.sdd/artifacts/npm-cache` and `.sdd/artifacts/browsers`. For manual
+verification with that browser, set `PLAYWRIGHT_BROWSERS_PATH` as shown below.
+Playwright also needs its host libraries and access to the local test server
+ports. Provision host dependencies separately.
 
-> In controller-managed Ralph Loop mode, the loop controller owns task selection,
-> tasks.md checkboxes, progress.md updates and Git commits. The implementation
-> agent must report evidence in its structured result instead of editing task
-> checkboxes or progress.md. This overrides the earlier agent-side progress and
-> task marking instructions only in controller-managed mode. The controller
-> records accepted tasks after independent verification and read-only review.
-> T018 remains a human-only checkpoint; the agent cannot approve baselines.
-
-Ensure these paths are ignored in `.gitignore`: `.sdd/logs/`, `.sdd/artifacts/`,
-`node_modules/`, `dist/`, `test-results/`, `playwright-report/`, `__pycache__/`.
-Before running, review the approved planning files, controller and Git diff and
-commit them on a dedicated feature branch. Do not run on master/main.
-
+```sh
+npm ci
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.sdd/artifacts/browsers"
+npm exec --no -- playwright install chromium
+python3 -B -m unittest discover -s scripts -p 'test_loop*.py'
+python3 scripts/loop.py --doctor
 ```
-python3 -m unittest discover -s scripts -p test_loop.py
+
+Keep logs, artifacts, npm dependencies, build output, Playwright reports, and
+Python bytecode ignored by Git. Use a clean checkout on a dedicated feature
+branch. Execution requires a branch other than `main` or `master`. The
+controller runs reviewed project commands on the host. `--allow-network`
+opts the Developer sandbox into network access. Review runs read-only.
+
+## Spec Kit workflow
+
+1. Run `speckit-constitution` only when project principles change.
+2. Run `speckit-specify` to draft the feature specification.
+3. Run `speckit-clarify` to resolve requirement and acceptance ambiguities.
+4. Run `speckit-plan` to define design, integration, and verification. Review
+   API contracts with their owners before any changes and follow the approved
+   contracts during implementation.
+5. Run `speckit-tasks` to order tasks and capture prerequisites and checks.
+6. Run `speckit-analyze` to reconcile the spec, plan, and tasks.
+7. Create and review the feature's Ralph profile. Select actual Figma exports
+   using the [design index](docs/design/index.md). Commit the approved inputs
+   and profile before starting.
+8. Run Ralph with `--dry-run` and confirm the selected feature and next task.
+9. Run the Ralph implementation loop. Use the individual Spec Kit planning
+   skills so the bundled workflow's implementation step does not run in
+   parallel with Ralph. Task IDs are scoped to the feature. Ralph assigns tasks,
+   verifies work, requests read-only review, updates tasks and progress, and
+   creates local task commits. The Developer reports evidence and leaves
+   bookkeeping and commits to the controller. Checkpoints require a real human
+   decision, including explicit approval for baseline changes.
+10. Run `npm run verify` again and inspect final status, commits, and evidence.
+    The human controls any Git push.
+
+## Configuration and feature discovery
+
+[Global configuration](.sdd/config.json) uses schema v2. It pins the toolchain,
+sets timeouts, iteration and retry limits, defines global verification policy
+and protected baseline roots, and configures notifications. Mature features
+always run the independent `npm run verify` gate. This runs lint, formatting,
+unit tests, the build, browser tests, and visual tests in order. Ralph checks
+the configured chain and requires passing test output from all three suites.
+Keep the standard npm and test-runner output enabled for those checks.
+
+Each configured feature has `specs/<slug>/ralph.json` alongside its `tasks.md`
+and `progress.md`. Explicit `--feature` takes precedence, followed by an exact
+branch match to the slug or a configured alias, then a unique unfinished
+feature. Ambiguous selection requires an explicit slug. Inspection commands
+that select a feature can fall back to a sole completed profile. Select a
+completed feature explicitly or by its branch to run its completion check
+without launching Codex.
+
+For a new mature feature, run the following after Spec Kit creates its directory.
+
+```sh
+feature=003-example
+cp .sdd/templates/ralph.feature.json "specs/$feature/ralph.json"
+python3 scripts/loop.py --feature "$feature" --dry-run
+```
+
+Keep `verification.profile` set to `mandatory`. Add exact branch aliases to
+`branches` when needed. Put additional named checks in `verification.commands`
+as argument arrays under `argv` and attach command names to local task IDs
+under `verification.task_checks`. For a targeted browser test, use
+`["npm", "run", "test:e2e", "--", "tests/e2e/example.spec.js"]` and declare the
+same test path in `required_files`. Use only paths and task IDs that exist.
+The mandatory command runs once in the independent verification pass. Reserve
+targeted checks for additional task-specific evidence.
+
+Use `images.default` for common references and `images.tasks` for relevant
+task-specific exports under `docs/design/screens/`. A missing mapping inherits
+the defaults, a populated mapping adds images in order, and an empty list opts
+out for that task. Both Codex roles receive the same attachments. Use
+`checkpoints` for human-required tasks with an instruction and a supported mode.
+The foundation profile alone retains its historical bootstrap gate sequence.
+
+## CLI and starting a feature
+
+```sh
+python3 scripts/loop.py --help
+python3 scripts/loop.py --version
+python3 scripts/loop.py --features
+python3 scripts/loop.py --doctor
 python3 scripts/loop.py --status
-python3 scripts/loop.py --dry-run
-python3 scripts/loop.py --iterations 1 --max-retries 0 --allow-network
+python3 scripts/loop.py --stats
+python3 scripts/loop.py --approvals
+python3 scripts/loop.py --feature "$feature" --dry-run
+python3 scripts/loop.py --feature "$feature"
+python3 scripts/loop.py --feature "$feature" --iterations 2 --max-retries 0
+python3 scripts/loop.py --feature "$feature" --all --silent
+python3 scripts/loop.py --feature "$feature" --allow-network
+python3 scripts/loop.py --feature "$feature" --resume
 ```
 
-`--allow-network` enables network access for the implementation agent's workspace
-sandbox, needed for dependency installation and local browser tests. Use only
-when you trust this repository and its dependencies. The controller itself runs
-npm scripts on the host outside Codex's sandbox; inspect these scripts/dependencies,
-use a dedicated account/container if needed, and keep real credentials out of the
-environment. No sandbox bypass, no sudo and no automatic push are used. Reviewer
-runs in read-only mode. The controller is not a security boundary.
+The inspection modes above through `--dry-run` never start Codex. Dry run
+validates the configuration and displays the task selection. Doctor checks
+configuration and tool locations. Execution uses one task and one additional
+attempt per task by default. `--iterations` accepts 1–30, `--all` attempts up
+to the configured limit of 30 tasks, and `--max-retries` accepts 0–3.
+Execution stops at failure or handoff. Exit codes are 0 for success, 2 for
+ordinary stops or errors, 3 for a human handoff, and 130 for interruption.
 
-Commands: `--iterations N` (1–30), `--all` (bounded to 30 tasks, stops at T018),
-`--max-retries N` (0–3 additional attempts), `--silent`, `--status`, `--dry-run`,
-`--resume`. Default: one task, one additional retry. Each task opens a fresh developer
-and reviewer session. The controller commits accepted tasks locally, not remotely.
-See `.sdd/logs/Txxx-*/attempt-*/` for per-command output and archived test reports.
-Use Ctrl+C to stop. After failure, inspect `git status`, `git diff`, untracked files
-and logs before using `--resume` for that same task. Do not discard changes blindly.
-If commit itself failed, inspect the staged changes and progress/checklist before
-manual recovery; do not simply rerun. Never run multiple loops on the same checkout.
+## Resuming and recovering Git finalization
 
-The controller sets project-local npm cache and browser paths. For manual checks,
-set `PLAYWRIGHT_BROWSERS_PATH="$PWD/.sdd/artifacts/browsers"` to use its Chromium.
-At T025 host Chromium dependencies may need to be provisioned manually; inspect
-errors and use Playwright's documented `install-deps chromium` command if needed.
-The loop does not run privileged commands.
+After a stop or Ctrl+C, inspect `git status`, the index, the working diff,
+untracked files, and the attempt logs. Use `--resume` for a matching controlled
+stop on the same feature, branch and worktree. Resume checks HEAD, task and
+policy revisions, and the recorded worktree state. An interruption without a
+trusted snapshot or an unexpected mismatch needs manual reconciliation.
 
-## Human approval (T018)
+Run `git rev-parse --absolute-git-dir` to locate the worktree metadata.
+Its `ralph/<feature>/` directory holds active state, decisions, and any pending
+`finalization.json`. If finalization fails, inspect the recorded parent and
+tree, `git status`, `git diff --cached`, and the Git error before resuming.
+Resolve the underlying failure and run `--feature "$feature" --resume` from
+the same branch and worktree. Ralph can publish the exact prepared tree or
+recognize the matching commit already published. If the journal and Git state
+disagree, stop for manual reconciliation and preserve the work and evidence.
+Git plumbing publishes the reviewed tree with a conditional ref update.
+This path bypasses porcelain commit hooks and automatic commit signing.
 
-Stop and review `.visual-candidates/shell-desktop.png` and `shell-mobile.png` against
-Figma and acceptance criteria. If unsuitable, do not approve; fix the issue under
-human supervision and regenerate the candidates. If acceptable, personally create
-`tests/visual/baselines/` and copy the two approved images there. Run both `cmp`
-checks from T018 and record your approval, environment, names, hashes and results
-in `specs/001-frontend-foundation/progress.md`. Personally mark T018 `[x]` in
-`tasks.md`, inspect and commit those changes. Then run the loop again. The loop
-checks that both baseline files and a T018 progress entry exist; only your review
-establishes genuine approval.
+## Evidence and the v1 archive
 
-## Limitations
+New logs are stored in `.sdd/logs/<feature>/runs/<run-id>/<task>/attempt-<n>/`.
+The old flat `.sdd/logs/Txxx-*/attempt-*/` paths remain where recorded in
+foundation progress. Keep the historical decision file and flat logs as local
+evidence. The legacy reader still accepts the original v1 configuration in a
+checkout without v2 feature profiles. The migrated foundation profile retains
+the original T018 progress evidence and approved baseline paths. Statistics
+begin with new controller runs.
+
+## Human checkpoints and visual baselines
+
+Use `--feature FEATURE --approvals` to read the current checkout's decision
+history. A checkpoint exits with code 3. Inspect its local evidence, then
+resume the selected task with one of these commands:
+
+```sh
+python3 scripts/loop.py --feature FEATURE --resume --approve TASK --reason "Approval scope"
+python3 scripts/loop.py --feature FEATURE --resume --feedback TASK --reason "Requested changes"
+```
+
+A decision binds the task and policy revision, checkout, branch, HEAD and
+recorded checkpoint snapshot. Controller checkpoints can start with a clean
+tree. A matching approval or request for changes leads to fresh independent
+checks and review. Ordinary failure resume requires the same working files
+and index. Reconcile a state without a trustworthy stop snapshot before
+resuming.
+
+A `controller` checkpoint resumes the regular verification and review pipeline
+after a scoped human decision.
+
+The foundation T018 checkpoint is complete. Its original manual decision,
+environment, comparisons and hashes remain in the foundation progress log.
+Future baseline transitions use a configured `manual_baseline` checkpoint.
+
+1. Configure `baseline_paths` and a `candidates` mapping from each approved
+   baseline path to an ignored PNG under `.sdd/artifacts/`. Set
+   `approval_evidence` to the required markers in the human progress entry.
+   Optional `candidate_checks` lists command IDs for the preliminary candidate
+   pass. Without it, the controller runs the task's normal checks.
+2. Run the loop to verify and review the candidate. The checkpoint stores the
+   candidate hashes and worktree fingerprint. For requested changes, submit
+   feedback with the checkout and candidates still matching that checkpoint.
+3. Personally place the reviewed candidate bytes at their approved baseline
+   paths with an unstaged index, then submit the scoped approval. The
+   controller runs the full task verification plan and a read-only review
+   against the proposed adoption. If it fails, restore the checkpoint
+   baseline bytes before submitting feedback.
+4. After a passing adoption review, append a task heading and the required
+   evidence markers and candidate SHA-256 values to `progress.md`. Check only
+   the selected task and commit those bookkeeping changes with the reviewed
+   files. Use `--resume` to validate the commit parent, paths, bytes and
+   evidence before dependent tasks proceed.
+
+### Verification coverage
 
 Controller automatically runs configured positive suites, selected targeted browser
 checks, bootstrap smoke and selected negative checks. The developer must execute
@@ -76,5 +200,37 @@ independent proof of every acceptance criterion and AI review can miss defects.
 Browser reports are archived from the conventional output directories after each
 controller command; other paths or developer-side runs must be archived by the
 agent. A task-specific progress log is committed; detailed local logs are ignored.
-The configuration is specific to this feature; later specs need new gate mappings.
-Standalone reviewer CLI mode is not part of this v1; review runs automatically.
+
+## Retries, statistics and notifications
+
+Codex role logs use JSONL on stdout and a separate stderr file. Usage
+exhaustion, credential rejection, CLI configuration errors, blocked prerequisites
+and unknown terminal failures stop and preserve local evidence. For exhaustion,
+wait for quota to become available before resuming. Confirmed rate limits and
+network failures use bounded exponential backoff. Default delays are 2, 4 and 8
+seconds when three retries are enabled. A reliable Retry-After beyond the cap
+stops the run. Actionable Developer, validation and Reviewer failures share the
+same per-task retry budget. Required infrastructure errors and human handoffs
+stop for intervention. Attempt
+numbers continue across controlled resumes, and subsequent Developer
+sessions receive the previous attempt's local evidence path. The controller
+returns 2 for execution failures and 130 for interruption.
+
+```sh
+python3 scripts/loop.py --stats
+python3 scripts/loop.py --feature FEATURE --stats
+```
+
+The report uses `.sdd/logs/<feature>/statistics.sqlite3` read-only. The
+database records attempts and phase boundaries, explicit token fields by
+role, and human stop events. Timing uses a monotonic clock during execution
+and includes measured backoff. Pending phases can have incomplete timing.
+An automatic retry counts toward the report's retry total, and a later
+invocation continues the attempt sequence. Completed work from before
+statistics collection has no historical timing or token data.
+
+The v2 `notifications` configuration accepts `audio` and `desktop` booleans.
+Audio defaults on and desktop delivery via `notify-send` defaults off.
+`--silent` disables both. Notification text uses the feature slug, task ID
+and a fixed execution status. Each delivery has a bounded timeout, and
+delivery failures leave execution results intact.

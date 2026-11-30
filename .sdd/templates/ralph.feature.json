@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "branches": [],
+  "verification": {
+    "profile": "mandatory",
+    "commands": {},
+    "task_checks": {}
+  },
+  "images": {
+    "default": [],
+    "tasks": {}
+  },
+  "checkpoints": {}
+}
