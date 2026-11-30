@@ -116,7 +116,7 @@ class Checkout:
                 'common': self.common, 'git_dir': self.git_dir, 'worktree': str(self.root),
                 'revision': revision}
 
-    def prepare(self, journal_path, identity, reviewed, bookkeeping, message, baselines):
+    def prepare(self, journal_path, identity, reviewed, bookkeeping, message, baselines, statistics=None):
         """Compute the exact intended tree in a disposable index."""
         head = identity['head']
         self.assert_unstaged(head)
@@ -146,6 +146,8 @@ class Checkout:
             raise Stop('Worktree changed while preparing the finalization journal.')
         journal = {'identity': identity, 'reviewed': reviewed, 'bookkeeping': planned, 'message': message,
                    'baselines': baselines, 'tree': tree, 'original_tree': self.git('rev-parse', f'{head}^{{tree}}')}
+        if statistics is not None:
+            journal['statistics'] = statistics
         write_state(journal_path, journal)
         return journal
 

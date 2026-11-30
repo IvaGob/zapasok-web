@@ -47,8 +47,12 @@ def npm_script(root, name, chain=None):
                 raise Stop(f'Missing required npm script in {name}: {script}')
 
 
-def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, archive, failure):
-    checks, pending = plan(global_cfg, profile, task, done)
+def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, archive, failure, *, candidate_checks=None):
+    if candidate_checks:
+        commands = global_cfg['verification']['commands'] | profile.get('verification', {}).get('commands', {})
+        checks, pending = [commands[key] for key in dict.fromkeys(candidate_checks)], []
+    else:
+        checks, pending = plan(global_cfg, profile, task, done)
     if pending:
         (directory / 'pending-gates.txt').write_text('\n'.join(pending) + '\n')
         for line in pending:

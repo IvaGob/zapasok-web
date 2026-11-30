@@ -332,7 +332,8 @@ def validate_profile(root, slug, cfg, tasks, global_cfg):
         for value in strings(paths, 'image paths'):
             image_path(root, value)
     for task_id, checkpoint in task_mapping(cfg.get('checkpoints', {}), task_ids, 'checkpoints').items():
-        object_keys(checkpoint, ('mode', 'instruction'), ('baseline_paths',), f'checkpoint {task_id}')
+        object_keys(checkpoint, ('mode', 'instruction'),
+                    ('baseline_paths', 'candidates', 'approval_evidence', 'candidate_checks'), f'checkpoint {task_id}')
         require(checkpoint['mode'] in ('controller', 'manual_baseline'), f'Invalid checkpoint mode for {task_id}')
         strings([checkpoint['instruction']], f'Instruction for {task_id}')
         manual = checkpoint['mode'] == 'manual_baseline'
@@ -342,6 +343,21 @@ def validate_profile(root, slug, cfg, tasks, global_cfg):
             safe_path(root, path)
             require(any(path.startswith(f'{base}/') for base in global_cfg['verification']['baseline_roots']),
                     f'Baseline path outside configured roots: {path}')
+        evidence = checkpoint.get('approval_evidence')
+        candidates = checkpoint.get('candidates')
+        if 'candidate_checks' in checkpoint:
+            require(manual and candidates is not None, f'Unexpected candidate checks for {task_id}')
+            check_refs(checkpoint['candidate_checks'], commands, f'Candidate checks for {task_id}', nonempty=True)
+        if candidates is not None or evidence is not None:
+            require(manual and isinstance(candidates, dict) and candidates.keys() == set(paths),
+                    f'Candidates must map every baseline path for {task_id}')
+            strings(evidence, f'Approval evidence for {task_id}', nonempty=True)
+            for name in strings(list(candidates.values()), f'Candidate paths for {task_id}', nonempty=True):
+                require(name.startswith('.sdd/artifacts/'), f'Candidate outside .sdd/artifacts: {name}')
+                safe_path(root, name)
+        elif manual:
+            require(slug == FOUNDATION and task_id == 'T018',
+                    f'Manual checkpoint {task_id} requires candidates and approval_evidence')
     missing = {task.id for task in tasks if task.human} - cfg.get('checkpoints', {}).keys()
     require(not missing, f'{slug}: configure checkpoints for {sorted(missing)}')
 

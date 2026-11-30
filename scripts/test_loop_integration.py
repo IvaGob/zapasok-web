@@ -68,8 +68,9 @@ class RepositoryTest(unittest.TestCase):
         self.git('add', '.')
         self.git('commit', '-qm', 'fixture')
 
-    def cli(self, *args, code=0):
-        proc = subprocess.run([sys.executable, '-B', 'scripts/loop.py', '--silent', *args],
+    def cli(self, *args, code=0, silent=True):
+        flags = ['--silent'] if silent else []
+        proc = subprocess.run([sys.executable, '-B', 'scripts/loop.py', *flags, *args],
                               cwd=self.repo, env=self.env, capture_output=True, text=True, timeout=15)
         self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
         return proc.stdout + proc.stderr
@@ -205,14 +206,14 @@ class ExecutionSafetyTest(LegacyRepository):
 
     def test_controlled_resume_and_scoped_decision(self):
         self.env['RALPH_TEST_STATUS'] = 'NEEDS_APPROVAL'
-        self.cli('--max-retries', '0', code=2)
+        self.cli('--max-retries', '0', code=3)
         del self.env['RALPH_TEST_STATUS']
         self.cli('--resume', '--approve', 'T002', '--reason', 'fixture scope')
         state = self.repo / f'.git/ralph/{FOUNDATION}'
         self.assertFalse((state / 'active.json').exists())
-        self.assertEqual(json.loads((state / 'human-decisions.json').read_text())['T002']['identity']['feature'], FOUNDATION)
+        self.assertEqual(json.loads((state / 'human-decisions.json').read_text())['history'][0]['identity']['feature'], FOUNDATION)
         log = self.repo / f'.sdd/logs/{FOUNDATION}'
-        self.assertEqual(len(list((log / 'runs').glob('*/T002/attempt-1/implement.log'))), 2)
+        self.assertEqual(len(list((log / 'runs').glob('*/T002/attempt-*/implement.log'))), 2)
 
     def test_reviewer_mutation_prevents_commit(self):
         self.env['RALPH_TEST_REVIEW_MUTATION'] = '1'
@@ -309,7 +310,7 @@ class VerificationTest(ProfileRepository):
         self.feature('beta')
         self.commit_fixture()
         self.env['RALPH_TEST_STATUS'] = 'NEEDS_APPROVAL'
-        self.cli('--feature', 'alpha', '--max-retries', '0', code=2)
+        self.cli('--feature', 'alpha', '--max-retries', '0', code=3)
         self.assertIn('No resumable execution state',
                       self.cli('--feature', 'beta', '--resume', '--approve', 'T001', '--reason', 'wrong', code=2))
         self.assertFalse((self.repo / '.git/ralph/beta/human-decisions.json').exists())
@@ -387,9 +388,12 @@ class GitGuardTest(LegacyRepository):
         taskfile = f'specs/{FOUNDATION}/tasks.md'
         old = (self.repo / taskfile).read_text()
         self.write(taskfile, old.replace('- [ ] T018', '- [x] T018'))
-        self.write(f'specs/{FOUNDATION}/progress.md', '## T018 — human approval fixture\n')
+        self.write(f'specs/{FOUNDATION}/progress.md',
+                   '## T018 — human approval fixture\n\n- Status: APPROVED\n- Date: 2026-11-30T00:44:10+02:00\n')
         for image in ('shell-desktop.png', 'shell-mobile.png'):
             self.write(f'tests/visual/baselines/{image}', 'fixture baseline')
         self.commit_fixture()
+        self.assertIn('T018 approval 2026-11-30T00:44:10+02:00', self.cli('--approvals'))
+        self.assertFalse((self.repo / f'.git/ralph/{FOUNDATION}/human-decisions.json').exists())
         self.cli('--max-retries', '0')
         self.assertEqual(self.git('diff', 'HEAD^', '--name-only', '--', 'tests/visual/baselines'), '')

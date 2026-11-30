@@ -188,3 +188,18 @@ For step 7, add explicit regression tests for intentional visual baseline evolut
 | 5 | Added image validation and deterministic attachments for both roles. Additional safety regression tests covered shared locking, stale state and historical human evidence. | 31 passed |
 
 The repository still uses its v1 configuration file. Step 10 owns the on-disk migration. Steps 6–9 own classified retries, the full human checkpoint workflow and approval listing, statistics, and notification changes.
+
+## Implementation record for steps 6–9
+
+| Step | Result | Controller suite after the step |
+| --- | --- | --- |
+| 6 | Added typed terminal outcomes, phase-specific repair, bounded transient backoff, and durable attempt numbering. Inspected Codex 0.172.0 locally with help and an invalid-option probe. | 34 passed |
+| 7 | Added scoped decision history, guarded controller and advisory handoffs, and two-pass verification and review for human baseline adoption. | 41 passed |
+| 8 | Added feature-local SQLite attempt, phase, decision-stop and token records, read-only reporting, and journal-based completion reconciliation. | 45 passed |
+| 9 | Consolidated audio and desktop delivery, added four synthesized WAVs, and verified silent mode and best-effort failure routing. The cross-step suite also exercises the full transient retry budget and a baseline adoption with distinct preliminary checks. | 53 passed |
+
+The phase 2 suite ran offline with fake Codex and notification subprocesses.
+Read-only CLI checks reported foundation at 26/26, showed the recorded T018
+approval, and reported no historical statistics. Byte comparisons against
+HEAD confirmed the six existing sounds, the v1 configuration, foundation
+tasks and progress, and approved baseline PNGs.
