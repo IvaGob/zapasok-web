@@ -12,9 +12,9 @@ npm run verify
 
 Target individual Vitest files or Playwright tests with standard filters while developing. Keep full `npm run verify` for each mature Ralph verification. Use MSW scenario setup and an injected clock for interactive testing. Frontend implementation and verification use the agreed contract and controlled fixtures. Actual Spring Boot implementation, deployment and integration tests are future backend acceptance evidence. Use the backend team’s integration environment separately for the server checks in the [published handoff](../../docs/api/backend-handoff.md#approval-and-backend-acceptance).
 
-## T001 maintainer preflight
+## T001 contract approval
 
-The [OpenAPI 3.1.0 publication and approval record](../../docs/api/authentication-approval.json) identify the shared corpus and passing validation evidence, including OpenAPI Generator CLI 7.28.0. Before opening T001 for the final revision, review and approve the exact task-list bytes and publish the maintainer decisions and immutable contract and corpus evidence. The tracked read-only verifier checks the exact published paths, revisions or digests, actual frontend/product/backend agreement, and successful validation against those bytes. Run it on the clean committed checkout before opening Ralph, then run it again as `auth-contract-evidence` in the independent task checks. T001's scoped affirmative approval names the published revision and decision record. Ralph verifies and reviews with an empty implementation diff and owns its completion bookkeeping. See the [task preflight and profile recommendations](tasks.md#contract-approval-procedure-and-open-decisions).
+Use the published OpenAPI and the passing OpenAPI and shared JS/Java evidence recorded for the current bytes. The maintainer approves the current contract and task list together at the scoped T001 Ralph checkpoint. Ralph independently runs `auth-contract-evidence` and mandatory `npm run verify`. See the [task approval procedure](tasks.md#contract-approval-procedure).
 
 ## Lifecycle walkthrough
 

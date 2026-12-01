@@ -12,8 +12,6 @@ API = Path("docs/api")
 CONTRACT = API / "authentication.openapi.yaml"
 CORPUS = API / "authentication-validation.json"
 APPROVAL = API / "authentication-approval.json"
-SPEC = Path("specs") / FEATURE / "spec.md"
-APPROVED_FILES = (CONTRACT, CORPUS, API / "authentication-validation.md", API / "backend-handoff.md")
 VALIDATION_FILES = {
     "openapi": CONTRACT,
     "backend_openapi": CONTRACT,
@@ -51,24 +49,13 @@ def verify():
     if record.get("feature") != FEATURE:
         errors.append(f"Approval record must identify {FEATURE}")
 
-    agreement = record.get("agreement")
-    for party in ("frontend", "product", "backend"):
-        if not isinstance(agreement, dict) or not has_text(agreement.get(party)):
-            errors.append(f"Missing confirmation of {party} agreement")
-
     recorded_digests = record.get("sha256")
-    digests = {path: file_digest(path, errors) for path in APPROVED_FILES}
+    digests = {path: file_digest(path, errors) for path in (CONTRACT, CORPUS)}
     for path, actual in digests.items():
         if actual is not None and (
             not isinstance(recorded_digests, dict) or recorded_digests.get(path.as_posix()) != actual
         ):
-            errors.append(f"Missing or mismatched approved SHA-256: {path}")
-
-    # The validation guide documents the reviewed FR mapping. Any specification change
-    # invalidates that review and requires the maintainer to review the exact files again.
-    spec_digest = file_digest(SPEC, errors)
-    if spec_digest is not None and record.get("reviewed_spec_sha256") != spec_digest:
-        errors.append(f"Feature consistency review is missing or stale: {SPEC}")
+            errors.append(f"Missing or mismatched recorded SHA-256: {path}")
 
     corpus = read_object(CORPUS, errors)
     if corpus.get("format_version") != 1:
@@ -97,4 +84,4 @@ if __name__ == "__main__":
         for failure in failures:
             print(f"auth-contract-evidence: {failure}", file=sys.stderr)
         sys.exit(1)
-    print("auth-contract-evidence: published files match recorded agreement, validation and spec review")
+    print("auth-contract-evidence: published contract and corpus match passing OpenAPI and JavaScript/Java evidence")

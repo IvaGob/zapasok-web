@@ -263,7 +263,7 @@
   "checkpoints": {
     "T001": {
       "mode": "controller",
-      "instruction": "Before opening T001, the maintainer must publish the approved OpenAPI under docs/api/ and record frontend, product and backend agreement and passing OpenAPI and shared JS/Java corpus validation against the exact published revision or digests. Wire the tracked read-only auth-contract-evidence verifier into T001 task checks and run it on the clean committed checkout before opening the checkpoint. Require affirmative scoped Ralph approval with the published revision and decision record in the reason."
+      "instruction": "Review and explicitly approve the published authentication OpenAPI and current tasks.md together through this scoped checkpoint. Ralph checks the recorded OpenAPI and shared JavaScript and Java validation evidence and runs mandatory npm run verify."
     },
     "T014": {
       "mode": "manual_baseline",

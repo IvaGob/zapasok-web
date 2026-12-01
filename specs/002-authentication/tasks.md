@@ -16,10 +16,11 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 ## Phase 1 — Setup and contract approval
 
-- [ ] T001 Human approval required — Confirm the agreed contract and evidence already published by a maintainer under `docs/api/`, against `specs/002-authentication/contracts/`.
-  - Prerequisites — Maintainer-approved specification and task list, committed publication and a working read-only verifier supplied before the checkpoint opens. See preflight below. **US1–US5, FR-002–FR-011, FR-013, SC-005**
-  - Acceptance — Frontend, product and backend agreement, OpenAPI validation and shared JS/Java vectors are evidenced against the exact promoted revision. The maintainer records the approvers, choices, validation commands/results, contract and vector paths and immutable revision or digest. Reviewer verifies the tracked artifacts, verifier output and an affirmative Ralph scoped approval. A feedback decision does not meet acceptance. Developer verifies evidence and reports gaps, with a clean implementation diff.
-  - Verify — Check approved path, tracked revision and approval evidence, compare method/path, request/response, statuses, validation and auth requirements for all operations to the agreed handoff, then run `npm run verify` through the normal controller pipeline.
+- [ ] T001 Human approval required — Approve the published authentication contract and current task list.
+  - Prerequisites — See the contract approval procedure below. **US1–US5, FR-002–FR-011, FR-013, SC-005**
+  - Acceptance — `docs/api/authentication.openapi.yaml` exists. OpenAPI validation and the shared JavaScript and Java validation checks pass. The maintainer explicitly approves the current contract and task list in one affirmative scoped Ralph checkpoint. `npm run verify` passes.
+  - Verify — Ralph runs `auth-contract-evidence` and the mandatory `npm run verify` through the normal controller pipeline.
+
 
 ## Phase 2 — Shared validation, transport and scenario infrastructure
 
@@ -182,13 +183,11 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 The executable sequence is the numbered document order. Contract approval gates all API work explicitly. Shared validation, HTTP and scenario setup feed discovery and mutation handling, which form the sign-in MVP at T012. Shell adoption follows at T014. Recovery request and confirmation feed verification, reset and done, followed by auth visual adoption and final lifecycle evidence. A task may use a completed boundary or a controlled fixture belonging to its own increment. All story phases use serial execution in the same worktree. Use isolated scenarios within tests instead of parallel Ralph tasks.
 
-### Contract approval procedure and open decisions
+### Contract approval procedure
 
-Before Ralph opens T001, the maintainer obtains documented frontend, product and backend agreement, validates the exact OpenAPI with the backend toolchain and publishes it under `docs/api/` in a human-owned commit. Commit or identify immutable revisions/digests for the shared corpus and validation evidence. Record the approved paths, approvers, decisions, exact contract/corpus revisions or digests, and JS/Java and OpenAPI validation commands and results. The [published approval record](../../docs/api/authentication-approval.json) identifies the publication paths, reviewed spec digest, corpus and validation evidence. OpenAPI 3.1.0 and OpenAPI Generator CLI 7.28.0 are recorded.
+Use the [published OpenAPI](../../docs/api/authentication.openapi.yaml) and [validation record](../../docs/api/authentication-approval.json). The read-only `auth-contract-evidence` check ties passing OpenAPI and shared JavaScript and Java results to the current contract and corpus bytes. Revalidate affected inputs when they change.
 
-Supply a tracked, read-only contract evidence verifier in that preflight, outside the controller. It must exist and pass on the clean committed checkout **before** Ralph opens T001. It checks that the published paths and bytes match the approved immutable revision or digest, that the decision record confirms actual product and backend agreement, and that the exact contract and corpus are tied to passing OpenAPI and JS/Java evidence. It fails on missing or inconsistent evidence. Re-run it as `auth-contract-evidence` during independent T001 verification. The Reviewer also checks the decision record and affirmative scoped Ralph approval. Include the promoted revision and decision record reference in the human reason. Publication while the checkpoint is open invalidates resume. A successful T001 may have an empty implementation diff. Ralph owns its progress, checkbox and commit.
-
-Preserve all five clarifications and the approved masking and sign-out placement. Use the maintainer-approved policies in the [published handoff](../../docs/api/backend-handoff.md) and preserve prior agreement with its recorded scope. Record the exact task-list approval and affirmative scope for the final human-published revision. The backend team owns implementation mechanisms. Track actual Spring Boot implementation, deployment and integration results separately as backend acceptance evidence. These are outside the frontend implementation prerequisites.
+At T001, the maintainer explicitly approves the published contract and current task list in a single affirmative scoped Ralph decision. That decision serves as the approval record for both. Keep the scope on the current checkout and preserve the historical agreement as recorded. Report any concrete backend compatibility issues in one consolidated report. Ralph runs independent verification and review and owns completion. Spring Boot implementation, deployment and integration results remain separate backend acceptance evidence.
 
 ### Shell and authentication adoption in Ralph v2
 

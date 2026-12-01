@@ -14,7 +14,7 @@ Replace the public route placeholders with six authentication views and extend t
 | Storage | Backend session and recovery authority in Spring Boot. Frontend holds transient identity, CSRF and form state in memory. Browser owns the opaque cookie. |
 | Verification | Vitest, React Testing Library, MSW, Playwright Chromium, ESLint and Prettier. `npm run verify` is mandatory. |
 | Scope and goals | Six views on five public routes and session-aware access across the 13 existing route patterns. Single-flight checks and submissions. No new latency target or dependencies. |
-| T001 evidence | The maintainer-approved observable policies are recorded in the [published handoff](../../docs/api/backend-handoff.md). Exact task-list approval, publication and scoped approval remain pending. |
+| T001 evidence | The maintainer-approved observable policies are recorded in the [published handoff](../../docs/api/backend-handoff.md). The scoped T001 checkpoint records approval of the current contract and task list together. |
 
 ## Constitution Check
 
@@ -71,13 +71,13 @@ Use semantic forms and native labels, Ukrainian accessible names, field-linked e
 
 ## Work sequence and Ralph v2
 
-1. Review the task list and complete the final publication and scoped T001 checkpoint before endpoint work. Resolve reference conflicts before dependent UI or fixture changes.
+1. Approve the published contract and current task list through the scoped T001 checkpoint and complete T001 before endpoint work. Resolve reference conflicts before dependent UI or fixture changes.
 2. Develop shared validation vectors, client integration and deterministic mock infrastructure in independently testable increments.
 3. Extend session restoration and guards, then wire sign-in and sign-out with targeted role, expiry and races tests.
 4. Add recovery request and confirmation, then token verification, reset and done states. Validate each view and failure branch before dependent flow work.
 5. Prove full lifecycle, production isolation and accessibility. Record candidate evidence and complete human adoption before mandatory authentication comparisons.
 
-The maintainer must supply and run the read-only contract evidence verifier before opening T001. Future feature configuration follows `.sdd/templates/ralph.feature.json` schema version 2 with `branches`, `verification.profile: mandatory`, feature commands, task checks, an empty default image list and task-specific references. Global `project-verify` from `.sdd/config.json` runs throughout. Add targeted checks without replacing it. Approved contracts are human-controlled under protected `docs/api/`. Finalize task mappings after task generation.
+T001 uses the read-only contract evidence verifier and mandatory project checks. Future feature configuration follows `.sdd/templates/ralph.feature.json` schema version 2 with `branches`, `verification.profile: mandatory`, feature commands, task checks, an empty default image list and task-specific references. Global `project-verify` from `.sdd/config.json` runs throughout. Add targeted checks without replacing it. Approved contracts are human-controlled under protected `docs/api/`. Finalize task mappings after task generation.
 
 Sessions have a 30-minute idle timeout and 12-hour absolute lifetime with no remember-me. Only successful authenticated business operations refresh idle expiry, capped at the absolute deadline. Failed, anonymous and recovery requests, CSRF acquisition and discovery do not refresh idle expiry. Do not poll to keep sessions alive. `expiresAt` is absolute UTC expiry and the server remains authoritative.
 
