@@ -11,7 +11,7 @@
     "docs/api/backend-handoff.md": "637c8bb99bf87afd666fffb80d8a7c9b61f25e3921e885e47bfe43327ad6a3a9",
     "docs/api/authentication-validation.md": "705d6904688e34f09578ab9afee629cdae249a493b9c972f39101a171ed48e59"
   },
-  "reviewed_spec_sha256": "d53d874c2de081fd9d99cdfce64e71fc247e174babb52c6ef67f61402a0f6d4d",
+  "reviewed_spec_sha256": "ef0ae2699876e03e6946454c0e66fb370088b86e367f2df1c9e84e8c14dbeaa4",
   "validation": {
     "openapi": {
       "command": "/tmp/zapasok-openapi-validator/bin/openapi-spec-validator docs/api/authentication.openapi.yaml",
@@ -72,13 +72,11 @@
     },
     "detailed_policy_record": "docs/api/backend-handoff.md#maintainer-approved-observable-policies",
     "delegated_backend_mechanisms": "Session storage and distributed revocation, Spring filter ordering and internal CSRF, provisioning and migration, hashing and credential compatibility mechanisms, proxy configuration, private abuse controls, and delivery queue, state, locking and provider ordering mechanisms.",
-    "backend_agreement_on_changed_behavior": "The revised observable policies are maintainer-approved. The prior backend attestation covers the prior publication. Separate confirmation for the changed contract bytes, or a maintainer attestation explicitly covering backend agreement on those bytes, has not been recorded.",
+    "backend_agreement_on_changed_behavior": "Current observable policies are maintainer-approved. The historical backend attestation identifies the prior publication. The maintainer’s agreement confirmation is recorded as provided, without attributing separate acceptance of specific changes to the backend team.",
     "final_checkpoint": {
-      "tasks_review_sha256": "de524ed06980269a35051242f78757f894ab7883145c5681aad83f14503ee364",
-      "tasks_review_status": "Pending explicit maintainer approval of these exact bytes",
-      "publication_status": "Pending human-owned committed publication",
-      "ralph_scope_status": "Pending affirmative scoped approval for the final promoted revision"
-    }
+      "approval_method": "One affirmative scoped Ralph T001 approval covers the published OpenAPI and current task list."
+    },
+    "maintainer_agreement_confirmation": "The maintainer confirms backend, frontend and product agreement. Prior attestations retain their recorded publication scope."
   },
   "validation_input_sha256": {
     "scripts/auth-contract/unicode-15.1.0.tsv": "ee683f1b2027de73b89159175392c7835dafc0755dcbcb7b1c7bed745539057d",
