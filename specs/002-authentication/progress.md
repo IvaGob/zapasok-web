@@ -16,3 +16,19 @@ Evidence: `.sdd/logs/002-authentication/runs/2573b735e53f4e509dac9a46e6d9f3c7/T0
 - The checkout has no authentication feature progress log yet. Ralph owns that record.
 
 Human decision: {"identity": {"feature": "002-authentication", "task": "T001", "head": "f8a91ed01d3e99087721c701bdc1237a985e3064", "branch": "refs/heads/002-authentication", "common": "/home/gobo/Документи/Projects/zapasok-web/.git", "git_dir": "/home/gobo/Документи/Projects/zapasok-web/.git", "worktree": "/home/gobo/Документи/Projects/zapasok-web", "revision": "864b3d97bda5973c1e1d494e39e670be0d360030a99e9b65a78fdd1a66ca8f5c"}, "scope": {"id": "ab395e2dc2dc401691a06392e1ca78ab", "mode": "controller", "instruction": "Review and explicitly approve the published authentication OpenAPI and current tasks.md together through this scoped checkpoint. Ralph checks the recorded OpenAPI and shared JavaScript and Java validation evidence and runs mandatory npm run verify.", "attempt": 0, "snapshot": {}}, "kind": "approval", "reason": "I approve the current published authentication contract and task list.", "recorded_at": "2026-12-01T01:22:52+00:00", "status": "accepted"}
+
+## T002 — 2026-12-01T01:30:01+00:00
+
+Developer: Implemented shared validation for usernames, legacy passwords, and recovery addresses. Username validation preserves Unicode 15.1.0-trimmed spelling and leaves canonical matching and uniqueness to the backend. Legacy passwords are preserved exactly. Recovery validation returns the trimmed address and derives the same local mask regardless of account existence. The controller owns task completion.
+
+Reviewer: T002 meets its acceptance criteria. The validators preserve trimmed username and recovery-address spelling, preserve nonempty legacy passwords exactly, and derive recovery masks from the submitted address regardless of account existence. Canonical identity and uniqueness remain backend-owned.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/27fe43ac88a143a9aede50a8f58157a5/T002/attempt-1` (local logs)
+
+- npm run test:unit -- tests/unit/authValidation.test.js exited 0 with 46 passing tests, including rejection cases for blank usernames, reserved @, invalid recovery syntax, length overflow, and IDNs.
+- npm run verify exited 0 after replacing the whitespace regex control-character range with equivalent named escapes to satisfy ESLint. Lint, formatting, build, 140 unit and component tests, 77 functional browser tests, and 2 visual comparisons passed.
+- node scripts/auth-contract/check.mjs docs/api/authentication-validation.json and java scripts/auth-contract/Check.java docs/api/authentication-validation.json each exited 0 with 66 passing vectors. python3 scripts/verify_auth_contract_evidence.py and git diff --check exited 0. Both approved baseline hashes matched before and after verification.
+- Browser archives containing test-results and playwright-report are under .sdd/logs/002-authentication/runs/27fe43ac88a143a9aede50a8f58157a5/T002/attempt-1/verification.8EoURZ in before-test:e2e, before-test:visual, and after-project-verify. The same directory contains the passing command logs. The sibling verification.yvcxVZ directory contains the initial lint failure and passing corpus logs.
+- Field ownership and validation trace to Account.username, Account.canonical username key, Account.verified recovery email, Login input.exact legacy password, Recovery admission.validated submitted address, and Recovery admission.canonical throttle key. [Authentication data model](/home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md)

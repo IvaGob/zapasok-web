@@ -24,7 +24,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 ## Phase 2 — Shared validation, transport and scenario infrastructure
 
-- [ ] T002 Implement shared identity and recovery-address validation and vectors in `src/auth/validation.js` and `tests/unit/authValidation.test.js`, consuming the approved shared corpus.
+- [x] T002 Implement shared identity and recovery-address validation and vectors in `src/auth/validation.js` and `tests/unit/authValidation.test.js`, consuming the approved shared corpus.
   - Prerequisites — T001. **US1–US2, FR-002–FR-004, SC-002, SC-005**
   - Acceptance and verify — Unit-test Unicode 15.1.0 username trimming, blank input, reserved @ and case-equivalent examples, and unchanged nonempty legacy passwords including spaces. Send trimmed spelling and leave canonical identity/uniqueness to the backend, with no production case-folding table. Exercise approved ASCII recovery syntax, 64/254 character limits, IDN exclusion and deterministic local masking, including known and unknown addresses. Cite [data-model.md](data-model.md) for `Account.username`, `Account.canonical username key`, `Account.verified recovery email`, `Login input.exact legacy password`, `Recovery admission.validated submitted address` and `Recovery admission.canonical throttle key`.
 
