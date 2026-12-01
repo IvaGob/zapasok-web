@@ -1,0 +1,330 @@
+{
+  "schema_version": 2,
+  "branches": [],
+  "verification": {
+    "profile": "mandatory",
+    "commands": {
+      "shell-lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "shell-format": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "shell-unit": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit"
+        ]
+      },
+      "shell-build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "shell-functional-e2e": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e"
+        ]
+      },
+      "shell-candidates": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual:candidates"
+        ]
+      },
+      "shell-candidate-integrity": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual:shell:integrity"
+        ],
+        "required_files": [
+          ".sdd/artifacts/shell-signout/shell-desktop.png",
+          ".sdd/artifacts/shell-signout/shell-mobile.png",
+          ".sdd/artifacts/shell-signout/capture-manifest.json",
+          ".sdd/artifacts/shell-signout/repeat-manifest.json"
+        ]
+      },
+      "auth-candidates": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual:auth:candidates"
+        ]
+      },
+      "auth-candidate-integrity": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual:auth:integrity"
+        ],
+        "required_files": [
+          ".sdd/artifacts/auth/login-desktop.png",
+          ".sdd/artifacts/auth/login-mobile.png",
+          ".sdd/artifacts/auth/forgot-password-desktop.png",
+          ".sdd/artifacts/auth/forgot-password-mobile.png",
+          ".sdd/artifacts/auth/recovery-email-sent-desktop.png",
+          ".sdd/artifacts/auth/recovery-email-sent-mobile.png",
+          ".sdd/artifacts/auth/new-password-desktop.png",
+          ".sdd/artifacts/auth/new-password-mobile.png",
+          ".sdd/artifacts/auth/password-changed-desktop.png",
+          ".sdd/artifacts/auth/password-changed-mobile.png",
+          ".sdd/artifacts/auth/invalid-recovery-link-desktop.png",
+          ".sdd/artifacts/auth/invalid-recovery-link-mobile.png",
+          ".sdd/artifacts/auth/capture-manifest.json",
+          ".sdd/artifacts/auth/repeat-manifest.json"
+        ]
+      },
+      "auth-adoption-integrity": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual:auth:adoption"
+        ],
+        "required_files": [
+          "tests/visual/baselines/auth/login-desktop.png",
+          "tests/visual/baselines/auth/login-mobile.png",
+          "tests/visual/baselines/auth/forgot-password-desktop.png",
+          "tests/visual/baselines/auth/forgot-password-mobile.png",
+          "tests/visual/baselines/auth/recovery-email-sent-desktop.png",
+          "tests/visual/baselines/auth/recovery-email-sent-mobile.png",
+          "tests/visual/baselines/auth/new-password-desktop.png",
+          "tests/visual/baselines/auth/new-password-mobile.png",
+          "tests/visual/baselines/auth/password-changed-desktop.png",
+          "tests/visual/baselines/auth/password-changed-mobile.png",
+          "tests/visual/baselines/auth/invalid-recovery-link-desktop.png",
+          "tests/visual/baselines/auth/invalid-recovery-link-mobile.png"
+        ]
+      }
+    },
+    "task_checks": {
+      "T013": [
+        "shell-candidates",
+        "shell-candidate-integrity"
+      ],
+      "T025": [
+        "auth-candidates"
+      ],
+      "T026": [
+        "auth-candidates",
+        "auth-candidate-integrity"
+      ],
+      "T027": [
+        "auth-adoption-integrity"
+      ]
+    }
+  },
+  "images": {
+    "default": [],
+    "tasks": {
+      "T001": [
+        "docs/design/screens/e01_lyst_vidnovlennia 1.png"
+      ],
+      "T012": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d04_vkhid 1.png",
+        "docs/design/screens/m01_vkhid 1.png"
+      ],
+      "T013": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d01_sohodni 1.png",
+        "docs/design/screens/m02_sohodni 1.png"
+      ],
+      "T014": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d01_sohodni 1.png",
+        "docs/design/screens/m02_sohodni 1.png"
+      ],
+      "T016": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d05_zabuly_parol 1.png",
+        "docs/design/screens/m08_zabuly_parol 1.png"
+      ],
+      "T017": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d06_lyst_nadislano 1.png",
+        "docs/design/screens/m09_lyst_nadislano 1.png"
+      ],
+      "T019": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d09_posylannia_nediisne 1.png",
+        "docs/design/screens/m12_posylannia_nediisne 1.png"
+      ],
+      "T022": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d08_parol_zmineno 1.png",
+        "docs/design/screens/m11_parol_zmineno 1.png"
+      ],
+      "T023": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d07_novyi_parol 1.png",
+        "docs/design/screens/m10_novyi_parol 1.png"
+      ],
+      "T024": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d04_vkhid 1.png",
+        "docs/design/screens/m01_vkhid 1.png",
+        "docs/design/screens/d05_zabuly_parol 1.png",
+        "docs/design/screens/m08_zabuly_parol 1.png",
+        "docs/design/screens/d06_lyst_nadislano 1.png",
+        "docs/design/screens/m09_lyst_nadislano 1.png",
+        "docs/design/screens/d07_novyi_parol 1.png",
+        "docs/design/screens/m10_novyi_parol 1.png",
+        "docs/design/screens/d08_parol_zmineno 1.png",
+        "docs/design/screens/m11_parol_zmineno 1.png",
+        "docs/design/screens/d09_posylannia_nediisne 1.png",
+        "docs/design/screens/m12_posylannia_nediisne 1.png"
+      ],
+      "T025": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d04_vkhid 1.png",
+        "docs/design/screens/m01_vkhid 1.png",
+        "docs/design/screens/d05_zabuly_parol 1.png",
+        "docs/design/screens/m08_zabuly_parol 1.png",
+        "docs/design/screens/d06_lyst_nadislano 1.png",
+        "docs/design/screens/m09_lyst_nadislano 1.png",
+        "docs/design/screens/d07_novyi_parol 1.png",
+        "docs/design/screens/m10_novyi_parol 1.png",
+        "docs/design/screens/d08_parol_zmineno 1.png",
+        "docs/design/screens/m11_parol_zmineno 1.png",
+        "docs/design/screens/d09_posylannia_nediisne 1.png",
+        "docs/design/screens/m12_posylannia_nediisne 1.png"
+      ],
+      "T026": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d04_vkhid 1.png",
+        "docs/design/screens/m01_vkhid 1.png",
+        "docs/design/screens/d05_zabuly_parol 1.png",
+        "docs/design/screens/m08_zabuly_parol 1.png",
+        "docs/design/screens/d06_lyst_nadislano 1.png",
+        "docs/design/screens/m09_lyst_nadislano 1.png",
+        "docs/design/screens/d07_novyi_parol 1.png",
+        "docs/design/screens/m10_novyi_parol 1.png",
+        "docs/design/screens/d08_parol_zmineno 1.png",
+        "docs/design/screens/m11_parol_zmineno 1.png",
+        "docs/design/screens/d09_posylannia_nediisne 1.png",
+        "docs/design/screens/m12_posylannia_nediisne 1.png"
+      ],
+      "T027": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d04_vkhid 1.png",
+        "docs/design/screens/m01_vkhid 1.png",
+        "docs/design/screens/d05_zabuly_parol 1.png",
+        "docs/design/screens/m08_zabuly_parol 1.png",
+        "docs/design/screens/d06_lyst_nadislano 1.png",
+        "docs/design/screens/m09_lyst_nadislano 1.png",
+        "docs/design/screens/d07_novyi_parol 1.png",
+        "docs/design/screens/m10_novyi_parol 1.png",
+        "docs/design/screens/d08_parol_zmineno 1.png",
+        "docs/design/screens/m11_parol_zmineno 1.png",
+        "docs/design/screens/d09_posylannia_nediisne 1.png",
+        "docs/design/screens/m12_posylannia_nediisne 1.png"
+      ],
+      "T028": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d04_vkhid 1.png",
+        "docs/design/screens/m01_vkhid 1.png",
+        "docs/design/screens/d05_zabuly_parol 1.png",
+        "docs/design/screens/m08_zabuly_parol 1.png",
+        "docs/design/screens/d06_lyst_nadislano 1.png",
+        "docs/design/screens/m09_lyst_nadislano 1.png",
+        "docs/design/screens/d07_novyi_parol 1.png",
+        "docs/design/screens/m10_novyi_parol 1.png",
+        "docs/design/screens/d08_parol_zmineno 1.png",
+        "docs/design/screens/m11_parol_zmineno 1.png",
+        "docs/design/screens/d09_posylannia_nediisne 1.png",
+        "docs/design/screens/m12_posylannia_nediisne 1.png"
+      ]
+    }
+  },
+  "checkpoints": {
+    "T001": {
+      "mode": "controller",
+      "instruction": "Before opening T001, the maintainer must publish the approved OpenAPI under docs/api/ and record frontend, product and backend agreement and passing OpenAPI and shared JS/Java corpus validation against the exact published revision or digests. Wire the tracked read-only auth-contract-evidence verifier into T001 task checks and run it on the clean committed checkout before opening the checkpoint. Require affirmative scoped Ralph approval with the published revision and decision record in the reason."
+    },
+    "T014": {
+      "mode": "manual_baseline",
+      "instruction": "Review both shell candidates against the Figma references. The maintainer copies the exact reviewed bytes to both shell baseline paths unstaged and submits scoped approval. After full verification and adoption review, record the required evidence and each filename and SHA-256, then commit the reviewed sign-out changes, baselines and T014 bookkeeping together.",
+      "baseline_paths": [
+        "tests/visual/baselines/shell-desktop.png",
+        "tests/visual/baselines/shell-mobile.png"
+      ],
+      "candidates": {
+        "tests/visual/baselines/shell-desktop.png": ".sdd/artifacts/shell-signout/shell-desktop.png",
+        "tests/visual/baselines/shell-mobile.png": ".sdd/artifacts/shell-signout/shell-mobile.png"
+      },
+      "approval_evidence": [
+        "Figma review",
+        "Reference environment",
+        "Adopted SHA-256",
+        "Maintainer decision"
+      ],
+      "candidate_checks": [
+        "shell-lint",
+        "shell-format",
+        "shell-unit",
+        "shell-build",
+        "shell-functional-e2e",
+        "shell-candidates",
+        "shell-candidate-integrity"
+      ]
+    },
+    "T027": {
+      "mode": "manual_baseline",
+      "instruction": "Review all twelve authentication candidates against the Figma references. The maintainer copies the exact reviewed bytes to the authentication baseline paths unstaged and submits scoped approval. After adopted-file validation, full verification and adoption review, record the required evidence and each filename and SHA-256, then commit the reviewed baselines and T027 bookkeeping together.",
+      "baseline_paths": [
+        "tests/visual/baselines/auth/login-desktop.png",
+        "tests/visual/baselines/auth/login-mobile.png",
+        "tests/visual/baselines/auth/forgot-password-desktop.png",
+        "tests/visual/baselines/auth/forgot-password-mobile.png",
+        "tests/visual/baselines/auth/recovery-email-sent-desktop.png",
+        "tests/visual/baselines/auth/recovery-email-sent-mobile.png",
+        "tests/visual/baselines/auth/new-password-desktop.png",
+        "tests/visual/baselines/auth/new-password-mobile.png",
+        "tests/visual/baselines/auth/password-changed-desktop.png",
+        "tests/visual/baselines/auth/password-changed-mobile.png",
+        "tests/visual/baselines/auth/invalid-recovery-link-desktop.png",
+        "tests/visual/baselines/auth/invalid-recovery-link-mobile.png"
+      ],
+      "candidates": {
+        "tests/visual/baselines/auth/login-desktop.png": ".sdd/artifacts/auth/login-desktop.png",
+        "tests/visual/baselines/auth/login-mobile.png": ".sdd/artifacts/auth/login-mobile.png",
+        "tests/visual/baselines/auth/forgot-password-desktop.png": ".sdd/artifacts/auth/forgot-password-desktop.png",
+        "tests/visual/baselines/auth/forgot-password-mobile.png": ".sdd/artifacts/auth/forgot-password-mobile.png",
+        "tests/visual/baselines/auth/recovery-email-sent-desktop.png": ".sdd/artifacts/auth/recovery-email-sent-desktop.png",
+        "tests/visual/baselines/auth/recovery-email-sent-mobile.png": ".sdd/artifacts/auth/recovery-email-sent-mobile.png",
+        "tests/visual/baselines/auth/new-password-desktop.png": ".sdd/artifacts/auth/new-password-desktop.png",
+        "tests/visual/baselines/auth/new-password-mobile.png": ".sdd/artifacts/auth/new-password-mobile.png",
+        "tests/visual/baselines/auth/password-changed-desktop.png": ".sdd/artifacts/auth/password-changed-desktop.png",
+        "tests/visual/baselines/auth/password-changed-mobile.png": ".sdd/artifacts/auth/password-changed-mobile.png",
+        "tests/visual/baselines/auth/invalid-recovery-link-desktop.png": ".sdd/artifacts/auth/invalid-recovery-link-desktop.png",
+        "tests/visual/baselines/auth/invalid-recovery-link-mobile.png": ".sdd/artifacts/auth/invalid-recovery-link-mobile.png"
+      },
+      "approval_evidence": [
+        "Figma review",
+        "Reference environment",
+        "Adopted SHA-256",
+        "Maintainer decision"
+      ],
+      "candidate_checks": [
+        "auth-candidates",
+        "auth-candidate-integrity",
+        "project-verify"
+      ]
+    }
+  }
+}

@@ -1,0 +1,853 @@
+openapi: 3.1.0
+info:
+  title: zapasOk Authentication API
+  version: 0.1.0-proposed
+  description: 'Proposed for backend and product review. No external approval. Use HTTPS same-origin in production. All operations
+    return Cache-Control: no-store. Shared rules and deployment details are in backend-handoff.md.'
+servers:
+- url: /
+paths:
+  /api/auth/csrf:
+    get:
+      operationId: acquireCsrfToken
+      summary: Acquire a CSRF token
+      description: Public for all roles and anonymous callers. No request body or CSRF header. Use credentialed fetch. Return
+        a token associated with the current browser CSRF context, establishing an opaque context cookie when needed. Never
+        creates authenticated access. Refresh after authentication changes.
+      security: []
+      x-request-example: GET /api/auth/csrf
+      responses:
+        '200':
+          description: CSRF token acquired.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              description: Establishes an opaque HttpOnly CSRF context only if needed. HTTPS uses Secure, Path=/ and SameSite=Lax
+                with no Domain.
+              schema:
+                type: string
+              example: __Host-zapasok-csrf=synthetic-context; Path=/; Secure; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfToken'
+              example:
+                token: synthetic-csrf-value
+        '500':
+          $ref: '#/components/responses/Unexpected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/auth/login:
+    post:
+      operationId: signIn
+      summary: Sign in with username and password
+      description: Public. Requires valid CSRF for the current browser context. Successful sign-in replaces the current browser
+        session, rotates the opaque identifier and invalidates the old CSRF context. Existing passwords are checked exactly
+        and are exempt from the reset policy.
+      security:
+      - CsrfHeader: []
+      x-request-example: 'POST /api/auth/login with X-XSRF-TOKEN: synthetic-csrf-value'
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              description: Sets a rotated opaque session identifier.
+              required: true
+              schema:
+                type: string
+              example: __Host-zapasok-session=synthetic-opaque-id; Path=/; Secure; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+              example:
+                account:
+                  username: ira.fixture
+                  role: Employee
+                expiresAt: '2027-01-01T12:00:00Z'
+        '403':
+          $ref: '#/components/responses/Csrf'
+        '422':
+          description: Input failed validation.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiError'
+                - properties:
+                    status:
+                      const: 422
+                    code:
+                      const: VALIDATION_FAILED
+                  required:
+                  - fieldErrors
+              example:
+                type: about:blank
+                status: 422
+                title: Unprocessable Content
+                code: VALIDATION_FAILED
+                detail: Input failed validation.
+                fieldErrors:
+                  username:
+                  - REQUIRED
+        '401':
+          $ref: '#/components/responses/Credentials'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/MediaType'
+        '500':
+          $ref: '#/components/responses/Unexpected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: ira.fixture
+              password: ' synthetic sign-in '
+  /api/auth/me:
+    get:
+      operationId: getCurrentSession
+      summary: Discover the current session
+      description: Employee or Owner. No request body or CSRF header. Returns only authoritative session metadata. Successful discovery is proposed to refresh idle expiry without extending the absolute lifetime. Does not set or clear the session cookie, including on 401.
+      security:
+      - SessionCookie: []
+      x-request-example: 'GET /api/auth/me with Cookie: __Host-zapasok-session=synthetic-opaque-id'
+      responses:
+        '200':
+          description: Valid current session.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+              example:
+                account:
+                  username: ira.fixture
+                  role: Employee
+                expiresAt: '2027-01-01T12:00:00Z'
+        '401':
+          $ref: '#/components/responses/MissingSession'
+        '500':
+          $ref: '#/components/responses/Unexpected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/auth/logout:
+    post:
+      operationId: signOut
+      summary: End the current session
+      description: Employee or Owner. Both session cookie and CSRF header required. Empty request body. Atomically revokes
+        the presented session before success, clears its cookie, and invalidates the CSRF context. If a session is already
+        absent, respond with SESSION_REQUIRED so the client resolves as anonymous. With a live session, CSRF rejection precedes
+        mutation.
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-request-example: 'POST /api/auth/logout with Cookie: __Host-zapasok-session=synthetic-opaque-id and X-XSRF-TOKEN:
+        synthetic-csrf-value'
+      responses:
+        '204':
+          description: Session revoked. No response body.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              description: Expires the session cookie using matching scope.
+              required: true
+              schema:
+                type: string
+              example: __Host-zapasok-session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0
+        '401':
+          $ref: '#/components/responses/MissingSession'
+        '403':
+          $ref: '#/components/responses/Csrf'
+        '500':
+          $ref: '#/components/responses/Unexpected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/auth/recovery/requests:
+    post:
+      operationId: requestPasswordRecovery
+      summary: Request or resend a recovery link
+      description: Public. Requires CSRF. Same operation and payload for initial request and resend. Acceptance records an
+        account-neutral 60-second minimum cooldown even when no account matches. Longer intervals are allowed. A rate-limited
+        or unsuccessful issuance preserves existing usable links. The 202 receipt acknowledges admission only. Successful issuance
+        is the durable commit that makes a token current and atomically supersedes predecessors. The 60-minute lifetime starts
+        at commit. Delivery acknowledgment alone does not issue a token. Post-commit delivery failure remains neutral without
+        restoring older tokens. Pending pre-reset issuance cannot publish using stale state after reset.
+      security:
+      - CsrfHeader: []
+      x-request-example: 'POST /api/auth/recovery/requests with X-XSRF-TOKEN: synthetic-csrf-value'
+      responses:
+        '202':
+          description: Accepted for processing.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryAccepted'
+              example:
+                retryAfterSeconds: 60
+        '403':
+          $ref: '#/components/responses/Csrf'
+        '422':
+          description: Input failed validation.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiError'
+                - properties:
+                    status:
+                      const: 422
+                    code:
+                      const: VALIDATION_FAILED
+                  required:
+                  - fieldErrors
+              example:
+                type: about:blank
+                status: 422
+                title: Unprocessable Content
+                code: VALIDATION_FAILED
+                detail: Input failed validation.
+                fieldErrors:
+                  email:
+                  - INVALID_FORMAT
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/MediaType'
+        '500':
+          $ref: '#/components/responses/Unexpected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryRequest'
+            example:
+              email: ira@example.test
+  /api/auth/recovery/verify:
+    post:
+      operationId: verifyRecoveryLink
+      summary: Verify a recovery link
+      description: Public. Requires CSRF. Pass the token only in the body. Read validity without consuming, extending or issuing
+        a token, and without altering session state. Return the approved masked email only for a valid link. The exact masking format is pending backend agreement. Unusable string token values in well-shaped requests share 410; malformed JSON or missing or mistyped fields return 400, subject to earlier request gates.
+      security:
+      - CsrfHeader: []
+      x-request-example: 'POST /api/auth/recovery/verify with X-XSRF-TOKEN: synthetic-csrf-value'
+      responses:
+        '200':
+          description: Token currently usable.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryLinkVerification'
+              example:
+                accountHint: i•••@example.test
+        '403':
+          $ref: '#/components/responses/Csrf'
+        '410':
+          $ref: '#/components/responses/InvalidLink'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/MediaType'
+        '500':
+          $ref: '#/components/responses/Unexpected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryLinkRequest'
+            example:
+              token: A1234567890abcdefghijklmnopqrstuvwxyzABCDEE
+  /api/auth/recovery/reset:
+    post:
+      operationId: resetPassword
+      summary: Set a replacement password
+      description: Public. Requires CSRF and a valid recovery token in the body. Revalidate the token during the transaction.
+        Commit password replacement, token consumption and revocation of all account sessions as one logical change. Clear
+        the browser session cookie if it refers to that account, preserve unrelated sessions, and refresh the CSRF context.
+        No authentication or auto-login is issued. Apply the same 400 request-shape versus 410 unusable-string distinction as verification. Agree token-versus-password validation precedence.
+      security:
+      - CsrfHeader: []
+      x-request-example: 'POST /api/auth/recovery/reset with X-XSRF-TOKEN: synthetic-csrf-value'
+      responses:
+        '204':
+          description: Password changed and sessions revoked. No response body.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Set-Cookie:
+              description: Clears the cookie only if the presented session belongs to the reset account.
+              schema:
+                type: string
+              example: __Host-zapasok-session=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0
+        '403':
+          $ref: '#/components/responses/Csrf'
+        '410':
+          $ref: '#/components/responses/InvalidLink'
+        '422':
+          description: Input failed validation.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ApiError'
+                - properties:
+                    status:
+                      const: 422
+                    code:
+                      const: VALIDATION_FAILED
+                  required:
+                  - fieldErrors
+              example:
+                type: about:blank
+                status: 422
+                title: Unprocessable Content
+                code: VALIDATION_FAILED
+                detail: Input failed validation.
+                fieldErrors:
+                  passwordConfirmation:
+                  - MISMATCH
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/MediaType'
+        '500':
+          $ref: '#/components/responses/Unexpected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+            example:
+              token: A1234567890abcdefghijklmnopqrstuvwxyzABCDEE
+              password: Синтетичний пароль 👍
+              passwordConfirmation: Синтетичний пароль 👍
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-zapasok-session
+      description: Proposed opaque, host-only HttpOnly Secure SameSite=Lax cookie with Path=/ and no Domain. No opaque session
+        identifiers in response bodies.
+    CsrfHeader:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: Required for marked operations. Use the token from GET /api/auth/csrf in the same cookie context.
+  headers:
+    NoStore:
+      required: true
+      schema:
+        type: string
+        const: no-store
+      example: no-store
+    RetryAfter:
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+        description: Positive delta seconds measured from receipt by the frontend.
+      example: 120
+      description: Positive delta seconds. Must match retry.retryAfterSeconds in the 429 body. For nonconforming responses, see the proposed client fallback in backend-handoff.md.
+  schemas:
+    UserRole:
+      type: string
+      enum:
+      - Employee
+      - Owner
+      description: Owner inherits Employee capabilities.
+    AuthenticatedAccount:
+      type: object
+      required:
+      - username
+      - role
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/UserRole'
+    SessionInfo:
+      type: object
+      required:
+      - account
+      - expiresAt
+      additionalProperties: false
+      properties:
+        account:
+          $ref: '#/components/schemas/AuthenticatedAccount'
+        expiresAt:
+          type: string
+          format: date-time
+          description: Absolute session expiry in UTC. Proposed limits are 30 minutes idle and 12 hours absolute, pending backend agreement. Idle expiry or revocation can end access sooner. Server validity is authoritative. No remember-me.
+    LoginRequest:
+      type: object
+      required:
+      - username
+      - password
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Username only. Trim shared White_Space and match by shared default Unicode case fold.
+        password:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: Existing password, submitted unchanged.
+    RecoveryRequest:
+      type: object
+      required:
+      - email
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Use shared syntax and canonicalization rules.
+    RecoveryAccepted:
+      type: object
+      required:
+      - retryAfterSeconds
+      additionalProperties: false
+      properties:
+        retryAfterSeconds:
+          type: integer
+          minimum: 60
+          maximum: 9007199254740991
+          description: Positive delta seconds measured from receipt by the frontend.
+    RecoveryLinkRequest:
+      type: object
+      required:
+      - token
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          description: Opaque URL-safe 32-byte token encoded with unpadded base64url. Server checks canonical encoding. Format
+            is provisional. String typing checks request shape; the domain validity check returns 410 for unusable strings.
+    RecoveryLinkVerification:
+      type: object
+      required:
+      - accountHint
+      additionalProperties: false
+      properties:
+        accountHint:
+          type: string
+          minLength: 1
+          description: Approved masked recovery email for a valid token only. Exact format and strict client decoder acceptance are pending backend agreement.
+    PasswordResetRequest:
+      type: object
+      required:
+      - token
+      - password
+      - passwordConfirmation
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          description: Opaque URL-safe 32-byte token encoded with unpadded base64url. Server checks canonical encoding. Format
+            is provisional. String typing checks request shape; the domain validity check returns 410 for unusable strings.
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+          description: Unicode scalar values, exact UTF-8. Reject all Nd or all White_Space. No normalization. See shared
+            validation vectors.
+        passwordConfirmation:
+          type: string
+          minLength: 8
+          maxLength: 128
+          writeOnly: true
+          description: Must be exactly equal to password.
+    CsrfToken:
+      type: object
+      required:
+      - token
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 1
+          description: CSRF proof, never a session identifier.
+    RetryInfo:
+      type: object
+      required:
+      - retryAfterSeconds
+      additionalProperties: false
+      properties:
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Positive delta seconds measured from receipt by the frontend.
+    FieldValidationErrors:
+      type: object
+      minProperties: 1
+      additionalProperties:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          type: string
+          enum:
+          - REQUIRED
+          - INVALID_FORMAT
+          - TOO_SHORT
+          - TOO_LONG
+          - ALL_DECIMAL_DIGITS
+          - ALL_WHITESPACE
+          - MISMATCH
+          - INVALID_UNICODE
+      description: Keys name request fields and values contain stable validation codes.
+    ApiError:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Optional generic diagnostic without submitted values.
+        code:
+          type: string
+          enum:
+          - BAD_REQUEST
+          - VALIDATION_FAILED
+          - INVALID_CREDENTIALS
+          - SESSION_REQUIRED
+          - CSRF_REJECTED
+          - FORBIDDEN
+          - RECOVERY_LINK_UNUSABLE
+          - RATE_LIMITED
+          - REQUEST_TOO_LARGE
+          - UNSUPPORTED_MEDIA_TYPE
+          - SERVICE_UNAVAILABLE
+          - INTERNAL_ERROR
+        fieldErrors:
+          $ref: '#/components/schemas/FieldValidationErrors'
+        retry:
+          $ref: '#/components/schemas/RetryInfo'
+  responses:
+    BadRequest:
+      description: Malformed JSON or incorrect request shape.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 400
+                code:
+                  const: BAD_REQUEST
+          example:
+            type: about:blank
+            status: 400
+            title: Bad Request
+            code: BAD_REQUEST
+            detail: Malformed JSON or incorrect request shape.
+    Credentials:
+      description: The credentials were rejected.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+            const: Session realm="zapasOk"
+          example: Session realm="zapasOk"
+          description: Application-specific challenge. Use sign-in to acquire a session cookie.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 401
+                code:
+                  const: INVALID_CREDENTIALS
+          example:
+            type: about:blank
+            status: 401
+            title: Unauthorized
+            code: INVALID_CREDENTIALS
+            detail: The credentials were rejected.
+    MissingSession:
+      description: The session is missing, expired or revoked.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+            const: Session realm="zapasOk"
+          example: Session realm="zapasOk"
+          description: Application-specific challenge. Use sign-in to acquire a session cookie.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 401
+                code:
+                  const: SESSION_REQUIRED
+          example:
+            type: about:blank
+            status: 401
+            title: Unauthorized
+            code: SESSION_REQUIRED
+            detail: The session is missing, expired or revoked.
+    Csrf:
+      description: The CSRF token is missing, invalid or expired. No operation was applied.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 403
+                code:
+                  const: CSRF_REJECTED
+          example:
+            type: about:blank
+            status: 403
+            title: Forbidden
+            code: CSRF_REJECTED
+            detail: The CSRF token is missing, invalid or expired. No operation was applied.
+    Forbidden:
+      description: A valid session lacks permission.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 403
+                code:
+                  const: FORBIDDEN
+          example:
+            type: about:blank
+            status: 403
+            title: Forbidden
+            code: FORBIDDEN
+            detail: A valid session lacks permission.
+    InvalidLink:
+      description: The token is invalid, expired, used or superseded.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 410
+                code:
+                  const: RECOVERY_LINK_UNUSABLE
+          example:
+            type: about:blank
+            status: 410
+            title: Gone
+            code: RECOVERY_LINK_UNUSABLE
+            detail: The token is invalid, expired, used or superseded.
+    RateLimited:
+      description: Wait before trying again. Header and body must agree. Proposed client handling of missing, malformed or contradictory metadata is defined in backend-handoff.md.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 429
+                code:
+                  const: RATE_LIMITED
+              required:
+              - retry
+          example:
+            type: about:blank
+            status: 429
+            title: Too Many Requests
+            code: RATE_LIMITED
+            detail: Wait before trying again.
+            retry:
+              retryAfterSeconds: 120
+    TooLarge:
+      description: The request exceeds its byte budget.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 413
+                code:
+                  const: REQUEST_TOO_LARGE
+          example:
+            type: about:blank
+            status: 413
+            title: Content Too Large
+            code: REQUEST_TOO_LARGE
+            detail: The request exceeds its byte budget.
+    MediaType:
+      description: Expected application/json.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 415
+                code:
+                  const: UNSUPPORTED_MEDIA_TYPE
+          example:
+            type: about:blank
+            status: 415
+            title: Unsupported Media Type
+            code: UNSUPPORTED_MEDIA_TYPE
+            detail: Expected application/json.
+    Unavailable:
+      description: Service temporarily unavailable.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 503
+                code:
+                  const: SERVICE_UNAVAILABLE
+          example:
+            type: about:blank
+            status: 503
+            title: Service Unavailable
+            code: SERVICE_UNAVAILABLE
+            detail: Service temporarily unavailable.
+    Unexpected:
+      description: Unexpected service failure.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/ApiError'
+            - properties:
+                status:
+                  const: 500
+                code:
+                  const: INTERNAL_ERROR
+          example:
+            type: about:blank
+            status: 500
+            title: Internal Server Error
+            code: INTERNAL_ERROR
+            detail: Unexpected service failure.
