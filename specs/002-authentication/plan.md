@@ -4,7 +4,7 @@
 
 ## Summary
 
-Replace the public route placeholders with six authentication views and extend the existing AuthProvider to restore backend sessions, sign in, sign out and reconcile password reset. Preserve the five approved clarifications, the role hierarchy, and all foundation routing and verification coverage. The [OpenAPI proposal](contracts/authentication.openapi.yaml) and [backend handoff](contracts/backend-handoff.md) precede implementation.
+Replace the public route placeholders with six authentication views and extend the existing AuthProvider to restore backend sessions, sign in, sign out and reconcile password reset. Preserve the five approved clarifications, the role hierarchy, and all foundation routing and verification coverage. Use the [published OpenAPI](../../docs/api/authentication.openapi.yaml) and [backend handoff](../../docs/api/backend-handoff.md). The [feature contract](contracts/authentication.openapi.yaml) is the comparison source for T001.
 
 ## Technical Context
 
@@ -14,7 +14,7 @@ Replace the public route placeholders with six authentication views and extend t
 | Storage | Backend session and recovery authority in Spring Boot. Frontend holds transient identity, CSRF and form state in memory. Browser owns the opaque cookie. |
 | Verification | Vitest, React Testing Library, MSW, Playwright Chromium, ESLint and Prettier. `npm run verify` is mandatory. |
 | Scope and goals | Six views on five public routes and session-aware access across the 13 existing route patterns. Single-flight checks and submissions. No new latency target or dependencies. |
-| Agreement required | Backend contract approval, deployment origins, expiry and activity semantics, validation and hashing parity, wire masking, and recovery admission/issuance/delivery semantics. See [research](research.md). |
+| Agreement required | Finalize the observable decisions listed in the [published handoff](../../docs/api/backend-handoff.md#approval-and-backend-acceptance) and record maintainer approval of the task list. |
 
 ## Constitution Check
 
@@ -22,10 +22,10 @@ Pre-design review and post-design recheck found no architectural or tooling devi
 
 | Principle | Plan evidence and gate |
 |---|---|
-| I. Specification first | The five clarifications remain in the unmodified spec. Use the [traceability matrix](quickstart.md#requirements-to-test-traceability) to review the task list and its evidence. Resolve recorded design or contract conflicts before affected work. |
+| I. Specification first | The five approved clarifications remain in the spec. Use the [traceability matrix](quickstart.md#requirements-to-test-traceability) to review the task list and its evidence. Resolve recorded design or contract conflicts before affected work. |
 | II. Architecture | Retain router, layouts, guards, navigation, alerts boundary, AuthProvider and useAuth. Endpoint definitions and any thin useApi wiring follow the component diagram and call the shared client. |
-| III. Contract first | The draft resides under the feature. Obtain backend agreement and human promotion to `docs/api/` before implementing API-dependent work. Spring Boot owns production authority. |
-| IV. Design | Use exact indexed exports, local typography and existing tokens. Review the hint change and approve screenshots separately. |
+| III. Contract first | The maintainer has published the OpenAPI 3.1.0 contract and recorded OpenAPI Generator CLI 7.28.0 as the shared validator. Complete T001 before API-dependent work. Spring Boot owns production authority. Implementation, deployment and integration tests are tracked as future backend acceptance evidence. |
+| IV. Design | Use exact indexed exports, local typography and existing tokens. Preserve the approved masked hint and sign-out placement. Approve screenshots separately. |
 | V. Quality | Keep every existing gate and prove both role and lifecycle behavior. |
 | VI. Mock first | Existing serve-only MSW gate, contract-backed fixtures, no backend dependency for frontend verification. |
 | VII. Security | Opaque HttpOnly cookies, credentialed fetch, contextual 401 and CSRF, server authorization and revocation. |
@@ -71,7 +71,7 @@ Use semantic forms and native labels, Ukrainian accessible names, field-linked e
 
 ## Work sequence and Ralph v2
 
-1. Obtain human/backend agreement and publish the approved API contract before endpoint work. Resolve reference conflicts before dependent UI or fixture changes.
+1. Record the remaining contract decisions and complete the scoped T001 checkpoint before endpoint work. Resolve reference conflicts before dependent UI or fixture changes.
 2. Develop shared validation vectors, client integration and deterministic mock infrastructure in independently testable increments.
 3. Extend session restoration and guards, then wire sign-in and sign-out with targeted role, expiry and races tests.
 4. Add recovery request and confirmation, then token verification, reset and done states. Validate each view and failure branch before dependent flow work.

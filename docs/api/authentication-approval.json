@@ -8,10 +8,10 @@
   "sha256": {
     "docs/api/authentication.openapi.yaml": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152",
     "docs/api/authentication-validation.json": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
-    "docs/api/backend-handoff.md": "eb86eef0b14f79f3d34fe13870b849982fddc6167331d97b10b8273edebc99b3",
+    "docs/api/backend-handoff.md": "7560bf3662d474b8d6c3349722da166f2c9b16e76cdb54febadd8972e1c1772c",
     "docs/api/authentication-validation.md": "6425e39806cc9ca62ff7b1139d4db61cf6105b07a2c1b245159151b69f010d7b"
   },
-  "reviewed_spec_sha256": "86d59b6d77a5900836869cfce557e860c21706f35bbfc16dd30aca4d10b15dc3",
+  "reviewed_spec_sha256": "d45400c6b58cbf009b88b715c2c52ea13801648797a753518856f00a51a78121",
   "validation": {
     "openapi": {
       "command": "/tmp/zapasok-openapi-validator/bin/openapi-spec-validator docs/api/authentication.openapi.yaml",
@@ -51,5 +51,15 @@
       "sha256": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
       "test_count": 30
     }
+  },
+  "contract_approval_scope": {
+    "recorded_by": "Human maintainer",
+    "prior_agreement_revision": "dbb71b28e596ee29fa066f4a3eab9586100bdc21",
+    "openapi_version": "3.1.0",
+    "shared_openapi_validator": "OpenAPI Generator CLI 7.28.0",
+    "product_decisions": "Carry forward all five specification clarifications, the verified-link masked recovery hint and the approved desktop and mobile sign-out placement.",
+    "backend_delegation": "The maintainer delegates backend implementation choices to the backend team provided the agreed API behavior, security guarantees and validation requirements are preserved.",
+    "future_backend_acceptance": "Actual Spring Boot implementation, deployment and integration testing are future backend acceptance evidence and are outside the prerequisites for frontend implementation.",
+    "outstanding": "See docs/api/backend-handoff.md#approval-and-backend-acceptance for unresolved observable decisions. Explicit maintainer approval of the tracked task-list revision and approval of the final promoted revision still require evidence."
   }
 }

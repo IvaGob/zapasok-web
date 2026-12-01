@@ -1,6 +1,6 @@
 # Authentication backend handoff
 
-See the [published OpenAPI](authentication.openapi.yaml), [shared validation corpus](authentication-validation.json), [feature specification](../../specs/002-authentication/spec.md) and [approval record](authentication-approval.json). This handoff retains the proposal’s technical details and outstanding questions. The maintainer confirmed backend agreement on the contract. Individual decisions and implementation results requiring separate evidence are listed below.
+See the [published OpenAPI](authentication.openapi.yaml), [shared validation corpus](authentication-validation.json), [feature specification](../../specs/002-authentication/spec.md) and [approval record](authentication-approval.json). The maintainer confirmed frontend, product and backend agreement on the published contract and accepted OpenAPI 3.1.0 with OpenAPI Generator CLI 7.28.0 as the shared validator. The approval record preserves those attestations. This handoff identifies the specific choices still requiring explicit resolution.
 
 | Owner | Responsibilities |
 |---|---|
@@ -10,14 +10,14 @@ See the [published OpenAPI](authentication.openapi.yaml), [shared validation cor
 
 ## Required guarantees and implementation choices
 
-The requirements below are mandatory contract behavior. Suggestions explicitly called optional describe possible backend designs, not requirements for a queue, lock, version column, provider feature or specific Spring component.
+Preserve the observable behavior, security guarantees and validation requirements in the specification and contract. The maintainer delegates backend implementation mechanisms to the backend team. Proposals labeled pending require agreement where they affect observable behavior.
 
 ### Mandatory backend guarantees
 
 - Enforce an opaque HttpOnly session cookie, Secure in production, rotation at login, session expiry and revocation. The proposed limits of 30 minutes idle and 12 hours absolute remain pending backend agreement, with activity refreshing only the idle timeout. No remember-me. `expiresAt` is the absolute expiry timestamp in UTC for that issued session, not the current idle deadline. The response may return a refreshed absolute expiry only if the session was reissued, which ordinary activity does not do. `GET /api/auth/me` and successful authorized requests are proposed to refresh the server-side idle deadline. Agree the exact activity and touch rules before approval. Idle expiry or revocation can end access before `expiresAt`; server validity is authoritative.
 - Meet the account-neutral recovery outcomes and every approved token property in spec.md. Acceptance of a request is distinct from email delivery. A 202 says only that the request was accepted for processing. A 202 MUST NOT be returned unless the service has secured an outcome that will either issue the latest link or fail without replacing an existing usable token. Email delivery may occur later. Any failure before successful issuance preserves the prior valid token. Successful issuance is the durable commit making the new token current and atomically superseding all predecessors. Its 60-minute lifetime starts at commit. Admission and provider acceptance alone do not constitute issuance. A delivery failure before commit that prevents issuance preserves an existing usable token. A post-commit delivery failure must remain account-neutral and cannot restore earlier tokens. Agree when delivery is attempted or acknowledged relative to commit and how post-commit failures are handled.
 - Serialize concurrent recovery requests and resets so at most one token is current. If reset commits while another request is pending, that request must not later issue a link based on stale pre-reset state or supersede a post-reset token. Failed and rate-limited requests preserve the current token. Account-neutral accepted and throttled responses, 60-second minimum cooldown, stricter limits and longer retry values are mandatory.
-- For a well-formed verification request, every unusable token (unknown, malformed token value, expired, used, superseded) returns 410 `RECOVERY_LINK_UNUSABLE`. Missing/mistyped request fields and malformed JSON return 400 `BAD_REQUEST`. Local absence or malformed query token may render the same invalid-link view without a request. These outcomes all lead to the same UI and fresh-link action.
+- For a well-formed verification request, every unusable token (unknown, malformed token value, expired, used, superseded) returns 410 `RECOVERY_LINK_UNUSABLE`. Missing/mistyped request fields and malformed JSON return 400 `BAD_REQUEST`. Local absence or malformed query token may render the same invalid-link view without a request. Unusable links lead to the invalid-link view and fresh-link action. A generic 400 reports a request failure.
 - Return only the approved masked recovery email after successful token verification. Agree the masking algorithm and accepted wire shape so a full address is rejected by the client decoder. Never reveal whether an account exists in request, resend, throttling or delivery outcomes.
 - Strictly return the documented success body for 200 responses. Bodyless 204 responses have no payload. No success response may contain opaque session IDs, passwords or recovery tokens. 401 meaning is operation-specific. 403 alone does not invalidate an otherwise valid session.
 
@@ -28,10 +28,10 @@ The requirements below are mandatory contract behavior. Suggestions explicitly c
 
 ## Cookie, origin and CSRF
 
-- Prefer HTTPS with a reverse proxy serving SPA and `/api` from one origin. In development use an explicit Vite proxy or equivalent. Agree production and development origins, trusted proxy configuration, forwarded headers, and HTTPS cookie naming. For plain HTTP loopback only, use a separately agreed unprefixed development cookie if Secure cookies are impractical.
+- Prefer HTTPS with a reverse proxy serving SPA and `/api` from one origin. In development use an explicit Vite proxy or equivalent. Agree production and development origins and HTTPS cookie naming. The backend team owns trusted proxy configuration and forwarded-header handling. For plain HTTP loopback only, use a separately agreed unprefixed development cookie if Secure cookies are impractical.
 - If split origins are required, prefer same-site HTTPS with cookies scoped to the API host. Configure an explicit frontend Origin allowlist, `Vary: Origin`, credentials, methods and preflight for `Content-Type` and `X-XSRF-TOKEN`, and expose `Retry-After`. Cross-site operation requires separate approval of SameSite=None; Secure, browser cookie policies and origin enforcement. Never mix credentialed CORS with a wildcard origin.
 - The proposed defaults are 30 minutes idle and 12 hours absolute. Activity refreshes idle expiry only. The browser cookie is opaque and HttpOnly. On logout clear it using the issuance scope. Expiry and revocation checks apply to every protected operation. Ensure pre-reset logins cannot establish a usable session under obsolete credentials, and ensure discovery and old failures cannot overwrite newer browser cookies. Mechanisms are subject to backend choice.
-- CSRF acquisition can establish a separate anonymous browser context. Bind the proof to that context or current session, rotate it on authentication changes, and reject missing or expired proof before any mutation. Confirm Spring filter ordering, deferred token materialization, BREACH handling, and the logout missing-session precedence. Public authentication operations use the same JSON error conventions. Production auth failures never redirect API requests to HTML forms.
+- CSRF acquisition can establish a separate anonymous browser context. Bind the proof to that context or current session, rotate it on authentication changes, and reject missing or expired proof before any mutation. Record agreement on the published logout missing-session precedence and observable CSRF behavior. The backend team owns Spring filter ordering, deferred token materialization and BREACH handling. Public authentication operations use the same JSON error conventions. Production auth failures never redirect API requests to HTML forms.
 
 ## Recovery transactions and confidentiality
 
@@ -63,8 +63,21 @@ Use HTTP status and stable code, with an optional local lookup of recognized fie
 
 ## Approval and backend acceptance
 
-- Record the exact choices that the wire document still labels proposed or pending. Those include session expiry and idle refresh, cookie and deployment-origin policy, recovery-token encoding, the masked hint format, reset token-versus-password error precedence and the client retry fallback. The publication retains the proposal's operation definitions and examples.
-- Record the pinned Unicode data version and identity migration rules, final recovery-address and IDN policy, legacy line-break handling, reset hashing and request-byte limits, and deployment limits and delivery handling. The shared corpus exposes candidate behavior where those details affect validation.
-- The masked reset hint and sign-out placement are approved product decisions. Remaining decisions include recovery address rules and how post-acceptance delivery failure is represented while preserving neutral responses. Verify whether any provisioned legacy passwords contain CR/LF, which native single-line password and revealed text controls cannot preserve. Agree supported input behavior before implementation. Do not silently trim input or apply reset policy to sign-in.
-- Agree Unicode data, username equivalence and provisioning collisions, email-shaped usernames, recovery address canonicalization and IDN support, legacy CR/LF capture, the proposed 128-scalar limit and byte budgets, and the choice of hashing and legacy verification. Agree OpenAPI tooling, field codes and HTTP precedence, cookie and CSRF policy, expiry and activity, deployment origins, token encoding, admission and delivery failure handling, reset/issuance ordering, rate-limit keys and thresholds, and retry fallback semantics.
+### Remaining observable decisions
+
+The five specification clarifications, masked reset hint and sign-out placement retain their recorded approvals. The following choices need explicit agreement where they affect clients or product behavior.
+
+- Session expiry and idle refresh, production and development cookie policy and origins, observable CSRF behavior and logout precedence, and safe recovery-link origin and redaction policy.
+- Pinned Unicode rules, username equivalence, email-shaped usernames and provisioning collisions, and recovery-address syntax, canonicalization, migration and IDN support.
+- CR/LF handling and legacy credential compatibility, reset length, request-byte limits and preservation of exact accepted passwords. The shared corpus exercises candidate behavior.
+- Recovery-token encoding, masked-hint wire format and decoder acceptance, and deterministic local masking of the submitted address.
+- HTTP statuses and field codes, reset token-versus-password error precedence, neutral throttling and relevant limits and cooldown keys, and fallback for malformed retry metadata.
+- Account-neutral recovery admission, issuance and reset ordering, and observable consequences of delivery failures before and after issuance.
+
+The backend owns internal rate-limit controls, credential storage and legacy verification mechanisms, proxy configuration, and delivery mechanics within those guarantees.
+
+### Future backend acceptance evidence
+
+Actual Spring Boot implementation, deployment and integration tests are outside the prerequisites for frontend implementation. Collect the following evidence separately for backend acceptance.
+
 - Verify with Spring integration and deployment tests. Check actual cookie attributes and replay resistance, session version invalidation across instances, filter and origin behavior, legitimate and forged CSRF flows, concurrency under storage failures, cross-account throttling parity including timing, delivery-job acknowledgement failure and out-of-order behavior, target URLs and redaction at every edge. Run shared Unicode vectors on JS and Java. Frontend mocks cannot certify these backend properties.
