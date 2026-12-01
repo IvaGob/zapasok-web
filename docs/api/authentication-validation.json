@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "username": [
+    {
+      "input": "\u00a0IRINA\u0085",
+      "key": "irina"
+    },
+    {
+      "input": "Stra\u00dfe",
+      "key": "strasse"
+    },
+    {
+      "input": "STRASSE",
+      "key": "strasse"
+    },
+    {
+      "input": "\u03a3",
+      "key": "\u03c3"
+    },
+    {
+      "input": "\u03c3",
+      "key": "\u03c3"
+    },
+    {
+      "input": "\u03c2",
+      "key": "\u03c3"
+    },
+    {
+      "input": "\u0130",
+      "key": "i\u0307"
+    },
+    {
+      "input": "I",
+      "key": "i"
+    },
+    {
+      "input": "\u0131",
+      "key": "\u0131"
+    },
+    {
+      "input": "\u00e9",
+      "key": "\u00e9"
+    },
+    {
+      "input": "e\u0301",
+      "key": "e\u0301"
+    }
+  ],
+  "legacy_password": [
+    {
+      "input": " ",
+      "expected": "accept_unchanged"
+    },
+    {
+      "input": "",
+      "expected": "required"
+    }
+  ],
+  "recovery_email": [
+    {
+      "input": "\u0085Person.Tag+Alias@Example.test\u00a0",
+      "key": "person.tag+alias@example.test"
+    },
+    {
+      "input": "Person.Tag@Example.test",
+      "key": "person.tag@example.test"
+    },
+    {
+      "input": "PersonTag@Example.test",
+      "key": "persontag@example.test"
+    },
+    {
+      "input": "Person..Tag@Example.test",
+      "key": null
+    },
+    {
+      "input": "Person@",
+      "key": null
+    }
+  ],
+  "reset_password": [
+    {
+      "input": "a\ud83d\udc4db c!d\u00e9",
+      "expected": "accept"
+    },
+    {
+      "input": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "expected": "too_short"
+    },
+    {
+      "input": "1\u0662\uff13\ud835\udfdc5\u0666\uff17\ud835\udfe0",
+      "expected": "all_decimal_digits"
+    },
+    {
+      "input": "\u0085\u00a0\u202f\u1680\u2000\u2028\u205f\u3000",
+      "expected": "all_whitespace"
+    },
+    {
+      "input": "\u200b\u200b\u200b\u200b\u200b\u200b\u200b\u200b",
+      "expected": "accept"
+    },
+    {
+      "input": "12345678 ",
+      "expected": "accept"
+    },
+    {
+      "input": "12345678 ",
+      "confirmation": "12345678",
+      "expected": "confirmation_mismatch"
+    },
+    {
+      "input": "abcdefg\u00e9",
+      "confirmation": "abcdefge\u0301",
+      "expected": "confirmation_mismatch"
+    },
+    {
+      "input": "abcdefg\u00e9",
+      "confirmation": "Abcdefg\u00e9",
+      "expected": "confirmation_mismatch"
+    },
+    {
+      "input": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "expected": "accept"
+    },
+    {
+      "input": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "expected": "too_long"
+    },
+    {
+      "input": "abcdefg\ud800",
+      "expected": "invalid_unicode"
+    }
+  ]
+}

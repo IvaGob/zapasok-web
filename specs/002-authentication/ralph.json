@@ -4,6 +4,12 @@
   "verification": {
     "profile": "mandatory",
     "commands": {
+      "auth-contract-evidence": {
+        "argv": [
+          "python3",
+          "scripts/verify_auth_contract_evidence.py"
+        ]
+      },
       "shell-lint": {
         "argv": [
           "npm",
@@ -112,6 +118,9 @@
       }
     },
     "task_checks": {
+      "T001": [
+        "auth-contract-evidence"
+      ],
       "T013": [
         "shell-candidates",
         "shell-candidate-integrity"

@@ -1,0 +1,27 @@
+{
+  "feature": "002-authentication",
+  "agreement": {
+    "backend": "The human maintainer confirms that the authentication API contract has been agreed with the backend team.",
+    "frontend": null,
+    "product": null
+  },
+  "sha256": {
+    "docs/api/authentication.openapi.yaml": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152",
+    "docs/api/authentication-validation.json": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
+    "docs/api/backend-handoff.md": "eb86eef0b14f79f3d34fe13870b849982fddc6167331d97b10b8273edebc99b3",
+    "docs/api/authentication-validation.md": "6425e39806cc9ca62ff7b1139d4db61cf6105b07a2c1b245159151b69f010d7b"
+  },
+  "reviewed_spec_sha256": "86d59b6d77a5900836869cfce557e860c21706f35bbfc16dd30aca4d10b15dc3",
+  "validation": {
+    "openapi": {
+      "command": "openapi-spec-validator docs/api/authentication.openapi.yaml",
+      "toolchain": "openapi-spec-validator 0.9.0",
+      "exit_code": 0,
+      "result": "docs/api/authentication.openapi.yaml: OK",
+      "sha256": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152"
+    },
+    "backend_openapi": null,
+    "javascript_corpus": null,
+    "java_corpus": null
+  }
+}
