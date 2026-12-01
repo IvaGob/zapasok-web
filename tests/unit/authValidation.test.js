@@ -5,6 +5,7 @@ import {
   maskRecoveryEmail,
   validateLegacyPassword,
   validateRecoveryEmail,
+  validateResetPassword,
   validateUsername,
 } from '../../src/auth/validation.js';
 
@@ -133,4 +134,52 @@ describe('Account.verified recovery email and local confirmation', () => {
       expect(maskRecoveryEmail(input)).toBe(mask);
     },
   );
+});
+
+// See specs/002-authentication/data-model.md, Password change.exact new password
+// and Password change.exact confirmation.
+describe('Password change', () => {
+  it.each(corpus.reset_password)(
+    'checks the shared reset corpus outcome $expected',
+    ({ input, confirmation = input, expected }) => {
+      expect(validateResetPassword(input, confirmation)).toEqual(
+        expected === 'accept'
+          ? { outcome: expected, value: input }
+          : { outcome: expected },
+      );
+    },
+  );
+
+  it('rejects every pinned decimal digit and whitespace code point in an otherwise homogeneous password', () => {
+    for (const row of unicodeRows.filter((line) => /^[NW]\t/.test(line))) {
+      const [kind, range] = row.split('\t');
+      const [first, last = first] = range
+        .split('-')
+        .map((point) => Number.parseInt(point, 16));
+      const outcome = kind === 'N' ? 'all_decimal_digits' : 'all_whitespace';
+      for (let point = first; point <= last; point++) {
+        const input = String.fromCodePoint(point).repeat(8);
+        expect(validateResetPassword(input, input)).toEqual({
+          outcome: /[\r\n]/u.test(input) ? 'invalid_format' : outcome,
+        });
+      }
+    }
+  });
+
+  it.each([0xfeff, 0x200b, 0x10d40, 0x00b2])(
+    'preserves repeated characters outside the pinned categories (%i)',
+    (point) => {
+      const input = String.fromCodePoint(point).repeat(8);
+      expect(validateResetPassword(input, input)).toEqual({
+        outcome: 'accept',
+        value: input,
+      });
+    },
+  );
+
+  it('requires confirmation even for a valid new password', () => {
+    expect(validateResetPassword('a👍b c!dé', '')).toEqual({
+      outcome: 'confirmation_mismatch',
+    });
+  });
 });

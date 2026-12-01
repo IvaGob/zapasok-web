@@ -28,7 +28,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T001. **US1–US2, FR-002–FR-004, SC-002, SC-005**
   - Acceptance and verify — Unit-test Unicode 15.1.0 username trimming, blank input, reserved @ and case-equivalent examples, and unchanged nonempty legacy passwords including spaces. Send trimmed spelling and leave canonical identity/uniqueness to the backend, with no production case-folding table. Exercise approved ASCII recovery syntax, 64/254 character limits, IDN exclusion and deterministic local masking, including known and unknown addresses. Cite [data-model.md](data-model.md) for `Account.username`, `Account.canonical username key`, `Account.verified recovery email`, `Login input.exact legacy password`, `Recovery admission.validated submitted address` and `Recovery admission.canonical throttle key`.
 
-- [ ] T003 Add new-password and exact-confirmation rules to `src/auth/validation.js` and `tests/unit/authValidation.test.js`.
+- [x] T003 Add new-password and exact-confirmation rules to `src/auth/validation.js` and `tests/unit/authValidation.test.js`.
   - Prerequisites — T001, T002. **US3, FR-006, FR-011, SC-005**
   - Acceptance and verify — Test shared JS/Java corpus cases for 8–128 Unicode scalar values, Unicode 15.1.0 Nd and White_Space, supplementary characters, unpaired surrogates, CR/LF rejection and exact whitespace/case/normalization distinctions. Preserve accepted input exactly. Keep legacy validation separate. Cite [data-model.md](data-model.md) for `Password change.exact new password` and `Password change.exact confirmation`.
 
