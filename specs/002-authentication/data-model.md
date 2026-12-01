@@ -1,19 +1,19 @@
 # Data Model — Authentication and Account Recovery
 
-The [published handoff](../../docs/api/backend-handoff.md) distinguishes observable guarantees from optional backend mechanisms. The shared vectors exercise candidate rules where a decision remains open.
+The [published handoff](../../docs/api/backend-handoff.md) distinguishes observable guarantees from optional backend mechanisms. The shared vectors exercise the approved rules.
 
 | Entity | Fields and ownership | Invariants |
 |---|---|---|
 | Account | Backend account ID, username, canonical username key, verified recovery email, role, credential version | Unique canonical username. Role is exactly `Employee` or `Owner`. Owner inherits Employee capabilities. Browser session payload needs only `Authenticated account.username` and `Authenticated account.role`. |
-| Session | Backend opaque identifier, account reference, credential version, issue and activity timestamps and expiry policy. Frontend receives account and absolute UTC `expiresAt`. | Login rotates the ID. Logout revokes only the presented session. Reset revokes every prior session for that account. Credential versioning is one possible mechanism and is available in deterministic mocks. Proposed idle timeout is 30 minutes and absolute lifetime is 12 hours, pending backend agreement. Successful authorized activity can refresh idle expiry only. Server validity is authoritative and may end before `expiresAt` through idle expiry or revocation. No remember-me. |
+| Session | Backend opaque identifier, account reference, credential version, issue and activity timestamps and expiry policy. Frontend receives account and absolute UTC `expiresAt`. | Login rotates the ID. Logout revokes only the presented session. Reset revokes every prior session for that account. Credential versioning is one possible mechanism and is available in deterministic mocks. Sessions have a 30-minute idle timeout and 12-hour absolute lifetime with no remember-me. Only successful authenticated business operations refresh idle expiry, capped at the absolute deadline. Failed, anonymous and recovery requests, CSRF acquisition and discovery do not refresh idle expiry. Do not poll to keep sessions alive. `expiresAt` is absolute UTC expiry and the server remains authoritative. |
 | Frontend identity | AuthProvider phase `pending`, `authenticated`, `anonymous` or `retryableFailure`, validated account only when authenticated, monotonically advancing generation and one active session-changing operation | Guards admit only authenticated users. Current-generation discovery or protected 401 can change identity. Successful reset and confirmed logout advance the generation before any route transition. |
 | CSRF context | Server-issued anonymous or session-bound expectation, short-lived frontend memory value and generation | Shared client injects only for declared operations. Refresh across authentication changes and on explicit pre-handler rejection. |
-| Recovery admission | Validated submitted address, canonical throttle key, backend receipt, retry interval and in-memory deadline | Initial and resend share one policy, known and unknown addresses share observable results. Frontend keeps submitted address and deadline only in memory. Mask locally from the submitted address. Use the published retry metadata. The proposed fallback in the [handoff](../../docs/api/backend-handoff.md#recovery-transactions-and-confidentiality) still requires agreement. |
-| Recovery token | Random secret, server-side digest, account, per-account issuance sequence, committed issue time, expiry and disposition | Successful issuance is the durable commit making a token current and superseding all predecessors atomically. Failed or throttled admission or unsuccessful issuance preserves an otherwise valid token. Delivery failure after commit never restores an earlier token. A stale pending issuance cannot publish after a reset. A token is unusable after use, supersession or 60 minutes. Verification reads validity. Reset consumes only on commit. |
+| Recovery admission | Validated submitted address, canonical throttle key, backend receipt, retry interval and in-memory deadline | Initial and resend share one policy, known and unknown addresses share observable results. Frontend keeps submitted address and deadline only in memory. Mask locally from the submitted address. Use the published retry metadata and approved fallback. |
+| Recovery token | Random secret, server-side digest, account, per-account issuance sequence, committed issue time, expiry and disposition | Canonical token encoding is 43 unpadded base64url characters for 32 random bytes. Issuance requires durable delivery-provider acceptance and committed activation. Activation makes the token current and atomically supersedes predecessors. A delayed earlier issuance cannot reactivate after a newer issuance or reset. Failed or throttled admission or unsuccessful issuance preserves an otherwise valid token. Delivery failure after commit never restores an earlier token. A stale pending issuance cannot publish after a reset. A token is unusable after use, supersession or 60 minutes. Verification reads validity. Reset consumes only on commit. |
 | Password change | Token, exact new password and exact confirmation in transient form/request state. Backend owns validation, hash, consumption and revocation transaction. | Failure leaves credentials and token intact unless already invalidated by an independent operation. Success clears form and link state and carries only an ephemeral success flag to the done view. |
 | Authenticated account | `username` is a nonempty string, `role` is exactly Employee or Owner | Strict success payload, with Owner inheriting Employee access. |
-| Login input | `exact legacy password` | Nonempty, unchanged, exempt from reset length and composition rules. CR/LF policy remains subject to backend agreement. |
-| Recovery verification | `masked account hint` | Only present after successful verification. The wire mask format and decoder rules require backend agreement. |
+| Login input | `exact legacy password` | Nonempty, unchanged, exempt from reset length and composition rules. Native controls cannot capture CR/LF. If such credentials exist, backend deployment requires recovery or migration. |
+| Recovery verification | `masked account hint` | Only present after successful verification. Use the same deterministic mask as local confirmation and strictly validate the published wire grammar. |
 
 ## Frontend transitions
 
@@ -26,17 +26,17 @@ The [published handoff](../../docs/api/backend-handoff.md) distinguishes observa
 
 ## Shared rules and test vectors
 
-Specify default full case folding by the agreed Unicode CaseFolding table using C and F statuses, excluding Turkic T. Trim only the listed White_Space code points before folding. Match by the resulting code points. JS should send trimmed spelling, use the common parity corpus to assert keys, and never use locale lowercasing for identity. Java uses the same pinned rules for provisioning and login. Confirm the Unicode version before implementation. No normalization in the proposed key.
+Specify default full case folding by the agreed Unicode CaseFolding table using C and F statuses, excluding Turkic T. Trim only the listed White_Space code points before folding. Match by the resulting code points. JS should send trimmed spelling, use the common parity corpus to assert keys, and never use locale lowercasing for identity. Java uses the same pinned rules for provisioning and login. Use Unicode 15.1.0 without normalization. Provisioned usernames reserve @ and recovery email is never a login alias.
 
-White_Space is U+0009–000D, U+0020, U+0085, U+00A0, U+1680, U+2000–200A, U+2028–2029, U+202F, U+205F and U+3000. U+FEFF and U+200B are excluded. Decimal digits are Unicode General_Category=Nd at the agreed version. JS iteration and Java code-point iteration must reject unpaired surrogates in reset inputs and must agree on supplementary characters. Freeze category data or verify parity across supported JS engines and the backend JDK. Java `isWhitespace` and JavaScript `trim()` alone have different sets.
+White_Space is U+0009–000D, U+0020, U+0085, U+00A0, U+1680, U+2000–200A, U+2028–2029, U+202F, U+205F and U+3000. U+FEFF and U+200B are excluded. Decimal digits are Unicode General_Category=Nd in Unicode 15.1.0. JS iteration and Java code-point iteration must reject unpaired surrogates in reset inputs and must agree on supplementary characters. Freeze category data or verify parity across supported JS engines and the backend JDK. Java `isWhitespace` and JavaScript `trim()` alone have different sets.
 
 | Case | Expected result |
 |---|---|
 | U+00A0 + `IRINA` + U+0085 | Username key `irina` |
-| `Straße` and `STRASSE` | Same proposed key `strasse` |
-| Greek `Σ`, `σ`, `ς` | Same proposed key `σ` |
+| `Straße` and `STRASSE` | Same key `strasse` |
+| Greek `Σ`, `σ`, `ς` | Same key `σ` |
 | `İ`, `I`, `ı` | Keys are respectively i + U+0307, i, dotless ı |
-| NFC `é` and NFD `e` + U+0301 | Distinct username keys under the proposal |
+| NFC `é` and NFD `e` + U+0301 | Distinct username keys |
 | Legacy login password consisting of one space | Nonempty. Submit unchanged. Authenticate only if it matches the stored credential. |
 | `a👍b c!dé` | Eight code points. Accept with exact confirmation. |
 | `😀` repeated seven times | Seven code points despite 14 UTF-16 units. Reject. |

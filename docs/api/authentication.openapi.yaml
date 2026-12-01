@@ -2,8 +2,8 @@ openapi: 3.1.0
 info:
   title: zapasOk Authentication API
   version: 0.1.0
-  description: 'Published following maintainer confirmation of backend agreement. See authentication-approval.json. Use HTTPS same-origin in production. All operations
-    return Cache-Control: no-store. Shared rules and deployment details are in backend-handoff.md.'
+  description: 'Authentication API with maintainer-approved policies. See authentication-approval.json for the scope of agreement. Use HTTPS same-origin in production. All operations
+    return Cache-Control: no-store. Use relative /api URLs. Auth JSON bodies have a 64 KiB budget, with a larger legacy sign-in budget permitted where necessary. Oversized requests return 413. See backend-handoff.md for shared policies.'
 servers:
 - url: /
 paths:
@@ -124,7 +124,7 @@ paths:
     get:
       operationId: getCurrentSession
       summary: Discover the current session
-      description: Employee or Owner. No request body or CSRF header. Returns only authoritative session metadata. Successful discovery is proposed to refresh idle expiry without extending the absolute lifetime. Does not set or clear the session cookie, including on 401.
+      description: Employee or Owner. No request body or CSRF header. Returns only authoritative session metadata. Session discovery does not refresh the idle deadline. Does not set or clear the session cookie, including on 401.
       security:
       - SessionCookie: []
       x-request-example: 'GET /api/auth/me with Cookie: __Host-zapasok-session=synthetic-opaque-id'
@@ -154,8 +154,7 @@ paths:
       operationId: signOut
       summary: End the current session
       description: Employee or Owner. Both session cookie and CSRF header required. Empty request body. Atomically revokes
-        the presented session before success, clears its cookie, and invalidates the CSRF context. If a session is already
-        absent, respond with SESSION_REQUIRED so the client resolves as anonymous. With a live session, CSRF rejection precedes
+        the presented session before success, clears its cookie, and invalidates the CSRF context. If a session is missing or expired, respond with SESSION_REQUIRED so the client resolves as anonymous. With a live session, CSRF rejection precedes
         mutation.
       security:
       - SessionCookie: []
@@ -188,10 +187,10 @@ paths:
       summary: Request or resend a recovery link
       description: Public. Requires CSRF. Same operation and payload for initial request and resend. Acceptance records an
         account-neutral 60-second minimum cooldown even when no account matches. Longer intervals are allowed. A rate-limited
-        or unsuccessful issuance preserves existing usable links. The 202 receipt acknowledges admission only. Successful issuance
-        is the durable commit that makes a token current and atomically supersedes predecessors. The 60-minute lifetime starts
-        at commit. Delivery acknowledgment alone does not issue a token. Post-commit delivery failure remains neutral without
-        restoring older tokens. Pending pre-reset issuance cannot publish using stale state after reset.
+        or unsuccessful issuance preserves existing usable links. The asynchronous 202 receipt acknowledges acceptance for processing only and does not confirm account existence, issuance or delivery. Successful issuance
+        requires durable delivery-provider acceptance and committed token activation. Activation atomically supersedes predecessors
+        and starts the 60-minute lifetime. Provider acceptance alone does not activate a token. Post-issuance delivery failure
+        remains neutral without restoring older tokens. Older or delayed issuance cannot activate after a newer committed issuance or reset.
       security:
       - CsrfHeader: []
       x-request-example: 'POST /api/auth/recovery/requests with X-XSRF-TOKEN: synthetic-csrf-value'
@@ -260,7 +259,7 @@ paths:
       operationId: verifyRecoveryLink
       summary: Verify a recovery link
       description: Public. Requires CSRF. Pass the token only in the body. Read validity without consuming, extending or issuing
-        a token, and without altering session state. Return the approved masked email only for a valid link. The exact masking format is pending backend agreement. Unusable string token values in well-shaped requests share 410; malformed JSON or missing or mistyped fields return 400, subject to earlier request gates.
+        a token, and without altering session state. Return the approved masked email only for a valid link. Unusable string token values in well-shaped requests share 410; malformed JSON or missing or mistyped fields return 400, subject to earlier request gates.
       security:
       - CsrfHeader: []
       x-request-example: 'POST /api/auth/recovery/verify with X-XSRF-TOKEN: synthetic-csrf-value'
@@ -307,7 +306,7 @@ paths:
       description: Public. Requires CSRF and a valid recovery token in the body. Revalidate the token during the transaction.
         Commit password replacement, token consumption and revocation of all account sessions as one logical change. Clear
         the browser session cookie if it refers to that account, preserve unrelated sessions, and refresh the CSRF context.
-        No authentication or auto-login is issued. Apply the same 400 request-shape versus 410 unusable-string distinction as verification. Agree token-versus-password validation precedence.
+        No authentication or auto-login is issued. Apply the same 400 request-shape versus 410 unusable-string distinction as verification. After structural validation and applicable security checks, return 410 for an unusable token before evaluating new-password field validation.
       security:
       - CsrfHeader: []
       x-request-example: 'POST /api/auth/recovery/reset with X-XSRF-TOKEN: synthetic-csrf-value'
@@ -380,7 +379,7 @@ components:
       type: apiKey
       in: cookie
       name: __Host-zapasok-session
-      description: Proposed opaque, host-only HttpOnly Secure SameSite=Lax cookie with Path=/ and no Domain. No opaque session
+      description: Opaque, host-only production browser-session cookie with HttpOnly, Secure, SameSite=Lax, Path=/, no Domain and no persistent lifetime. No opaque session
         identifiers in response bodies.
     CsrfHeader:
       type: apiKey
@@ -402,7 +401,7 @@ components:
         maximum: 9007199254740991
         description: Positive delta seconds measured from receipt by the frontend.
       example: 120
-      description: Positive delta seconds. Must match retry.retryAfterSeconds in the 429 body. For nonconforming responses, see the proposed client fallback in backend-handoff.md.
+      description: Positive delta seconds. Must match retry.retryAfterSeconds in the 429 body. For nonconforming responses, see the approved client fallback in backend-handoff.md.
   schemas:
     UserRole:
       type: string
@@ -434,7 +433,7 @@ components:
         expiresAt:
           type: string
           format: date-time
-          description: Absolute session expiry in UTC. Proposed limits are 30 minutes idle and 12 hours absolute, pending backend agreement. Idle expiry or revocation can end access sooner. Server validity is authoritative. No remember-me.
+          description: Absolute session expiry in UTC. Limits are 30 minutes idle and 12 hours absolute. Only successful authenticated business operations refresh idle expiry, without extending the absolute deadline. Failed, anonymous and recovery requests, CSRF acquisition and session discovery do not refresh idle expiry. Idle expiry or revocation can end access sooner. Server validity is authoritative. No remember-me.
     LoginRequest:
       type: object
       required:
@@ -445,7 +444,7 @@ components:
         username:
           type: string
           minLength: 1
-          description: Username only. Trim shared White_Space and match by shared default Unicode case fold.
+          description: Username only. Trim surrounding Unicode 15.1.0 White_Space and match by default full case fold (C and F, excluding T) without normalization. Provisioned usernames reserve @. Recovery email is not an alias.
         password:
           type: string
           minLength: 1
@@ -461,7 +460,7 @@ components:
           type: string
           format: email
           maxLength: 254
-          description: Use shared syntax and canonicalization rules.
+          description: Clients send the address after shared Unicode 15.1.0 whitespace trimming. Accept an ASCII dot-atom local part (at most 64 characters) and ASCII DNS-style domain, at most 254 characters total. Lowercase both parts, preserving aliases and dots. Quoted local parts, address literals, internationalized mail and IDNs are outside v1.
     RecoveryAccepted:
       type: object
       required:
@@ -482,8 +481,7 @@ components:
         token:
           type: string
           writeOnly: true
-          description: Opaque URL-safe 32-byte token encoded with unpadded base64url. Server checks canonical encoding. Format
-            is provisional. String typing checks request shape; the domain validity check returns 410 for unusable strings.
+          description: Opaque 32-byte random token encoded as exactly 43 canonical unpadded base64url characters. Server checks canonical encoding, including final unused bits. String typing checks request shape; the domain validity check returns 410 for unusable strings.
     RecoveryLinkVerification:
       type: object
       required:
@@ -493,7 +491,8 @@ components:
         accountHint:
           type: string
           minLength: 1
-          description: Approved masked recovery email for a valid token only. Exact format and strict client decoder acceptance are pending backend agreement.
+          pattern: '^(?:[a-z0-9])?•••@(?=.{1,252}$)(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?![\s\S])'
+          description: Verified mask only. Return the canonical domain and exactly three U+2022 bullets, preceded by the first canonical local-part character only when the original local part has at least two characters and starts with an ASCII letter or digit. Reject malformed or unmasked success hints.
     PasswordResetRequest:
       type: object
       required:
@@ -505,21 +504,19 @@ components:
         token:
           type: string
           writeOnly: true
-          description: Opaque URL-safe 32-byte token encoded with unpadded base64url. Server checks canonical encoding. Format
-            is provisional. String typing checks request shape; the domain validity check returns 410 for unusable strings.
+          description: Opaque 32-byte random token encoded as exactly 43 canonical unpadded base64url characters. Server checks canonical encoding, including final unused bits. String typing checks request shape; the domain validity check returns 410 for unusable strings.
         password:
           type: string
           minLength: 8
           maxLength: 128
           writeOnly: true
-          description: Unicode scalar values, exact UTF-8. Reject all Nd or all White_Space. No normalization. See shared
-            validation vectors.
+          description: Unicode scalar values, exact UTF-8. Reject malformed Unicode, CR and LF, all Nd or all White_Space using Unicode 15.1.0. No trimming, case conversion or normalization. Apply these constraints as field validation after token validity. Use the existing INVALID_FORMAT field code for CR or LF. See shared validation vectors.
         passwordConfirmation:
           type: string
           minLength: 8
           maxLength: 128
           writeOnly: true
-          description: Must be exactly equal to password.
+          description: Must be valid Unicode and exactly equal to password.
     CsrfToken:
       type: object
       required:
@@ -741,7 +738,7 @@ components:
             code: RECOVERY_LINK_UNUSABLE
             detail: The token is invalid, expired, used or superseded.
     RateLimited:
-      description: Wait before trying again. Header and body must agree. Proposed client handling of missing, malformed or contradictory metadata is defined in backend-handoff.md.
+      description: Wait before trying again. Header and body must agree. Approved client handling of missing, malformed or contradictory metadata is defined in backend-handoff.md.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'

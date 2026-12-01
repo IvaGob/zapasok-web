@@ -1,55 +1,55 @@
 {
   "feature": "002-authentication",
   "agreement": {
-    "backend": "The human maintainer confirms that the authentication API contract has been agreed with the backend team.",
-    "frontend": "The human maintainer explicitly confirms frontend agreement for the published authentication API contract and the approved 002-authentication specification.",
-    "product": "The human maintainer explicitly confirms product agreement for the published authentication API contract and the approved 002-authentication specification."
+    "backend": "Prior publication at dbb71b28e596ee29fa066f4a3eab9586100bdc21: The human maintainer confirms that the authentication API contract has been agreed with the backend team.",
+    "frontend": "Prior publication at dbb71b28e596ee29fa066f4a3eab9586100bdc21: The human maintainer explicitly confirms frontend agreement for the published authentication API contract and the approved 002-authentication specification.",
+    "product": "Prior publication at dbb71b28e596ee29fa066f4a3eab9586100bdc21: The human maintainer explicitly confirms product agreement for the published authentication API contract and the approved 002-authentication specification."
   },
   "sha256": {
-    "docs/api/authentication.openapi.yaml": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152",
-    "docs/api/authentication-validation.json": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
-    "docs/api/backend-handoff.md": "7560bf3662d474b8d6c3349722da166f2c9b16e76cdb54febadd8972e1c1772c",
-    "docs/api/authentication-validation.md": "6425e39806cc9ca62ff7b1139d4db61cf6105b07a2c1b245159151b69f010d7b"
+    "docs/api/authentication.openapi.yaml": "65dbef5ab5c1326e3456f5fc1f4bcf943b6e2f5212efd0e11643b7e032556bf7",
+    "docs/api/authentication-validation.json": "224165770c387b6143882fde0d78cad00444481077adeedecc38de21e135e4cd",
+    "docs/api/backend-handoff.md": "637c8bb99bf87afd666fffb80d8a7c9b61f25e3921e885e47bfe43327ad6a3a9",
+    "docs/api/authentication-validation.md": "705d6904688e34f09578ab9afee629cdae249a493b9c972f39101a171ed48e59"
   },
-  "reviewed_spec_sha256": "d45400c6b58cbf009b88b715c2c52ea13801648797a753518856f00a51a78121",
+  "reviewed_spec_sha256": "d53d874c2de081fd9d99cdfce64e71fc247e174babb52c6ef67f61402a0f6d4d",
   "validation": {
     "openapi": {
       "command": "/tmp/zapasok-openapi-validator/bin/openapi-spec-validator docs/api/authentication.openapi.yaml",
       "toolchain": "openapi-spec-validator 0.9.0",
       "exit_code": 0,
       "result": "docs/api/authentication.openapi.yaml: OK",
-      "sha256": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152"
+      "sha256": "65dbef5ab5c1326e3456f5fc1f4bcf943b6e2f5212efd0e11643b7e032556bf7"
     },
     "backend_openapi": {
       "command": "java -jar /tmp/zapasok-openapi-generator-cli-7.28.0.jar validate -i docs/api/authentication.openapi.yaml",
       "toolchain": "OpenAPI Generator CLI 7.28.0; OpenJDK 25.0.5.1+2-1-26.04.1-Ubuntu",
       "exit_code": 0,
       "result": "No validation issues detected.",
-      "sha256": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152",
-      "approval": "The human maintainer explicitly approved OpenAPI Generator CLI 7.28.0 as the shared authentication API contract validator and accepted the recorded execution."
+      "sha256": "65dbef5ab5c1326e3456f5fc1f4bcf943b6e2f5212efd0e11643b7e032556bf7",
+      "approval": "The human maintainer previously approved OpenAPI Generator CLI 7.28.0 as the shared validator and accepted its recorded execution on the prior publication."
     },
     "java_openapi_compatibility": {
       "command": "java -jar /tmp/zapasok-openapi-generator-cli-7.28.0.jar validate -i docs/api/authentication.openapi.yaml",
       "toolchain": "OpenAPI Generator CLI 7.28.0; OpenJDK 25.0.5.1+2-1-26.04.1-Ubuntu",
       "exit_code": 0,
       "result": "No validation issues detected.",
-      "sha256": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152"
+      "sha256": "65dbef5ab5c1326e3456f5fc1f4bcf943b6e2f5212efd0e11643b7e032556bf7"
     },
     "javascript_corpus": {
-      "command": "set -o pipefail; python3 scripts/auth-contract/prepare.py folds | node scripts/auth-contract/check.mjs docs/api/authentication-validation.json",
-      "toolchain": "Node v24.15.0 (native Unicode 17.0); Python 3.14.4 (reference case folds Unicode 16.0.0)",
+      "command": "node scripts/auth-contract/check.mjs docs/api/authentication-validation.json",
+      "toolchain": "Node v24.15.0; pinned Unicode 15.1.0",
       "exit_code": 0,
-      "result": "PASS: 30 cases",
-      "sha256": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
-      "test_count": 30
+      "result": "PASS: 66 cases (Node v24.15.0, pinned Unicode 15.1.0)",
+      "sha256": "224165770c387b6143882fde0d78cad00444481077adeedecc38de21e135e4cd",
+      "test_count": 66
     },
     "java_corpus": {
       "command": "java scripts/auth-contract/Check.java docs/api/authentication-validation.json",
-      "toolchain": "OpenJDK 25.0.5.1+2-1-26.04.1-Ubuntu; Python 3.14.4 (JSON transport and reference case folds Unicode 16.0.0)",
+      "toolchain": "OpenJDK 25.0.5.1+2-1-26.04.1-Ubuntu; Python 3.14.4 (JSON transport); pinned Unicode 15.1.0",
       "exit_code": 0,
-      "result": "PASS: 30 cases",
-      "sha256": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
-      "test_count": 30
+      "result": "PASS: 66 cases (Java 25.0.5.1+2-1-26.04.1-Ubuntu, pinned Unicode 15.1.0)",
+      "sha256": "224165770c387b6143882fde0d78cad00444481077adeedecc38de21e135e4cd",
+      "test_count": 66
     }
   },
   "contract_approval_scope": {
@@ -60,6 +60,35 @@
     "product_decisions": "Carry forward all five specification clarifications, the verified-link masked recovery hint and the approved desktop and mobile sign-out placement.",
     "backend_delegation": "The maintainer delegates backend implementation choices to the backend team provided the agreed API behavior, security guarantees and validation requirements are preserved.",
     "future_backend_acceptance": "Actual Spring Boot implementation, deployment and integration testing are future backend acceptance evidence and are outside the prerequisites for frontend implementation.",
-    "outstanding": "See docs/api/backend-handoff.md#approval-and-backend-acceptance for unresolved observable decisions. Explicit maintainer approval of the tracked task-list revision and approval of the final promoted revision still require evidence."
+    "maintainer_approved_policies": {
+      "source": "Maintainer direction for the final T001 policy decisions",
+      "session_lifecycle": "30-minute idle, 12-hour absolute expiry, no remember-me or keep-alive polling, and idle renewal only on successful authenticated business operations. Server validity is authoritative. Logout revokes the current session and reset revokes the affected account’s sessions.",
+      "deployment_and_browser_security": "Same-origin HTTPS with relative API URLs, Vite development proxy, documented loopback-only cookie exception, production __Host session cookie attributes, generation-bound CSRF and one explicit pre-mutation retry, ordered logout errors, allowlisted reset URLs and no-store/no-referrer/redaction.",
+      "identity_and_recovery_addresses": "Unicode 15.1.0 default full case folding, White_Space and Nd without normalization, reserved @ in usernames, backend canonical lookup, ASCII dot-atom and DNS-style recovery addresses with 64/254 limits, unique verified addresses, and no IDNs or internationalized mail.",
+      "password_compatibility_and_limits": "8–128 scalar values for new passwords, reject malformed Unicode, CR/LF and all-digit or all-whitespace values, preserve exact input and confirmation, exempt legacy credentials, remediate legacy CR/LF before deployment, and use a 64 KiB auth JSON budget with a legacy sign-in exception as needed. Argon2id is preferred with final compatible hashing delegated.",
+      "recovery_token_and_masking": "Canonical 43-character unpadded base64url for 32 random bytes. Use identical three-bullet masking rules for local confirmation and verified hint. Strictly reject malformed or unmasked hints.",
+      "http_errors_and_retry": "Preserve existing status and field-code mapping, check structure and applicable security before token validity, and return unusable-token errors before password field errors. Honor the longer valid contradictory retry value or sole valid value, with generic feedback and a recovery-only 60-second fallback for unusable timing.",
+      "recovery_admission_and_delivery": "Neutral asynchronous 202 admission, durable provider acceptance plus committed activation, expiry and atomic supersession from activation, no resurrection on failed delivery, and no stale activation after newer issuance or reset."
+    },
+    "detailed_policy_record": "docs/api/backend-handoff.md#maintainer-approved-observable-policies",
+    "delegated_backend_mechanisms": "Session storage and distributed revocation, Spring filter ordering and internal CSRF, provisioning and migration, hashing and credential compatibility mechanisms, proxy configuration, private abuse controls, and delivery queue, state, locking and provider ordering mechanisms.",
+    "backend_agreement_on_changed_behavior": "The revised observable policies are maintainer-approved. The prior backend attestation covers the prior publication. Separate confirmation for the changed contract bytes, or a maintainer attestation explicitly covering backend agreement on those bytes, has not been recorded.",
+    "final_checkpoint": {
+      "tasks_review_sha256": "de524ed06980269a35051242f78757f894ab7883145c5681aad83f14503ee364",
+      "tasks_review_status": "Pending explicit maintainer approval of these exact bytes",
+      "publication_status": "Pending human-owned committed publication",
+      "ralph_scope_status": "Pending affirmative scoped approval for the final promoted revision"
+    }
+  },
+  "validation_input_sha256": {
+    "scripts/auth-contract/unicode-15.1.0.tsv": "ee683f1b2027de73b89159175392c7835dafc0755dcbcb7b1c7bed745539057d",
+    "scripts/auth-contract/check.mjs": "c508d1228a9040dc9bd7eb0d8c079e214dd95e4601e783c087f9bb934928ba29",
+    "scripts/auth-contract/Check.java": "128d36935a855e018214542a5dc07ab68b9ae93d8d22e43e6d37a9ea4e9899d2",
+    "scripts/auth-contract/prepare.py": "2f6cb0e7a21256d36b35e2135202845481a5f501817670b87559cb4e445cabad"
+  },
+  "unicode_data_source": {
+    "version": "15.1.0",
+    "url": "https://www.unicode.org/Public/zipped/15.1.0/UCD.zip",
+    "archive_sha256": "cb1c663d053926500cd501229736045752713a066bd75802098598b7a7056177"
   }
 }

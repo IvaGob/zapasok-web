@@ -44,6 +44,18 @@
     {
       "input": "e\u0301",
       "key": "e\u0301"
+    },
+    {
+      "input": "Person@example.test",
+      "key": null
+    },
+    {
+      "input": "\u1c89",
+      "key": "\u1c89"
+    },
+    {
+      "input": "\u00a0\u0085",
+      "key": null
     }
   ],
   "legacy_password": [
@@ -75,6 +87,42 @@
     },
     {
       "input": "Person@",
+      "key": null
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.test",
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.test"
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.test",
+      "key": null
+    },
+    {
+      "input": "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "key": "a@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    {
+      "input": "aa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "key": null
+    },
+    {
+      "input": "a@xn--bcher-kva.example",
+      "key": null
+    },
+    {
+      "input": "a@b\u00fccher.example",
+      "key": null
+    },
+    {
+      "input": "\u00e9@example.test",
+      "key": null
+    },
+    {
+      "input": "\"a\"@example.test",
+      "key": null
+    },
+    {
+      "input": "a@[127.0.0.1]",
       "key": null
     }
   ],
@@ -129,6 +177,109 @@
     {
       "input": "abcdefg\ud800",
       "expected": "invalid_unicode"
+    },
+    {
+      "input": "abcd\rEFGH",
+      "expected": "invalid_format"
+    },
+    {
+      "input": "abcd\nEFGH",
+      "expected": "invalid_format"
+    },
+    {
+      "input": "abcdefghi",
+      "confirmation": "abcdefg\ud800",
+      "expected": "invalid_unicode"
+    },
+    {
+      "input": "\ud803\udd40\ud803\udd40\ud803\udd40\ud803\udd40\ud803\udd40\ud803\udd40\ud803\udd40\ud803\udd40",
+      "expected": "accept"
+    }
+  ],
+  "recovery_mask": [
+    {
+      "input": "Ivan@Example.COM",
+      "key": "i\u2022\u2022\u2022@example.com"
+    },
+    {
+      "input": "i@example.com",
+      "key": "\u2022\u2022\u2022@example.com"
+    },
+    {
+      "input": "+i@example.com",
+      "key": "\u2022\u2022\u2022@example.com"
+    },
+    {
+      "input": "9a@example.com",
+      "key": "9\u2022\u2022\u2022@example.com"
+    }
+  ],
+  "account_hint": [
+    {
+      "input": "i\u2022\u2022\u2022@example.com",
+      "key": "i\u2022\u2022\u2022@example.com"
+    },
+    {
+      "input": "\u2022\u2022\u2022@example.com",
+      "key": "\u2022\u2022\u2022@example.com"
+    },
+    {
+      "input": "9\u2022\u2022\u2022@example.com",
+      "key": "9\u2022\u2022\u2022@example.com"
+    },
+    {
+      "input": "ivan@example.com",
+      "key": null
+    },
+    {
+      "input": "I\u2022\u2022\u2022@example.com",
+      "key": null
+    },
+    {
+      "input": "i\u2022\u2022\u2022@EXAMPLE.com",
+      "key": null
+    },
+    {
+      "input": "i**\u2022@example.com",
+      "key": null
+    },
+    {
+      "input": "i\u2022\u2022\u2022@example.com\n",
+      "key": null
+    },
+    {
+      "input": "i\u2022\u2022\u2022@a.xn--bcher-kva.example",
+      "key": null
+    },
+    {
+      "input": "i\u2022\u2022\u2022@-example.com",
+      "key": null
+    },
+    {
+      "input": "\u2022\u2022\u2022@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "key": null
+    }
+  ],
+  "recovery_token": [
+    {
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB",
+      "key": null
+    },
+    {
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "key": null
+    },
+    {
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "key": null
+    },
+    {
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n",
+      "key": null
     }
   ]
 }
