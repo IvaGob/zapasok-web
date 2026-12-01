@@ -16,7 +16,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 ## Phase 1 — Setup and contract approval
 
-- [ ] T001 Human approval required — Approve the published authentication contract and current task list.
+- [x] T001 Human approval required — Approve the published authentication contract and current task list.
   - Prerequisites — See the contract approval procedure below. **US1–US5, FR-002–FR-011, FR-013, SC-005**
   - Acceptance — `docs/api/authentication.openapi.yaml` exists. OpenAPI validation and the shared JavaScript and Java validation checks pass. The maintainer explicitly approves the current contract and task list in one affirmative scoped Ralph checkpoint. `npm run verify` passes.
   - Verify — Ralph runs `auth-contract-evidence` and the mandatory `npm run verify` through the normal controller pipeline.
