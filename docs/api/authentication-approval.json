@@ -2,8 +2,8 @@
   "feature": "002-authentication",
   "agreement": {
     "backend": "The human maintainer confirms that the authentication API contract has been agreed with the backend team.",
-    "frontend": null,
-    "product": null
+    "frontend": "The human maintainer explicitly confirms frontend agreement for the published authentication API contract and the approved 002-authentication specification.",
+    "product": "The human maintainer explicitly confirms product agreement for the published authentication API contract and the approved 002-authentication specification."
   },
   "sha256": {
     "docs/api/authentication.openapi.yaml": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152",
@@ -14,14 +14,42 @@
   "reviewed_spec_sha256": "86d59b6d77a5900836869cfce557e860c21706f35bbfc16dd30aca4d10b15dc3",
   "validation": {
     "openapi": {
-      "command": "openapi-spec-validator docs/api/authentication.openapi.yaml",
+      "command": "/tmp/zapasok-openapi-validator/bin/openapi-spec-validator docs/api/authentication.openapi.yaml",
       "toolchain": "openapi-spec-validator 0.9.0",
       "exit_code": 0,
       "result": "docs/api/authentication.openapi.yaml: OK",
       "sha256": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152"
     },
-    "backend_openapi": null,
-    "javascript_corpus": null,
-    "java_corpus": null
+    "backend_openapi": {
+      "command": "java -jar /tmp/zapasok-openapi-generator-cli-7.28.0.jar validate -i docs/api/authentication.openapi.yaml",
+      "toolchain": "OpenAPI Generator CLI 7.28.0; OpenJDK 25.0.5.1+2-1-26.04.1-Ubuntu",
+      "exit_code": 0,
+      "result": "No validation issues detected.",
+      "sha256": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152",
+      "approval": "The human maintainer explicitly approved OpenAPI Generator CLI 7.28.0 as the shared authentication API contract validator and accepted the recorded execution."
+    },
+    "java_openapi_compatibility": {
+      "command": "java -jar /tmp/zapasok-openapi-generator-cli-7.28.0.jar validate -i docs/api/authentication.openapi.yaml",
+      "toolchain": "OpenAPI Generator CLI 7.28.0; OpenJDK 25.0.5.1+2-1-26.04.1-Ubuntu",
+      "exit_code": 0,
+      "result": "No validation issues detected.",
+      "sha256": "74651f3192b2e5b121661cffad0d81fdbec315d09639e359c71a02154dc4c152"
+    },
+    "javascript_corpus": {
+      "command": "set -o pipefail; python3 scripts/auth-contract/prepare.py folds | node scripts/auth-contract/check.mjs docs/api/authentication-validation.json",
+      "toolchain": "Node v24.15.0 (native Unicode 17.0); Python 3.14.4 (reference case folds Unicode 16.0.0)",
+      "exit_code": 0,
+      "result": "PASS: 30 cases",
+      "sha256": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
+      "test_count": 30
+    },
+    "java_corpus": {
+      "command": "java scripts/auth-contract/Check.java docs/api/authentication-validation.json",
+      "toolchain": "OpenJDK 25.0.5.1+2-1-26.04.1-Ubuntu; Python 3.14.4 (JSON transport and reference case folds Unicode 16.0.0)",
+      "exit_code": 0,
+      "result": "PASS: 30 cases",
+      "sha256": "7e51cad94add172ba2db00eecfe3322047a1d629818e021f9a720f6c2d3fe0a9",
+      "test_count": 30
+    }
   }
 }
