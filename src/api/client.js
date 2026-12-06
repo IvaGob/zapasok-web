@@ -30,6 +30,7 @@ export function createApiClient({
     options = {},
     {
       decode = JSON.parse,
+      decodeSuccess,
       mapFieldErrors,
       unauthorizedContext,
       recoveryRequest,
@@ -96,7 +97,16 @@ export function createApiClient({
     let metadata;
     let fieldErrors;
     try {
-      if (hasBody && (response.ok || isJsonError)) {
+      if (response.ok && decodeSuccess) {
+        // Strict adapters need the bytes before Fetch can replace invalid UTF-8.
+        const body = await response.arrayBuffer();
+        signal?.throwIfAborted();
+        payload = await decodeSuccess(body, {
+          status,
+          mediaType,
+          contentLength: response.headers?.get('Content-Length') ?? null,
+        });
+      } else if (hasBody && (response.ok || isJsonError)) {
         const body = await response.text();
         signal?.throwIfAborted();
         if (body !== '') {

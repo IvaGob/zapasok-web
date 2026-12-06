@@ -62,3 +62,19 @@ Evidence: `.sdd/logs/002-authentication/runs/a6b359d56f8747f2aab563744d6dc668/T0
 - Raw JSON tests cover fractions that round to integers, exact exponent values, escaped property names, and property-like text inside strings. The existing cancellation and sensitive-payload tests also passed.
 - npm run verify exited 0. Lint, formatting, and build passed, along with 251 unit and component tests, 77 Playwright end-to-end tests, and 2 visual comparisons.
 - git diff --check passed, both approved visual baseline hashes matched, and the working-tree diff was limited to the four T004 files.
+
+## T005 — 2026-12-06T21:11:22+00:00
+
+Developer: Repaired both attempt 3 findings. Logout and password reset reject a 204 that advertises a nonempty body. MSW now verifies the session cookie on discovery and logout and returns `401 SESSION_REQUIRED` when it is absent. The Node test transport simulates browser cookie attachment. Task completion remains with the controller.
+
+Reviewer: T005 meets the approved endpoint and response-adapter acceptance criteria. The review was read-only and made no file changes.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/672f2bce553b46e4bd489dfc69f08812/T005/attempt-4` (local logs)
+
+- `timeout 90s npm run test:unit -- tests/unit/authEndpoints.http.test.js` exited 1 before the fix with exactly the two expected 204 regression failures. The same command exited 0 after the fix with all 103 tests passing. See `negative.log` and `focused.log`.
+- `timeout 360s npm run verify` exited 0 with the evidence archival wrapper. Lint, formatting, build, 354 unit and component tests, 77 end-to-end tests, and two visual comparisons passed. See `verify.log`.
+- `git diff --check HEAD` exited 0. `sha256sum -c` against the attempt 2 baseline manifest verified both approved PNGs. See `baselines.log`.
+- Logs and browser artifacts are in [.sdd T005 attempt 4](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/672f2bce553b46e4bd489dfc69f08812/T005/attempt-4). Both `test-results` and `playwright-report` were copied into `before-negative`, `before-focused`, `before-verify`, `before-test-e2e`, `before-test-visual`, and `after-verify`.
+- The adapters cite [data-model.md](specs/002-authentication/data-model.md) for Account.role, Authenticated account.username and role, Session.account and expiresAt, Recovery verification.masked account hint, and Recovery admission.backend receipt and retry interval.

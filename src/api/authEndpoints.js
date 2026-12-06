@@ -1,0 +1,190 @@
+import { validateUsername } from '../auth/validation.js';
+import { parseAuthProblem } from './authErrors.js';
+
+const maskedHint =
+  /^(?:[a-z0-9])?•••@(?=.{1,252}$)(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?![\s\S])/u;
+const utf8 = new globalThis.TextDecoder('utf-8', {
+  fatal: true,
+  ignoreBOM: true,
+});
+
+function requireContract(condition) {
+  if (!condition) throw new Error('Invalid authentication response');
+}
+
+function requireUniqueJsonMembers(body) {
+  // The caller has checked JSON syntax. Match whole strings so braces and
+  // key-like text inside values cannot affect the current object's key set.
+  const tokens = /[{}]|("(?:[^"\\]|\\[\s\S])*")([ \t\r\n]*:)?/g;
+  const objects = [];
+  for (const [token, quotedKey, colon] of body.matchAll(tokens)) {
+    if (token === '{') {
+      objects.push(new Set());
+    } else if (token === '}') {
+      objects.pop();
+    } else if (colon) {
+      const key = JSON.parse(quotedKey);
+      const members = objects.at(-1);
+      requireContract(!members.has(key));
+      members.add(key);
+    }
+  }
+}
+
+function hasExactFields(value, ...fields) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === fields.length &&
+    fields.every((field) => Object.hasOwn(value, field))
+  );
+}
+
+function isUtcExpiry(value) {
+  if (typeof value !== 'string') return false;
+
+  const match =
+    /^(\d{4}-\d{2}-\d{2}t\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:z|\+00:00)(?![\s\S])/iu.exec(
+      value,
+    );
+  if (!match) return false;
+
+  const second = match[1].toUpperCase();
+  const parsed = new Date(second + 'Z');
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString() === second + '.000Z'
+  );
+}
+
+// See specs/002-authentication/data-model.md, Session.account, Session.expiresAt,
+// Authenticated account.username, Authenticated account.role and Account.role.
+function validateSession(session) {
+  requireContract(hasExactFields(session, 'account', 'expiresAt'));
+  const { account, expiresAt } = session;
+  requireContract(hasExactFields(account, 'username', 'role'));
+  const { username, role } = account;
+  requireContract(
+    typeof username === 'string' &&
+      username.isWellFormed() &&
+      validateUsername(username) !== null &&
+      (role === 'Employee' || role === 'Owner') &&
+      isUtcExpiry(expiresAt),
+  );
+  return session;
+}
+
+function validateCsrfToken(payload) {
+  requireContract(hasExactFields(payload, 'token'));
+  const { token } = payload;
+  // The proof must survive transfer into a Fetch header without normalization.
+  requireContract(
+    typeof token === 'string' &&
+      token.length > 0 &&
+      !/[^\t\x20-\x7e\x80-\xff]/u.test(token) &&
+      !/^[ \t]|[ \t]$/u.test(token),
+  );
+  return payload;
+}
+
+// See specs/002-authentication/data-model.md, Recovery admission.backend receipt
+// and Recovery admission.retry interval.
+function validateRecoveryReceipt(_payload, body) {
+  // Reuse exact-number checking so a fractional wire value cannot round to an integer.
+  const receipt = parseAuthProblem(body);
+  requireContract(
+    hasExactFields(receipt, 'retryAfterSeconds') &&
+      Number.isSafeInteger(receipt.retryAfterSeconds) &&
+      receipt.retryAfterSeconds >= 60,
+  );
+  return receipt;
+}
+
+// See specs/002-authentication/data-model.md, Recovery verification.masked account hint.
+function validateRecoveryLink(payload) {
+  requireContract(
+    hasExactFields(payload, 'accountHint') &&
+      typeof payload.accountHint === 'string' &&
+      maskedHint.test(payload.accountHint),
+  );
+  return payload;
+}
+
+function decodeJson(status, adapt) {
+  return (bytes, response) => {
+    requireContract(
+      response.status === status && response.mediaType === 'application/json',
+    );
+    const body = utf8.decode(bytes);
+    const payload = JSON.parse(body);
+    requireUniqueJsonMembers(body);
+    return adapt(payload, body);
+  };
+}
+
+function decodeNoContent(bytes, { status, contentLength }) {
+  // Fetch can discard the body of a 204 while exposing its advertised length.
+  requireContract(
+    status === 204 &&
+      bytes.byteLength === 0 &&
+      (contentLength === null || /^0+$/u.test(contentLength)),
+  );
+}
+
+const csrf = decodeJson(200, validateCsrfToken);
+const session = decodeJson(200, validateSession);
+const receipt = decodeJson(202, validateRecoveryReceipt);
+const verification = decodeJson(200, validateRecoveryLink);
+
+export function createAuthEndpoints(request) {
+  function call(
+    path,
+    method,
+    decodeSuccess,
+    { body, signal, recoveryRequest = false } = {},
+  ) {
+    const options = { method, signal };
+    if (body !== undefined) {
+      options.headers = { 'Content-Type': 'application/json' };
+      options.body = JSON.stringify(body);
+    }
+
+    // Auth workflows interpret their own 401s, including discovery and sign-out.
+    return request('/api/auth' + path, options, {
+      decodeSuccess,
+      unauthorizedContext: null,
+      recoveryRequest,
+    });
+  }
+
+  return {
+    acquireCsrfToken: ({ signal } = {}) =>
+      call('/csrf', 'GET', csrf, { signal }),
+    signIn: ({ username, password }, { signal } = {}) =>
+      call('/login', 'POST', session, { body: { username, password }, signal }),
+    getCurrentSession: ({ signal } = {}) =>
+      call('/me', 'GET', session, { signal }),
+    signOut: ({ signal } = {}) =>
+      call('/logout', 'POST', decodeNoContent, { signal }),
+    requestPasswordRecovery: ({ email }, { signal } = {}) =>
+      call('/recovery/requests', 'POST', receipt, {
+        body: { email },
+        signal,
+        recoveryRequest: true,
+      }),
+    verifyRecoveryLink: ({ token }, { signal } = {}) =>
+      call('/recovery/verify', 'POST', verification, {
+        body: { token },
+        signal,
+      }),
+    resetPassword: (
+      { token, password, passwordConfirmation },
+      { signal } = {},
+    ) =>
+      call('/recovery/reset', 'POST', decodeNoContent, {
+        body: { token, password, passwordConfirmation },
+        signal,
+      }),
+  };
+}
