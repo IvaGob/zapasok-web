@@ -93,3 +93,19 @@ Evidence: `.sdd/logs/002-authentication/runs/0bbd10c4c98944aabca9a4db56cc7c14/T0
 - `npm run verify` exited 0. Lint, formatting, production build, 381 unit and component tests, 77 end-to-end tests, and two visual comparisons passed.
 - `git diff --check HEAD` passed, and both approved visual baseline checksums matched.
 - The shared state implements the server-issued anonymous or session-bound expectation, short-lived frontend memory value, and generation described in the [CSRF context](specs/002-authentication/data-model.md#L10).
+
+## T007 — 2026-12-06T21:33:57+00:00
+
+Developer: Fixed both review findings. The mock rejects unsupported account roles during setup. Recovery admission and link verification now run through the shared MSW auth adapter, where tests verify CSRF enforcement and expiry at the original 30-minute idle deadline. Recovery responses remain synthetic. Task completion remains with the controller.
+
+Reviewer: The session scenario core, MSW adapters, and HTTP tests satisfy T007. The changes are confined to the four selected files and keep authentication authority in the mock harness.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/aef71aecbbfa43afaa3f400e8865bbd0/T007/attempt-2` (local logs)
+
+- `timeout 90s npm run test:unit -- tests/unit/authSessionMocks.test.js` exited 0 with 44 tests passing. Expected-negative cases covered unsupported roles, invalid credentials, CSRF rejection, forbidden access, expired and revoked sessions, and service and network failures. The injected clock checked one millisecond before and exactly at the idle and absolute expiry boundaries.
+- `timeout 360s npm run verify` exited 0. Lint, format, build, 425 unit and component tests, 77 Playwright end-to-end tests, and 2 visual comparisons passed.
+- `git diff --check HEAD` exited 0. `sha256sum -c` against the pre-run manifest exited 0 for both approved shell baselines.
+- Command logs and exit statuses are in [.sdd T007 attempt 2 evidence](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/aef71aecbbfa43afaa3f400e8865bbd0/T007/attempt-2/verification-20261206T213128Z). Both `test-results` and `playwright-report` were archived under `before-focused`, `before-verify`, `before-test-e2e`, `before-test-visual`, and `after-verify`.
+- The scenario cites the account ID and credential version, and the session identifier, account reference, credential version, timestamps, and expiry policy. [Authentication data model](/home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md)

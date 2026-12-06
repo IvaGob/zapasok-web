@@ -1,0 +1,184 @@
+import { http, HttpResponse } from 'msw';
+import {
+  validateLegacyPassword,
+  validateUsername,
+} from '../../auth/validation.js';
+
+export const sessionCookieName = '__Host-zapasok-session';
+const csrfCookieName = '__Host-zapasok-csrf';
+const jsonHeaders = { 'Cache-Control': 'no-store' };
+const loginBodyLimit = 64 * 1024;
+
+const problemTypes = {
+  BAD_REQUEST: [400, 'Bad Request'],
+  INVALID_CREDENTIALS: [401, 'Unauthorized'],
+  SESSION_REQUIRED: [401, 'Unauthorized'],
+  CSRF_REJECTED: [403, 'Forbidden'],
+  FORBIDDEN: [403, 'Forbidden'],
+  REQUEST_TOO_LARGE: [413, 'Content Too Large'],
+  UNSUPPORTED_MEDIA_TYPE: [415, 'Unsupported Media Type'],
+  VALIDATION_FAILED: [422, 'Unprocessable Content'],
+  SERVICE_UNAVAILABLE: [503, 'Service Unavailable'],
+};
+
+export function mockAuthProblem(code, extensions) {
+  const [status, title] = problemTypes[code];
+  return HttpResponse.json(
+    { type: 'about:blank', status, title, code, ...extensions },
+    {
+      status,
+      headers: { ...jsonHeaders, 'Content-Type': 'application/problem+json' },
+    },
+  );
+}
+
+function cookie(name, value) {
+  const expiry = value === '' ? '; Max-Age=0' : '';
+  return `${name}=${encodeURIComponent(value)}; Path=/; Secure; HttpOnly; SameSite=Lax${expiry}`;
+}
+
+async function readLogin(request) {
+  const mediaType = request.headers.get('Content-Type')?.split(';')[0].trim();
+  if (mediaType?.toLowerCase() !== 'application/json') {
+    return mockAuthProblem('UNSUPPORTED_MEDIA_TYPE');
+  }
+
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > loginBodyLimit)
+    return mockAuthProblem('REQUEST_TOO_LARGE');
+
+  let body;
+  try {
+    body = JSON.parse(
+      new globalThis.TextDecoder('utf-8', { fatal: true }).decode(bytes),
+    );
+  } catch {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+  if (
+    typeof body?.username !== 'string' ||
+    typeof body.password !== 'string' ||
+    Object.keys(body).length !== 2
+  ) {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+
+  const fieldErrors = {};
+  if (!validateUsername(body.username)) {
+    fieldErrors.username = [
+      body.username.includes('@') ? 'INVALID_FORMAT' : 'REQUIRED',
+    ];
+  }
+  if (!validateLegacyPassword(body.password))
+    fieldErrors.password = ['REQUIRED'];
+  if (Object.keys(fieldErrors).length) {
+    return mockAuthProblem('VALIDATION_FAILED', { fieldErrors });
+  }
+  return body;
+}
+
+// Override callbacks are scoped to one handler set. They may await a test-controlled
+// gate, return an HTTP or network response, or return undefined for normal handling.
+export function createAuthHandlers(
+  scenario,
+  { origin = '', overrides = {}, recovery = {}, business = [] } = {},
+) {
+  function route(method, path, operation, resolve) {
+    return http[method](`${origin}${path}`, async (info) => {
+      const override = await overrides[operation]?.(info);
+      if (override !== undefined) return override;
+      return resolve({
+        ...info,
+        sessionId: info.cookies[sessionCookieName],
+        contextId: info.cookies[csrfCookieName],
+      });
+    });
+  }
+
+  function csrfValid({ request, sessionId, contextId }) {
+    return scenario.allowsCsrf(
+      sessionId,
+      contextId,
+      request.headers.get('X-XSRF-TOKEN'),
+    );
+  }
+
+  function sessionRequired() {
+    return mockAuthProblem('SESSION_REQUIRED');
+  }
+
+  // Controlled recovery responses share the auth CSRF boundary and leave idle activity untouched.
+  const recoveryHandlers = ['requests', 'verify']
+    .filter((operation) => recovery[operation])
+    .map((operation) =>
+      route('post', `/api/auth/recovery/${operation}`, operation, (info) => {
+        if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
+        return recovery[operation](info);
+      }),
+    );
+
+  return [
+    route('get', '/api/auth/csrf', 'csrf', ({ sessionId, contextId }) => {
+      const acquired = scenario.acquireCsrf(sessionId, contextId);
+      const headers = { ...jsonHeaders };
+      if (acquired.contextId !== contextId) {
+        headers['Set-Cookie'] = cookie(csrfCookieName, acquired.contextId);
+      }
+      return HttpResponse.json({ token: acquired.token }, { headers });
+    }),
+    route('post', '/api/auth/login', 'login', async (info) => {
+      const body = await readLogin(info.request);
+      if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
+      if (body instanceof globalThis.Response) return body;
+
+      const id = scenario.login(
+        body.username,
+        body.password,
+        info.sessionId,
+        info.contextId,
+      );
+      if (!id) return mockAuthProblem('INVALID_CREDENTIALS');
+
+      return HttpResponse.json(scenario.discover(id), {
+        headers: {
+          ...jsonHeaders,
+          'Set-Cookie': cookie(sessionCookieName, id),
+        },
+      });
+    }),
+    route('get', '/api/auth/me', 'me', ({ sessionId }) => {
+      const session = scenario.discover(sessionId);
+      return session
+        ? HttpResponse.json(session, { headers: jsonHeaders })
+        : sessionRequired();
+    }),
+    route('post', '/api/auth/logout', 'logout', (info) => {
+      const { sessionId, contextId } = info;
+      if (!scenario.discover(sessionId)) return sessionRequired();
+      if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
+      scenario.logout(sessionId, contextId);
+      return new HttpResponse(null, {
+        status: 204,
+        headers: {
+          ...jsonHeaders,
+          'Set-Cookie': cookie(sessionCookieName, ''),
+        },
+      });
+    }),
+    ...recoveryHandlers,
+    // Test-owned business operations model activity without adding application API paths.
+    ...business.map(({ method = 'get', path, ownerOnly = false, respond }) =>
+      http[method](`${origin}${path}`, async ({ request, cookies }) => {
+        const sessionId = cookies[sessionCookieName];
+        const session = scenario.discover(sessionId);
+        if (!session) return sessionRequired();
+        if (ownerOnly && session.account.role !== 'Owner')
+          return mockAuthProblem('FORBIDDEN');
+
+        const response = await respond(request, session.account);
+        if (response.ok) scenario.refreshActivity(sessionId);
+        return response;
+      }),
+    ),
+  ];
+}
