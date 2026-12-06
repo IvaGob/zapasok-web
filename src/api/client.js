@@ -1,4 +1,4 @@
-import { mapAuthError } from './authErrors.js';
+import { mapAuthError, parseAuthProblem } from './authErrors.js';
 
 const csrfHeader = 'X-XSRF-TOKEN';
 
@@ -68,6 +68,7 @@ export function createApiClient({
     if (status === 401 && unauthorizedContext !== null) {
       if (unauthorizedContext === undefined) onUnauthorized?.();
       else onUnauthorized?.(unauthorizedContext);
+      signal?.throwIfAborted();
     }
 
     const hasBody =
@@ -102,7 +103,7 @@ export function createApiClient({
           if (response.ok) {
             payload = await decode(body);
           } else {
-            const errorBody = JSON.parse(body);
+            const errorBody = parseAuthProblem(body);
             metadata = mapProblem(errorBody);
             // Only validated field identifiers and codes cross the mapper boundary.
             if (metadata.fieldCodes) {

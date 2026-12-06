@@ -209,6 +209,23 @@ describe('HTTP client', () => {
     ).rejects.toBe(reason);
   });
 
+  it('stops before reading error details if the unauthorized callback cancels', async () => {
+    const controller = new globalThis.AbortController();
+    const reason = new globalThis.DOMException('fixture abort', 'AbortError');
+    const response = globalThis.Response.json({}, { status: 401 });
+    const readBody = vi.spyOn(response, 'text');
+    const fetchImpl = vi.fn().mockResolvedValue(response);
+    const request = createApiClient({
+      fetchImpl,
+      onUnauthorized: () => controller.abort(reason),
+    });
+
+    await expect(request(url, { signal: controller.signal })).rejects.toBe(
+      reason,
+    );
+    expect(readBody).not.toHaveBeenCalled();
+  });
+
   it.each([{}, { signal: undefined }])(
     'preserves cancellation during body consumption with a Request input and options %j',
     async (options) => {

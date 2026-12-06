@@ -47,3 +47,18 @@ Evidence: `.sdd/logs/002-authentication/runs/cdfdd96fb1b049f499cb2125c770db30/T0
 - `node scripts/auth-contract/check.mjs docs/api/authentication-validation.json` and `java scripts/auth-contract/Check.java docs/api/authentication-validation.json` each exited 0 with 66 passing vectors. `python3 scripts/verify_auth_contract_evidence.py` exited 0.
 - `npm run verify` exited 0. Lint, Prettier, build, 162 unit and component tests, 77 functional browser tests, and 2 visual comparisons passed. Baseline SHA-256 checks and `git diff --check` also exited 0.
 - The supplied evidence directory contains `unit-before-implementation.log`, reference-check logs under `verification.BNy9Kp`, and final verification logs under `verification.M7LDV5`. Each verification directory contains copies of `test-results` and `playwright-report` under `before-e2e`, `before-visual`, and `after-verify`.
+
+## T004 — 2026-12-06T20:51:09+00:00
+
+Developer: JSON rounding could make fractional retry durations appear valid. The first repair depended on reviver source text, so browsers without it discarded valid Problem Details metadata. The revised parser validates the original numeric tokens before rounding and preserves recognized error codes, Ukrainian field feedback, and the approved Retry-After precedence and recovery fallback.
+
+Reviewer: T004 meets the approved API client acceptance criteria. The review made no file changes.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/a6b359d56f8747f2aab563744d6dc668/T004/attempt-3` (local logs)
+
+- Three MSW regression cases failed before the repair with a simulated two-argument JSON reviver and passed afterward. They cover the HTTP 401 code, HTTP 422 field feedback, and HTTP 429 body-only retry timing.
+- Raw JSON tests cover fractions that round to integers, exact exponent values, escaped property names, and property-like text inside strings. The existing cancellation and sensitive-payload tests also passed.
+- npm run verify exited 0. Lint, formatting, and build passed, along with 251 unit and component tests, 77 Playwright end-to-end tests, and 2 visual comparisons.
+- git diff --check passed, both approved visual baseline hashes matched, and the working-tree diff was limited to the four T004 files.

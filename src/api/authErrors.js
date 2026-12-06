@@ -65,6 +65,32 @@ function positiveSeconds(value) {
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 
+export function parseAuthProblem(body) {
+  // Match complete strings so property-like text in a value is left intact.
+  // Inspect number tokens before JSON.parse can round a fraction to an integer.
+  const stringOrNumericProperty =
+    /("(?:[^"\\]|\\[\s\S])*")(?:(\s*:\s*)(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)(?=[ \t\r\n]*[,}]))?/g;
+  const checkedBody = body.replace(
+    stringOrNumericProperty,
+    (token, quotedKey, separator, number) => {
+      if (number === undefined) return token;
+      const key = JSON.parse(quotedKey);
+      if (key !== 'status' && key !== 'retryAfterSeconds') return token;
+
+      const replacement = quotedKey + separator + 'null';
+      if (positiveSeconds(Number(number)) === undefined) return replacement;
+
+      const [mantissa, exponent = '0'] = number.split(/[eE]/);
+      const [whole, fraction = ''] = mantissa.split('.');
+      const trailingZeros = /[1-9](0*)$/.exec(whole + fraction)[1].length;
+      return Number(exponent) + trailingZeros >= fraction.length
+        ? token
+        : replacement;
+    },
+  );
+  return JSON.parse(checkedBody);
+}
+
 function isUriReference(value) {
   if (
     typeof value !== 'string' ||
@@ -91,10 +117,13 @@ function isUriReference(value) {
   )?.[1];
   if (host === undefined) return false;
   if (!host.startsWith('[')) return true;
-  return (
-    /^\[v[0-9a-f]+\.[a-z0-9._~!$&'()*+,;=:-]+\]$/i.test(host) ||
-    globalThis.URL.canParse(`http://${host}`)
-  );
+  if (/^\[v[0-9a-f]+\.[a-z0-9._~!$&'()*+,;=:-]+\]$/i.test(host)) return true;
+  try {
+    new globalThis.URL(`http://${host}`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function mapAuthError(status, problem, retryAfter, recoveryRequest) {

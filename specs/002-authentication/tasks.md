@@ -32,7 +32,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T001, T002. **US3, FR-006, FR-011, SC-005**
   - Acceptance and verify — Test shared JS/Java corpus cases for 8–128 Unicode scalar values, Unicode 15.1.0 Nd and White_Space, supplementary characters, unpaired surrogates, CR/LF rejection and exact whitespace/case/normalization distinctions. Preserve accepted input exactly. Keep legacy validation separate. Cite [data-model.md](data-model.md) for `Password change.exact new password` and `Password change.exact confirmation`.
 
-- [ ] T004 Extend `src/api/client.js` with contextual error metadata and Problem Details mapping in `src/api/authErrors.js`; extend `tests/unit/client.test.js` and `tests/unit/client.http.test.js`.
+- [x] T004 Extend `src/api/client.js` with contextual error metadata and Problem Details mapping in `src/api/authErrors.js`; extend `tests/unit/client.test.js` and `tests/unit/client.http.test.js`.
   - Prerequisites — T001. **US1–US5, FR-008–FR-011, SC-005**
   - Acceptance and verify — MSW HTTP tests prove credential inclusion, per-request unauthorized context compatible with existing callers, 403 preservation, recognized status/code/field mappings, unknown or malformed Problem Details fallback, retry metadata including approved header/body precedence and missing, malformed, contradictory and out-of-range values, cancellation, and distinction between HTTP, decode and transport errors. Use local Ukrainian copy and omit raw server detail or sensitive payloads from feedback, errors exposed to views and logs.
 

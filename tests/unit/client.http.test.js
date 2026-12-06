@@ -138,6 +138,101 @@ function respondWithProblem(
 }
 
 describe('authentication errors over HTTP', () => {
+  it.each([
+    [401, 'INVALID_CREDENTIALS', {}, { code: 'INVALID_CREDENTIALS' }],
+    [
+      422,
+      'VALIDATION_FAILED',
+      { fieldErrors: { username: ['REQUIRED'] } },
+      {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: { username: ['Заповніть це поле.'] },
+      },
+    ],
+    [
+      429,
+      'RATE_LIMITED',
+      { retry: { retryAfterSeconds: 120 } },
+      {
+        code: 'RATE_LIMITED',
+        retryAfterSeconds: 120,
+        retryInconsistent: false,
+      },
+    ],
+  ])(
+    'maps HTTP %i when JSON revivers receive only two arguments',
+    async (status, code, extensions, expected) => {
+      respondWithProblem(status, code, {
+        type: 'https://[::1]/problem',
+        ...extensions,
+      });
+      const parse = JSON.parse;
+      const legacyParse = vi
+        .spyOn(JSON, 'parse')
+        .mockImplementation((body, reviver) =>
+          parse(
+            body,
+            typeof reviver === 'function'
+              ? function (key, value) {
+                  return reviver.call(this, key, value);
+                }
+              : undefined,
+          ),
+        );
+      try {
+        await expect(
+          createApiClient()(url, {}, { recoveryRequest: true }),
+        ).rejects.toMatchObject({ kind: 'http', status, ...expected });
+      } finally {
+        legacyParse.mockRestore();
+      }
+    },
+  );
+
+  it('keeps an ambiguous mutation failure private and sends the mutation once', async () => {
+    const handle = vi.fn(() =>
+      HttpResponse.json(
+        {
+          type: 'about:blank',
+          title: 'Service Unavailable',
+          status: 503,
+          code: 'SERVICE_UNAVAILABLE',
+          detail: sensitiveMarker,
+        },
+        {
+          status: 503,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+    );
+    server.use(http.post(url, handle));
+    const errorLog = vi.spyOn(globalThis.console, 'error');
+    const warningLog = vi.spyOn(globalThis.console, 'warn');
+    try {
+      const error = await createApiClient()(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: sensitiveMarker }),
+      }).catch((failure) => failure);
+
+      expect(error).toMatchObject({
+        kind: 'http',
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Сервіс тимчасово недоступний. Спробуйте пізніше.',
+      });
+      expect(
+        JSON.stringify(Object.getOwnPropertyDescriptors(error)),
+      ).not.toContain(sensitiveMarker);
+      expect(errorLog).not.toHaveBeenCalled();
+      expect(warningLog).not.toHaveBeenCalled();
+      expect(handle).toHaveBeenCalledTimes(1);
+    } finally {
+      errorLog.mockRestore();
+      warningLog.mockRestore();
+    }
+  });
+
   it('falls back to local field messages when a field mapper fails', async () => {
     respondWithProblem(422, 'VALIDATION_FAILED', {
       fieldErrors: { username: ['REQUIRED'] },
@@ -577,6 +672,40 @@ describe('authentication errors over HTTP', () => {
             : undefined,
         retryAfterSeconds: expected,
         retryInconsistent: inconsistent,
+      });
+    },
+  );
+
+  it.each([
+    ['9007199254740990.5', '120', 120, undefined],
+    ['9007199254740990.5', undefined, 60, undefined],
+    ['1.20000000000000001e2', undefined, 60, undefined],
+    ['1.20e2', undefined, 120, 'RATE_LIMITED'],
+    ['9007199254740991.0', undefined, Number.MAX_SAFE_INTEGER, 'RATE_LIMITED'],
+  ])(
+    'validates exact retry seconds from raw JSON %s with header %s',
+    async (seconds, header, expected, code) => {
+      const headers = { 'Content-Type': 'application/problem+json' };
+      if (header !== undefined) headers['Retry-After'] = header;
+      server.use(
+        http.get(
+          url,
+          () =>
+            new HttpResponse(
+              String.raw`{"type":"about:blank","title":"Rate limited","detail":"\"retryAfterSeconds\": 9007199254740990.5,","st\u0061tus":429,"code":"RATE_LIMITED","retry":{"retryAfterSecon\u0064s":${seconds}}}`,
+              { status: 429, headers },
+            ),
+        ),
+      );
+
+      await expect(
+        createApiClient()(url, {}, { recoveryRequest: true }),
+      ).rejects.toMatchObject({
+        kind: 'http',
+        status: 429,
+        code,
+        retryAfterSeconds: expected,
+        retryInconsistent: false,
       });
     },
   );
