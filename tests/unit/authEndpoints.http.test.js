@@ -70,14 +70,15 @@ function setup(method, path, respond, cookie) {
   });
   const handle = vi.fn(respond);
   server.use(http[method.toLowerCase()](url, handle));
+  if (method === 'POST') {
+    server.use(
+      http.get(origin + '/api/auth/csrf', () =>
+        HttpResponse.json({ token: csrfProof }),
+      ),
+    );
+  }
   const endpoints = createAuthEndpoints(
-    createApiClient({
-      fetchImpl,
-      onUnauthorized,
-      requiresCsrf: (url, options) =>
-        url.startsWith('/api/auth/') && options.method === 'POST',
-      getCsrfToken: () => csrfProof,
-    }),
+    createApiClient({ fetchImpl, onUnauthorized }),
   );
   return { endpoints, handle, fetchImpl, onUnauthorized };
 }
@@ -147,11 +148,17 @@ it.each(operations)(
         cookie: needsSession ? sessionCookie : null,
         body: body === undefined ? '' : JSON.stringify(body),
       });
-      expect(fetchImpl).toHaveBeenNthCalledWith(
-        attempt,
-        '/api/auth' + path,
-        expect.objectContaining({ credentials: 'include', signal }),
+      const operationCalls = fetchImpl.mock.calls.filter(
+        ([target]) => target === '/api/auth' + path,
       );
+      expect(operationCalls[attempt - 1]).toEqual([
+        '/api/auth' + path,
+        expect.objectContaining({
+          credentials: 'include',
+          signal:
+            path === '/csrf' ? expect.any(globalThis.AbortSignal) : signal,
+        }),
+      ]);
     }
 
     if (needsSession) {
@@ -520,3 +527,467 @@ it.each([
     expect(handle).toHaveBeenCalledTimes(1);
   },
 );
+
+function csrfScenario(...handlers) {
+  server.use(...handlers);
+  const fetchImpl = vi.fn((target, options) =>
+    globalThis.fetch(new globalThis.URL(target, origin), options),
+  );
+  const request = createApiClient({ fetchImpl });
+  return { endpoints: createAuthEndpoints(request), request, fetchImpl };
+}
+
+const authUrl = (path) => origin + '/api/auth' + path;
+const proofHeader = 'X-XSRF-TOKEN';
+
+function csrfProblem(code, status = 403) {
+  return HttpResponse.json(
+    { type: 'about:blank', title: 'Request rejected', status, code },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
+it.each([
+  ['/api/auth/login', 'POST'],
+  ['/api/auth/csrf', 'GET'],
+  ['/api/auth/me', 'GET'],
+  [origin + '/api/auth/me', 'GET'],
+  [new globalThis.URL(authUrl('/csrf')), 'GET'],
+  [new globalThis.Request(authUrl('/me')), 'GET'],
+  ['/api/auth/other', 'POST'],
+])('blocks caller CSRF proof on a raw request to %s', async (url, method) => {
+  const fetchImpl = vi.fn(async () => HttpResponse.json(employee));
+  const getCsrfToken = vi.fn(() => 'configured-proof');
+  const request = createApiClient({
+    fetchImpl,
+    requiresCsrf: () => true,
+    getCsrfToken,
+  });
+  await request(
+    url,
+    { method, headers: { 'x-xsrf-token': marker } },
+    { csrfToken: marker },
+    marker,
+  );
+  expect(fetchImpl.mock.lastCall[1].headers.get(proofHeader)).toBeNull();
+  expect(getCsrfToken).not.toHaveBeenCalled();
+});
+
+it('keeps configured proof out of auth endpoints and uses acquired proof for login', async () => {
+  const fetchImpl = vi.fn(async (url) =>
+    HttpResponse.json(url.endsWith('/csrf') ? { token: csrfProof } : employee),
+  );
+  const getCsrfToken = vi.fn(() => 'configured-proof');
+  const endpoints = createAuthEndpoints(
+    createApiClient({ fetchImpl, requiresCsrf: () => true, getCsrfToken }),
+  );
+
+  await endpoints.getCurrentSession();
+  await endpoints.signIn(login);
+
+  expect(
+    fetchImpl.mock.calls.map(([url, init]) => [
+      url,
+      init.headers.get(proofHeader),
+    ]),
+  ).toEqual([
+    ['/api/auth/me', null],
+    ['/api/auth/csrf', null],
+    ['/api/auth/login', csrfProof],
+  ]);
+  expect(getCsrfToken).not.toHaveBeenCalled();
+});
+
+it('shares one credentialed proof acquisition across concurrent endpoint wrappers', async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const bootstrap = vi.fn(async () => {
+    started.resolve();
+    await release.promise;
+    return HttpResponse.json({ token: csrfProof });
+  });
+  const proofs = [];
+  const { endpoints, request, fetchImpl } = csrfScenario(
+    http.get(authUrl('/csrf'), bootstrap),
+    http.post(authUrl('/recovery/requests'), ({ request }) => {
+      proofs.push(request.headers.get(proofHeader));
+      return HttpResponse.json({ retryAfterSeconds: 60 }, { status: 202 });
+    }),
+  );
+
+  const results = Promise.allSettled([
+    endpoints.requestPasswordRecovery(recovery),
+    createAuthEndpoints(request).requestPasswordRecovery(recovery),
+  ]);
+  await Promise.race([started.promise, results]);
+  const callsWhileWaiting = fetchImpl.mock.calls.length;
+  release.resolve();
+  expect(await results).toEqual(
+    Array.from({ length: 2 }, () => ({
+      status: 'fulfilled',
+      value: { retryAfterSeconds: 60 },
+    })),
+  );
+  expect(callsWhileWaiting).toBe(1);
+  expect(bootstrap).toHaveBeenCalledTimes(1);
+  expect(proofs).toEqual([csrfProof, csrfProof]);
+  expect(fetchImpl.mock.calls[0][1]).toMatchObject({
+    credentials: 'include',
+    method: 'GET',
+  });
+  expect(fetchImpl.mock.calls[0][1].headers.has(proofHeader)).toBe(false);
+});
+
+it.each([
+  ['signIn', '/login', login, () => HttpResponse.json(employee)],
+  [
+    'signOut',
+    '/logout',
+    undefined,
+    () => new HttpResponse(null, { status: 204 }),
+  ],
+  [
+    'resetPassword',
+    '/recovery/reset',
+    reset,
+    () => new HttpResponse(null, { status: 204 }),
+  ],
+  [
+    'getCurrentSession',
+    '/me',
+    undefined,
+    () => csrfProblem('SESSION_REQUIRED', 401),
+  ],
+])(
+  'renews the proof across wrappers after %s changes the identity context',
+  async (operation, path, body, respond) => {
+    let acquisitions = 0;
+    const proof = (number) => csrfProof + number;
+    const { endpoints, request, fetchImpl } = csrfScenario(
+      http.get(authUrl('/csrf'), () =>
+        HttpResponse.json({ token: proof(++acquisitions) }),
+      ),
+      http[operation === 'getCurrentSession' ? 'get' : 'post'](
+        authUrl(path),
+        respond,
+      ),
+      http.post(authUrl('/recovery/requests'), () =>
+        HttpResponse.json({ retryAfterSeconds: 60 }, { status: 202 }),
+      ),
+    );
+    const otherEndpoints = createAuthEndpoints(request);
+    await expect(otherEndpoints.acquireCsrfToken()).resolves.toEqual({
+      token: proof(1),
+    });
+    const result = invoke(endpoints, operation, body);
+    if (operation === 'getCurrentSession') {
+      await expect(result).rejects.toMatchObject({ code: 'SESSION_REQUIRED' });
+    } else {
+      await result;
+    }
+    expect(acquisitions).toBe(1);
+    await expect(
+      otherEndpoints.requestPasswordRecovery(recovery),
+    ).resolves.toEqual({
+      retryAfterSeconds: 60,
+    });
+    expect(acquisitions).toBe(2);
+    expect(fetchImpl.mock.lastCall[1].headers.get(proofHeader)).toBe(proof(2));
+  },
+);
+
+it('keeps proof in client memory and ignores caller proof headers', async () => {
+  const localStorage = { getItem: vi.fn(), setItem: vi.fn() };
+  const sessionStorage = { getItem: vi.fn(), setItem: vi.fn() };
+  const cookie = vi.fn();
+  vi.stubGlobal('localStorage', localStorage);
+  vi.stubGlobal('sessionStorage', sessionStorage);
+  vi.stubGlobal(
+    'document',
+    Object.defineProperty({}, 'cookie', { set: cookie }),
+  );
+  const bootstrap = vi.fn(() => HttpResponse.json({ token: csrfProof }));
+  const { endpoints, request, fetchImpl } = csrfScenario(
+    http.get(authUrl('/csrf'), bootstrap),
+    http.get(authUrl('/me'), () => HttpResponse.json(employee)),
+    http.post(authUrl('/other'), () => new HttpResponse(null, { status: 204 })),
+    http.post(authUrl('/login'), () => HttpResponse.json(employee)),
+  );
+  const headers = { 'x-xsrf-token': marker };
+  try {
+    const exposed = await endpoints.acquireCsrfToken();
+    exposed.token = marker;
+    await expect(endpoints.acquireCsrfToken()).resolves.toEqual({
+      token: csrfProof,
+    });
+    await expect(
+      createAuthEndpoints(request).acquireCsrfToken(),
+    ).resolves.toEqual({ token: csrfProof });
+    expect(bootstrap).toHaveBeenCalledTimes(1);
+    await expect(
+      createAuthEndpoints(createApiClient({ fetchImpl })).acquireCsrfToken(),
+    ).resolves.toEqual({ token: csrfProof });
+    expect(bootstrap).toHaveBeenCalledTimes(2);
+    await request('/api/auth/me', { headers }, { csrfToken: marker });
+    await request(
+      '/api/auth/other',
+      { method: 'POST', headers },
+      { csrfToken: marker },
+    );
+    expect(
+      fetchImpl.mock.calls
+        .slice(-2)
+        .map(([, init]) => init.headers.get(proofHeader)),
+    ).toEqual([null, null]);
+    await endpoints.signIn(login, { headers, csrfToken: marker });
+    expect(fetchImpl.mock.lastCall[1].headers.get(proofHeader)).toBe(csrfProof);
+    // MSW's logger consults debugLevel through localStorage.
+    expect(
+      localStorage.getItem.mock.calls.filter(([key]) => key !== 'debugLevel'),
+    ).toEqual([]);
+    expect(localStorage.setItem).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem).not.toHaveBeenCalled();
+    expect(sessionStorage.setItem).not.toHaveBeenCalled();
+    expect(cookie).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('discards a late acquisition after identity context is retired', async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const finished = Promise.withResolvers();
+  let acquisitions = 0;
+  const mutate = vi.fn(() => HttpResponse.json(employee));
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), async () => {
+      if (++acquisitions === 1) {
+        started.resolve();
+        await release.promise;
+        finished.resolve();
+        return HttpResponse.json({ token: 'retired-proof' });
+      }
+      return HttpResponse.json({ token: csrfProof });
+    }),
+    http.post(authUrl('/login'), mutate),
+  );
+  const obsolete = expect(endpoints.signIn(login)).rejects.toMatchObject({
+    name: 'AbortError',
+  });
+  await started.promise;
+  endpoints.invalidateCsrf();
+  await obsolete;
+  await expect(endpoints.acquireCsrfToken()).resolves.toEqual({
+    token: csrfProof,
+  });
+  release.resolve();
+  await finished.promise;
+  await expect(endpoints.acquireCsrfToken()).resolves.toEqual({
+    token: csrfProof,
+  });
+  expect(acquisitions).toBe(2);
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it('shares one renewal when concurrent responses reject the same old proof', async () => {
+  const bothRejected = Promise.withResolvers();
+  let acquisitions = 0;
+  let rejections = 0;
+  const attempts = [];
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), () =>
+      HttpResponse.json({ token: 'proof-' + ++acquisitions }),
+    ),
+    http.post(authUrl('/recovery/requests'), async ({ request }) => {
+      const proof = request.headers.get(proofHeader);
+      attempts.push([proof, await request.json()]);
+      if (proof === 'proof-1') {
+        if (++rejections === 2) bothRejected.resolve();
+        await bothRejected.promise;
+        return csrfProblem('CSRF_REJECTED');
+      }
+      return HttpResponse.json({ retryAfterSeconds: 60 }, { status: 202 });
+    }),
+  );
+
+  await Promise.all([
+    endpoints.requestPasswordRecovery(recovery),
+    endpoints.requestPasswordRecovery(recovery),
+  ]);
+  expect(acquisitions).toBe(2);
+  expect(attempts).toEqual([
+    ['proof-1', recovery],
+    ['proof-1', recovery],
+    ['proof-2', recovery],
+    ['proof-2', recovery],
+  ]);
+});
+
+it('does not retry a rejection delivered after identity rotation', async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const bootstrap = vi.fn(() => HttpResponse.json({ token: csrfProof }));
+  const mutate = vi.fn(async () => {
+    started.resolve();
+    await release.promise;
+    return csrfProblem('CSRF_REJECTED');
+  });
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), bootstrap),
+    http.post(authUrl('/login'), mutate),
+    http.post(
+      authUrl('/logout'),
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+  );
+
+  const result = expect(endpoints.signIn(login)).rejects.toMatchObject({
+    code: 'CSRF_REJECTED',
+  });
+  await started.promise;
+  await endpoints.signOut();
+  release.resolve();
+  await result;
+  expect(bootstrap).toHaveBeenCalledTimes(1);
+  expect(mutate).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [
+    'second rejection',
+    () => csrfProblem('CSRF_REJECTED'),
+    { kind: 'http', code: 'CSRF_REJECTED' },
+    2,
+  ],
+  [
+    'ordinary forbidden',
+    () => csrfProblem('FORBIDDEN'),
+    { kind: 'http', code: 'FORBIDDEN' },
+    1,
+  ],
+  ['transport failure', () => HttpResponse.error(), { kind: 'transport' }, 1],
+  ['ambiguous success', () => HttpResponse.json({}), { kind: 'decode' }, 1],
+  [
+    'ambiguous forbidden',
+    () =>
+      new HttpResponse('{', {
+        status: 403,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    { kind: 'http', code: undefined },
+    1,
+  ],
+  [
+    'duplicated decision',
+    () =>
+      new HttpResponse(
+        '{"type":"about:blank","title":"Forbidden","status":403,"code":"FORBIDDEN","code":"CSRF_REJECTED"}',
+        {
+          status: 403,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+    { kind: 'http', code: undefined },
+    1,
+  ],
+  [
+    'undeclared rejection media type',
+    () =>
+      HttpResponse.json(
+        {
+          type: 'about:blank',
+          title: 'Forbidden',
+          status: 403,
+          code: 'CSRF_REJECTED',
+        },
+        { status: 403 },
+      ),
+    { kind: 'http' },
+    1,
+  ],
+])('bounds replay after %s', async (_scenario, respond, error, count) => {
+  const bootstrap = vi.fn(() => HttpResponse.json({ token: csrfProof }));
+  const mutate = vi.fn(respond);
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), bootstrap),
+    http.post(authUrl('/login'), mutate),
+  );
+  await expect(endpoints.signIn(login)).rejects.toMatchObject(error);
+  expect(bootstrap).toHaveBeenCalledTimes(count);
+  expect(mutate).toHaveBeenCalledTimes(count);
+});
+
+it('an aborted waiter leaves the shared acquisition available to a live waiter', async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const bootstrap = vi.fn(async () => {
+    started.resolve();
+    await release.promise;
+    return HttpResponse.json({ token: csrfProof });
+  });
+  const mutate = vi.fn(() => HttpResponse.json(employee));
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), bootstrap),
+    http.post(authUrl('/login'), mutate),
+  );
+  const controller = new globalThis.AbortController();
+  const aborted = expect(
+    endpoints.signIn(login, { signal: controller.signal }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  const live = endpoints.signIn(login);
+  await started.promise;
+  controller.abort();
+  await aborted;
+  expect(mutate).not.toHaveBeenCalled();
+  release.resolve();
+  await expect(live).resolves.toEqual(employee);
+  expect(bootstrap).toHaveBeenCalledTimes(1);
+  expect(mutate).toHaveBeenCalledTimes(1);
+});
+
+it('does not replay when aborted after mutation dispatch', async () => {
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const bootstrap = vi.fn(() => HttpResponse.json({ token: csrfProof }));
+  const mutate = vi.fn(async () => {
+    started.resolve();
+    await release.promise;
+    return csrfProblem('CSRF_REJECTED');
+  });
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), bootstrap),
+    http.post(authUrl('/login'), mutate),
+  );
+  const controller = new globalThis.AbortController();
+  const aborted = expect(
+    endpoints.signIn(login, { signal: controller.signal }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  await started.promise;
+  controller.abort();
+  release.resolve();
+  await aborted;
+  expect(bootstrap).toHaveBeenCalledTimes(1);
+  expect(mutate).toHaveBeenCalledTimes(1);
+});
+
+it('leaves mutations unsent after failed acquisition and allows manual retry', async () => {
+  let acquisitions = 0;
+  const mutate = vi.fn(() => HttpResponse.json(employee));
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), () =>
+      ++acquisitions === 1
+        ? HttpResponse.json({ token: '' })
+        : HttpResponse.json({ token: csrfProof }),
+    ),
+    http.post(authUrl('/login'), mutate),
+  );
+
+  await expect(endpoints.signIn(login)).rejects.toMatchObject({
+    kind: 'decode',
+  });
+  expect(mutate).not.toHaveBeenCalled();
+  await expect(endpoints.signIn(login)).resolves.toEqual(employee);
+  expect(acquisitions).toBe(2);
+  expect(mutate).toHaveBeenCalledTimes(1);
+});

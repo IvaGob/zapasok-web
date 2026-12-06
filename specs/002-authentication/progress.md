@@ -78,3 +78,18 @@ Evidence: `.sdd/logs/002-authentication/runs/672f2bce553b46e4bd489dfc69f08812/T0
 - `git diff --check HEAD` exited 0. `sha256sum -c` against the attempt 2 baseline manifest verified both approved PNGs. See `baselines.log`.
 - Logs and browser artifacts are in [.sdd T005 attempt 4](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/672f2bce553b46e4bd489dfc69f08812/T005/attempt-4). Both `test-results` and `playwright-report` were copied into `before-negative`, `before-focused`, `before-verify`, `before-test-e2e`, `before-test-visual`, and `after-verify`.
 - The adapters cite [data-model.md](specs/002-authentication/data-model.md) for Account.role, Authenticated account.username and role, Session.account and expiresAt, Recovery verification.masked account hint, and Recovery admission.backend receipt and retry interval.
+
+## T006 — 2026-12-06T21:23:37+00:00
+
+Developer: Each authentication endpoint wrapper created its own CSRF generation, causing duplicate acquisitions and leaving other wrappers with stale proof after identity changes. The API client now binds the endpoint methods once and shares their in-memory proof and generation across its wrappers. Regression tests verify concurrent acquisition, renewal on the next POST after an identity change, and isolation between separate clients.
+
+Reviewer: The implementation meets T006 acceptance. Endpoint wrappers over the same client share one credentialed acquisition per CSRF generation, keep proof in memory, and renew it on the next protected operation after an identity change. Only a validated pre-mutation CSRF rejection permits one replay.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/0bbd10c4c98944aabca9a4db56cc7c14/T006/attempt-3` (local logs)
+
+- Before the fix, six strengthened regression checks failed. After the fix, all 242 focused tests passed.
+- `npm run verify` exited 0. Lint, formatting, production build, 381 unit and component tests, 77 end-to-end tests, and two visual comparisons passed.
+- `git diff --check HEAD` passed, and both approved visual baseline checksums matched.
+- The shared state implements the server-issued anonymous or session-bound expectation, short-lived frontend memory value, and generation described in the [CSRF context](specs/002-authentication/data-model.md#L10).

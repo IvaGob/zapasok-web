@@ -1,12 +1,36 @@
 import { mapAuthError, parseAuthProblem } from './authErrors.js';
+import { bindAuthEndpoints } from './authEndpoints.js';
 
 const csrfHeader = 'X-XSRF-TOKEN';
+const authCsrfPaths = new Set([
+  '/api/auth/login',
+  '/api/auth/logout',
+  '/api/auth/recovery/requests',
+  '/api/auth/recovery/verify',
+  '/api/auth/recovery/reset',
+]);
+
+function isAuthTarget(url) {
+  const target = url instanceof globalThis.Request ? url.url : url;
+  const path = globalThis.URL.parse(
+    target,
+    globalThis.location?.href ?? 'http://localhost/',
+  )?.pathname;
+  return path?.startsWith('/api/auth/');
+}
 
 export class ApiError extends Error {
   constructor(
     kind,
     message,
-    { status, fieldErrors, code, retryAfterSeconds, retryInconsistent } = {},
+    {
+      status,
+      fieldErrors,
+      code,
+      retryAfterSeconds,
+      retryInconsistent,
+      csrfRejected,
+    } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -16,6 +40,7 @@ export class ApiError extends Error {
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
     this.retryInconsistent = retryInconsistent;
+    this.csrfRejected = csrfRejected;
   }
 }
 
@@ -25,22 +50,32 @@ export function createApiClient({
   getCsrfToken,
   onUnauthorized,
 } = {}) {
-  return async function request(
+  async function send(
     url,
     options = {},
     {
       decode = JSON.parse,
       decodeSuccess,
+      decodeProblem,
       mapFieldErrors,
       unauthorizedContext,
       recoveryRequest,
     } = {},
+    authProof,
   ) {
     const headers = new globalThis.Headers(options.headers);
     headers.delete(csrfHeader);
 
     const requestOptions = { ...options, headers, credentials: 'include' };
-    if (requiresCsrf?.(url, requestOptions)) {
+    if (isAuthTarget(url)) {
+      if (
+        requestOptions.method === 'POST' &&
+        authCsrfPaths.has(url) &&
+        authProof
+      ) {
+        headers.set(csrfHeader, authProof);
+      }
+    } else if (requiresCsrf?.(url, requestOptions)) {
       const token = getCsrfToken?.();
       if (token) headers.set(csrfHeader, token);
     }
@@ -106,6 +141,10 @@ export function createApiClient({
           mediaType,
           contentLength: response.headers?.get('Content-Length') ?? null,
         });
+      } else if (!response.ok && isJsonError && decodeProblem) {
+        const bytes = await response.arrayBuffer();
+        signal?.throwIfAborted();
+        metadata = mapProblem(decodeProblem(bytes));
       } else if (hasBody && (response.ok || isJsonError)) {
         const body = await response.text();
         signal?.throwIfAborted();
@@ -113,16 +152,15 @@ export function createApiClient({
           if (response.ok) {
             payload = await decode(body);
           } else {
-            const errorBody = parseAuthProblem(body);
-            metadata = mapProblem(errorBody);
-            // Only validated field identifiers and codes cross the mapper boundary.
-            if (metadata.fieldCodes) {
-              fieldErrors = await mapFieldErrors?.({
-                fieldErrors: metadata.fieldCodes,
-              });
-            }
+            metadata = mapProblem(parseAuthProblem(body));
           }
         }
+      }
+      // Only validated field identifiers and codes cross the mapper boundary.
+      if (metadata?.fieldCodes) {
+        fieldErrors = await mapFieldErrors?.({
+          fieldErrors: metadata.fieldCodes,
+        });
       }
     } catch {
       signal?.throwIfAborted();
@@ -141,9 +179,24 @@ export function createApiClient({
       throw new ApiError('http', metadata.message, {
         ...metadata,
         status,
+        csrfRejected:
+          Boolean(decodeProblem) &&
+          mediaType === 'application/problem+json' &&
+          metadata.code === 'CSRF_REJECTED',
         fieldErrors: fieldErrors ?? metadata.fieldErrors,
       });
     }
     return payload;
+  }
+
+  // Only the bound endpoints can pass proof to the private transport.
+  const request = (url, options, responseOptions) =>
+    send(url, options, responseOptions);
+  // All endpoint wrappers over this client share a single proof generation.
+  let authEndpoints;
+  request.createAuthEndpoints = () => {
+    authEndpoints ??= bindAuthEndpoints(send);
+    return { ...authEndpoints };
   };
+  return request;
 }

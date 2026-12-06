@@ -137,8 +137,79 @@ const session = decodeJson(200, validateSession);
 const receipt = decodeJson(202, validateRecoveryReceipt);
 const verification = decodeJson(200, validateRecoveryLink);
 
+function decodeProblem(bytes) {
+  const body = utf8.decode(bytes);
+  const problem = parseAuthProblem(body);
+  requireUniqueJsonMembers(body);
+  return problem;
+}
+
+async function waitForProof(proof, signal) {
+  const aborted = Promise.withResolvers();
+  const onAbort = () => aborted.reject(signal.reason);
+  signal.addEventListener('abort', onAbort, { once: true });
+  try {
+    const token = await Promise.race([proof, aborted.promise]);
+    signal.throwIfAborted();
+    return token;
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
 export function createAuthEndpoints(request) {
-  function call(
+  return request.createAuthEndpoints();
+}
+
+export function bindAuthEndpoints(request) {
+  // The client binds this once so every wrapper observes identity changes.
+  // See specs/002-authentication/data-model.md, CSRF context.server-issued
+  // anonymous or session-bound expectation, short-lived frontend memory value,
+  // and generation. A retired generation cannot supply a proof or initiate retry.
+  let generation = { controller: new globalThis.AbortController() };
+
+  function invalidateCsrf() {
+    const previous = generation;
+    generation = { controller: new globalThis.AbortController() };
+    previous.proof = undefined;
+    previous.controller.abort();
+  }
+
+  function getProof(current) {
+    const { signal } = current.controller;
+    signal.throwIfAborted();
+    current.proof ??= send('/api/auth/csrf', { method: 'GET', signal }, csrf)
+      .then(({ token }) => token)
+      .catch((error) => {
+        current.proof = undefined;
+        throw error;
+      });
+    return current.proof;
+  }
+
+  function send(url, options, decodeSuccess, recoveryRequest, csrfToken) {
+    // Auth workflows interpret their own 401s, including discovery and sign-out.
+    return request(
+      url,
+      { ...options, redirect: 'error' },
+      {
+        decodeSuccess,
+        decodeProblem,
+        unauthorizedContext: null,
+        recoveryRequest,
+      },
+      csrfToken,
+    );
+  }
+
+  function proofSignal(current, signal) {
+    const generationSignal = current.controller.signal;
+    return signal
+      ? globalThis.AbortSignal.any([signal, generationSignal])
+      : generationSignal;
+  }
+
+  async function call(
     path,
     method,
     decodeSuccess,
@@ -150,17 +221,57 @@ export function createAuthEndpoints(request) {
       options.body = JSON.stringify(body);
     }
 
-    // Auth workflows interpret their own 401s, including discovery and sign-out.
-    return request('/api/auth' + path, options, {
-      decodeSuccess,
-      unauthorizedContext: null,
-      recoveryRequest,
-    });
+    const current = generation;
+    const url = '/api/auth' + path;
+    const protectedByCsrf = method === 'POST';
+    const rotatesIdentity =
+      path === '/login' || path === '/logout' || path === '/recovery/reset';
+    const waitingSignal = proofSignal(current, signal);
+
+    for (let attempt = 0; ; attempt++) {
+      let proof;
+      let token;
+      if (protectedByCsrf) {
+        waitingSignal.throwIfAborted();
+        proof = getProof(current);
+        token = await waitForProof(proof, waitingSignal);
+        waitingSignal.throwIfAborted();
+      }
+      try {
+        const result = await send(
+          url,
+          options,
+          decodeSuccess,
+          recoveryRequest,
+          token,
+        );
+        if (rotatesIdentity) invalidateCsrf();
+        return result;
+      } catch (error) {
+        if (
+          current === generation &&
+          (path === '/me' || path === '/logout') &&
+          error.code === 'SESSION_REQUIRED'
+        ) {
+          invalidateCsrf();
+        }
+        if (!proof || !error.csrfRejected) throw error;
+        if (current.proof === proof) current.proof = undefined;
+        if (attempt === 1 || current !== generation) throw error;
+      }
+    }
   }
 
   return {
-    acquireCsrfToken: ({ signal } = {}) =>
-      call('/csrf', 'GET', csrf, { signal }),
+    invalidateCsrf,
+    async acquireCsrfToken({ signal } = {}) {
+      const current = generation;
+      const waitingSignal = proofSignal(current, signal);
+      waitingSignal.throwIfAborted();
+      const token = await waitForProof(getProof(current), waitingSignal);
+      waitingSignal.throwIfAborted();
+      return { token };
+    },
     signIn: ({ username, password }, { signal } = {}) =>
       call('/login', 'POST', session, { body: { username, password }, signal }),
     getCurrentSession: ({ signal } = {}) =>
