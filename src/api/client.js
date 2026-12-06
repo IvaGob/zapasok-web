@@ -1,12 +1,21 @@
+import { mapAuthError } from './authErrors.js';
+
 const csrfHeader = 'X-XSRF-TOKEN';
 
 export class ApiError extends Error {
-  constructor(kind, message, { status, fieldErrors, cause } = {}) {
-    super(message, { cause });
+  constructor(
+    kind,
+    message,
+    { status, fieldErrors, code, retryAfterSeconds, retryInconsistent } = {},
+  ) {
+    super(message);
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.retryInconsistent = retryInconsistent;
   }
 }
 
@@ -19,7 +28,12 @@ export function createApiClient({
   return async function request(
     url,
     options = {},
-    { decode = JSON.parse, mapFieldErrors } = {},
+    {
+      decode = JSON.parse,
+      mapFieldErrors,
+      unauthorizedContext,
+      recoveryRequest,
+    } = {},
   ) {
     const headers = new globalThis.Headers(options.headers);
     headers.delete(csrfHeader);
@@ -31,34 +45,67 @@ export function createApiClient({
     }
 
     const { signal } = requestOptions;
+    signal?.throwIfAborted();
     let response;
     try {
       response = await fetchImpl(url, requestOptions);
     } catch (cause) {
       signal?.throwIfAborted();
       if (cause?.name === 'AbortError') throw cause;
-      throw new ApiError('transport', 'Request failed', { cause });
+      throw new ApiError(
+        'transport',
+        'Не вдалося з’єднатися із сервісом. Спробуйте ще раз.',
+      );
     }
 
     const { status } = response;
     signal?.throwIfAborted();
-    if (status === 401) onUnauthorized?.();
+    // Null opts out for requests that handle unauthorized responses locally.
+    if (status === 401 && unauthorizedContext !== null) {
+      if (unauthorizedContext === undefined) onUnauthorized?.();
+      else onUnauthorized?.(unauthorizedContext);
+    }
+
+    const hasBody =
+      status !== 204 &&
+      status !== 205 &&
+      requestOptions.method?.toUpperCase() !== 'HEAD';
+    const mediaType = response.headers
+      ?.get('Content-Type')
+      ?.split(';')[0]
+      .trim()
+      .toLowerCase();
+    const isJsonError =
+      !response.ok &&
+      (mediaType === 'application/problem+json' ||
+        mediaType === 'application/json');
 
     let payload;
+    const mapProblem = (body) =>
+      mapAuthError(
+        status,
+        body,
+        response.headers.get('Retry-After'),
+        recoveryRequest,
+      );
+    let metadata;
     let fieldErrors;
     try {
-      if (
-        (response.ok || mapFieldErrors) &&
-        status !== 204 &&
-        status !== 205 &&
-        requestOptions.method?.toUpperCase() !== 'HEAD'
-      ) {
+      if (hasBody && (response.ok || isJsonError)) {
         const body = await response.text();
+        signal?.throwIfAborted();
         if (body !== '') {
           if (response.ok) {
             payload = await decode(body);
-          } else if (mapFieldErrors) {
-            fieldErrors = await mapFieldErrors(JSON.parse(body));
+          } else {
+            const errorBody = JSON.parse(body);
+            metadata = mapProblem(errorBody);
+            // Only validated field identifiers and codes cross the mapper boundary.
+            if (metadata.fieldCodes) {
+              fieldErrors = await mapFieldErrors?.({
+                fieldErrors: metadata.fieldCodes,
+              });
+            }
           }
         }
       }
@@ -66,16 +113,22 @@ export function createApiClient({
       signal?.throwIfAborted();
       if (cause?.name === 'AbortError') throw cause;
       if (response.ok) {
-        throw new ApiError('decode', 'Response decoding failed', {
-          status,
-          cause,
-        });
+        throw new ApiError(
+          'decode',
+          'Отримано неочікувану відповідь. Спробуйте ще раз.',
+          { status },
+        );
       }
-      throw new ApiError('http', `HTTP ${status}`, { status, cause });
     }
 
+    signal?.throwIfAborted();
     if (!response.ok) {
-      throw new ApiError('http', `HTTP ${status}`, { status, fieldErrors });
+      metadata ??= mapProblem();
+      throw new ApiError('http', metadata.message, {
+        ...metadata,
+        status,
+        fieldErrors: fieldErrors ?? metadata.fieldErrors,
+      });
     }
     return payload;
   };

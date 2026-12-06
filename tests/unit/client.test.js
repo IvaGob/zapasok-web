@@ -115,13 +115,22 @@ describe('HTTP client', () => {
     },
   );
 
-  it('exposes caller-mapped field validation errors', async () => {
-    const body = { violations: [{ key: 'example', code: 'fixture-required' }] };
+  it('exposes caller-mapped local messages for validated JSON field codes', async () => {
+    const body = {
+      type: 'about:blank',
+      title: 'Unprocessable Content',
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      fieldErrors: { username: ['REQUIRED'] },
+      detail: 'synthetic-sensitive-payload',
+    };
     const fetchImpl = vi
       .fn()
       .mockResolvedValue(globalThis.Response.json(body, { status: 422 }));
-    const mapFieldErrors = vi.fn(({ violations }) =>
-      Object.fromEntries(violations.map(({ key, code }) => [key, code])),
+    const mapFieldErrors = vi.fn(({ fieldErrors }) =>
+      fieldErrors.username.includes('REQUIRED')
+        ? { username: ['Вкажіть ім’я користувача.'] }
+        : undefined,
     );
 
     await expect(
@@ -129,9 +138,11 @@ describe('HTTP client', () => {
     ).rejects.toMatchObject({
       kind: 'http',
       status: 422,
-      fieldErrors: { example: 'fixture-required' },
+      fieldErrors: { username: ['Вкажіть ім’я користувача.'] },
     });
-    expect(mapFieldErrors).toHaveBeenCalledWith(body);
+    expect(mapFieldErrors).toHaveBeenCalledExactlyOnceWith({
+      fieldErrors: body.fieldErrors,
+    });
   });
 
   it('distinguishes a transport failure from an HTTP response', async () => {
@@ -143,8 +154,8 @@ describe('HTTP client', () => {
     await expect(result).rejects.toMatchObject({
       kind: 'transport',
       status: undefined,
-      cause,
     });
+    await expect(result).rejects.not.toHaveProperty('cause');
   });
 
   it('preserves response status on a decoding failure', async () => {
@@ -152,11 +163,12 @@ describe('HTTP client', () => {
       .fn()
       .mockResolvedValue(new globalThis.Response('{', { status: 201 }));
 
-    await expect(createApiClient({ fetchImpl })(url)).rejects.toMatchObject({
+    const result = createApiClient({ fetchImpl })(url);
+    await expect(result).rejects.toMatchObject({
       kind: 'decode',
       status: 201,
-      cause: expect.any(SyntaxError),
     });
+    await expect(result).rejects.not.toHaveProperty('cause');
   });
 
   it('preserves an abort error from Fetch', async () => {
