@@ -178,6 +178,20 @@ describe('HTTP client', () => {
     await expect(createApiClient({ fetchImpl })(url)).rejects.toBe(cause);
   });
 
+  it('keeps decoder exceptions private even when named AbortError', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(globalThis.Response.json({}));
+    const decode = () => {
+      throw new globalThis.DOMException(
+        'synthetic-sensitive-payload',
+        'AbortError',
+      );
+    };
+
+    await expect(
+      createApiClient({ fetchImpl })(url, {}, { decode }),
+    ).rejects.toMatchObject({ name: 'ApiError', kind: 'decode', status: 200 });
+  });
+
   it('preserves a custom abort reason during body consumption', async () => {
     const controller = new globalThis.AbortController();
     const reason = new Error('fixture abort');
@@ -194,4 +208,49 @@ describe('HTTP client', () => {
       createApiClient({ fetchImpl })(url, { signal: controller.signal }),
     ).rejects.toBe(reason);
   });
+
+  it.each([{}, { signal: undefined }])(
+    'preserves cancellation during body consumption with a Request input and options %j',
+    async (options) => {
+      const controller = new globalThis.AbortController();
+      const request = new globalThis.Request(url, {
+        signal: controller.signal,
+      });
+      const reason = new globalThis.DOMException('fixture abort', 'AbortError');
+      const fetchImpl = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        async text() {
+          controller.abort(reason);
+          request.signal.throwIfAborted();
+        },
+      });
+
+      await expect(
+        createApiClient({ fetchImpl })(request, options),
+      ).rejects.toBe(reason);
+    },
+  );
+
+  it.each([null, new globalThis.AbortController().signal])(
+    'lets an explicit options signal (%s) override the Request signal',
+    async (signal) => {
+      const controller = new globalThis.AbortController();
+      const request = new globalThis.Request(url, {
+        signal: controller.signal,
+      });
+      const fetchImpl = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        async text() {
+          controller.abort();
+          return '{"ok":true}';
+        },
+      });
+
+      await expect(
+        createApiClient({ fetchImpl })(request, { signal }),
+      ).resolves.toEqual({ ok: true });
+    },
+  );
 });

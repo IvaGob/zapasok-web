@@ -138,6 +138,24 @@ function respondWithProblem(
 }
 
 describe('authentication errors over HTTP', () => {
+  it('falls back to local field messages when a field mapper fails', async () => {
+    respondWithProblem(422, 'VALIDATION_FAILED', {
+      fieldErrors: { username: ['REQUIRED'] },
+    });
+    const mapFieldErrors = async () => {
+      throw new globalThis.DOMException(sensitiveMarker, 'AbortError');
+    };
+    const result = createApiClient()(url, {}, { mapFieldErrors });
+
+    await expect(result).rejects.toMatchObject({
+      name: 'ApiError',
+      kind: 'http',
+      status: 422,
+      fieldErrors: { username: ['Заповніть це поле.'] },
+    });
+    await expect(result).rejects.not.toHaveProperty('cause');
+  });
+
   it.each([
     ['Вкажіть ім’я користувача.', 'Вкажіть ім’я користувача.'],
     [undefined, 'Заповніть це поле.'],

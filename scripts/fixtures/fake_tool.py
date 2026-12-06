@@ -16,13 +16,16 @@ if tool == 'codex':
     prompt = sys.stdin.read()
     task = re.search(r'Selected task:\n- \[ \] (T\d{3})', prompt)[1]
     role = args[args.index('--sandbox') + 1]
-    changed = os.environ.get('RALPH_TEST_FILE', 'fixture-change.txt')
+    result = Path(args[args.index('--output-last-message') + 1])
+    attempt = int(result.parent.name.split('-')[-1])
+    scripted = json.loads(os.environ.get('RALPH_TEST_SCRIPT', '{}')).get(f'{attempt}/{result.stem}', {})
+    changed = scripted.get('file', os.environ.get('RALPH_TEST_FILE', 'fixture-change.txt'))
     if role == 'workspace-write':
         Path(changed).write_text('reviewed content\n')
     elif os.environ.get('RALPH_TEST_REVIEW_MUTATION'):
         Path('fixture-change.txt').write_text('changed after verification\n')
-    diagnostic = os.environ.get('RALPH_TEST_DIAGNOSTIC')
-    if diagnostic and role == 'workspace-write':
+    diagnostic = scripted.get('diagnostic', os.environ.get('RALPH_TEST_DIAGNOSTIC'))
+    if diagnostic:
         print(diagnostic)
         sys.exit(1)
     if role == 'workspace-write' and os.environ.get('RALPH_TEST_WAIT'):
@@ -32,9 +35,14 @@ if tool == 'codex':
     if usage and role == 'workspace-write':
         print(json.dumps({'type': 'turn.completed', 'usage': json.loads(usage)}))
     status = os.environ.get('RALPH_TEST_STATUS', 'PASS') if role == 'workspace-write' else os.environ.get('RALPH_TEST_REVIEW_STATUS', 'PASS')
-    Path(args[args.index('--output-last-message') + 1]).write_text(json.dumps({
-        'task_id': task, 'status': status, 'summary': 'fixture result',
-        'changed_files': [changed], 'evidence': ['fixture evidence'], 'blockers': [],
+    if scripted.get('malformed'):
+        result.write_text('{')
+        sys.exit(0)
+    if scripted.get('prompt_file'):
+        Path(scripted['prompt_file']).write_text(prompt)
+    result.write_text(json.dumps({
+        'task_id': task, 'status': scripted.get('status', status), 'summary': scripted.get('summary', 'fixture result'),
+        'changed_files': [changed], 'evidence': ['fixture evidence'], 'blockers': scripted.get('blockers', []),
     }))
 elif tool in ('notify-send', 'paplay', 'aplay'):
     sys.exit(1)

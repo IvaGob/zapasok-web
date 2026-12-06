@@ -44,7 +44,11 @@ export function createApiClient({
       if (token) headers.set(csrfHeader, token);
     }
 
-    const { signal } = requestOptions;
+    // Fetch inherits a Request's signal unless init supplies a signal or null.
+    const signal =
+      requestOptions.signal === undefined && url instanceof globalThis.Request
+        ? url.signal
+        : requestOptions.signal;
     signal?.throwIfAborted();
     let response;
     try {
@@ -85,7 +89,7 @@ export function createApiClient({
       mapAuthError(
         status,
         body,
-        response.headers.get('Retry-After'),
+        response.headers?.get('Retry-After'),
         recoveryRequest,
       );
     let metadata;
@@ -109,9 +113,8 @@ export function createApiClient({
           }
         }
       }
-    } catch (cause) {
+    } catch {
       signal?.throwIfAborted();
-      if (cause?.name === 'AbortError') throw cause;
       if (response.ok) {
         throw new ApiError(
           'decode',

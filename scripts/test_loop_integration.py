@@ -43,7 +43,7 @@ class RepositoryTest(unittest.TestCase):
         scripts = dict.fromkeys([*gates, 'dev', 'preview', 'test:visual:candidates'], 'fixture')
         scripts['verify'] = ' && '.join(f'npm run {script}' for script in gates)
         self.write('package.json', json.dumps({'scripts': scripts}))
-        for role in ('implement', 'review'):
+        for role in ('implement', 'review', 'recovery'):
             self.write(f'.sdd/prompts/{role}.md', f'{role} fixture\n')
         self.git('init', '-q', '-b', 'fixture')
         self.git('config', 'user.name', 'Ralph Fixture')

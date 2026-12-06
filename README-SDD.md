@@ -234,3 +234,60 @@ Audio defaults on and desktop delivery via `notify-send` defaults off.
 `--silent` disables both. Notification text uses the feature slug, task ID
 and a fixed execution status. Each delivery has a bounded timeout, and
 delivery failures leave execution results intact.
+
+## Opt-in autopilot
+
+```sh
+python3 scripts/loop.py --feature FEATURE --autopilot --all
+python3 scripts/loop.py --feature FEATURE --autopilot --max-recoveries 0
+```
+
+Autopilot uses the normal task selection, iteration limits, and verification
+policy. `--all` runs up to the configured iteration limit. A run without
+`--autopilot` uses the existing retry and resume behavior.
+
+By default, autopilot allows one additional ordinary Developer attempt, one
+Recovery Agent invocation, and one Developer follow-up if the recovery attempt
+fails with an actionable defect. `--max-retries` changes the ordinary retry
+budget. `--max-recoveries` accepts 0–3 and defaults to 1. Repeated fingerprints
+can skip remaining ordinary retries. The Recovery Agent receives the selected
+task, a bounded diff excerpt, changed paths and the earlier failure summaries,
+including reviewer blockers and failed commands. Its changes go through the
+same guards, independent verification and read-only review as Developer changes.
+
+Up to three consecutive infrastructure retries cover confirmed transient Codex
+network and rate-limit errors, timeouts, invalid agent output and guarded
+interruptions. For interrupted verification or review and invalid reviewer
+output, Ralph can reuse the implementation result and rerun independent checks.
+Retries use the configured backoff cap and honor a reliable Retry-After within
+that cap. Counters and fingerprints persist in the task's active state across
+controller restarts.
+
+Inspect `failure.json`, the role JSONL and stderr logs, and verification logs
+under `.sdd/logs/<feature>/runs/<run>/<task>/attempt-<n>/`.
+`--stats` includes the recovery method, reasons, fingerprints, outcomes,
+measured time and Recovery Agent tokens where Codex reports them.
+
+### Resume and human intervention
+
+Run the same autopilot command again from the same feature branch and worktree.
+Ralph checks the recorded identity, policy, index, baselines and snapshot before
+retrying. A handled Ctrl+C or SIGTERM during an agent run stops the owned command
+and records the guarded snapshot. A hard kill can leave uncertain process or
+checkout state, which requires inspection. An exact prepared finalization journal
+can be reconciled by autopilot using the existing finalization checks.
+
+After a maintainer commits the recorded changes and checks off the task, Ralph
+can archive stale state if the clean checkout, parent commit, task checkbox,
+recorded file bytes, policy and baselines match and no checkpoint or finalization
+remains. The archived `archived-active-*.json` stays alongside `active.json`
+under `$(git rev-parse --absolute-git-dir)/ralph/<feature>/`. Logs, statistics,
+human decisions and commits keep their existing locations.
+
+Ralph stops and uses its existing notifications when a checkpoint, external
+agreement or credentials, exhausted budget or quota, or an unsafe or ambiguous
+state requires attention. Use the existing `--resume --approve` or
+`--resume --feedback` commands for human checkpoints. After a quota or
+authentication stop, use `--autopilot --resume` only after restoring access.
+For a manual baseline commit, use the existing reviewed adoption and explicit
+resume procedure. Keep the active state and logs when investigating ambiguity.
