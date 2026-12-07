@@ -122,7 +122,10 @@ it.each(operations)(
         body: await request.text(),
       });
       return status === 204
-        ? new HttpResponse(null, { status })
+        ? new HttpResponse(null, {
+            status,
+            headers: path === '/logout' ? noStore : undefined,
+          })
         : HttpResponse.json(result, { status, headers: noStore });
     };
     const { endpoints, fetchImpl, handle } = setup(
@@ -401,7 +404,9 @@ it.each(
   const discovery = setup('GET', '/me', () =>
     HttpResponse.json(payload, { headers: noStore }),
   );
-  const signIn = setup('POST', '/login', () => HttpResponse.json(payload));
+  const signIn = setup('POST', '/login', () =>
+    HttpResponse.json(payload, { headers: noStore }),
+  );
   await expect(discovery.endpoints.getCurrentSession()).rejects.toMatchObject({
     kind: 'decode',
   });
@@ -561,7 +566,7 @@ it.each([
       () =>
         new HttpResponse(null, {
           status: 204,
-          headers: { 'Content-Length': '17' },
+          headers: { ...noStore, 'Content-Length': '17' },
         }),
     );
     await expect(invoke(endpoints, operation, body)).rejects.toMatchObject({
@@ -685,12 +690,17 @@ it('shares one credentialed proof acquisition across concurrent endpoint wrapper
 });
 
 it.each([
-  ['signIn', '/login', login, () => HttpResponse.json(employee)],
+  [
+    'signIn',
+    '/login',
+    login,
+    () => HttpResponse.json(employee, { headers: noStore }),
+  ],
   [
     'signOut',
     '/logout',
     undefined,
-    () => new HttpResponse(null, { status: 204 }),
+    () => new HttpResponse(null, { status: 204, headers: noStore }),
   ],
   [
     'resetPassword',
@@ -757,7 +767,9 @@ it('keeps proof in client memory and ignores caller proof headers', async () => 
     http.get(authUrl('/csrf'), bootstrap),
     http.get(authUrl('/me'), () => HttpResponse.json(employee)),
     http.post(authUrl('/other'), () => new HttpResponse(null, { status: 204 })),
-    http.post(authUrl('/login'), () => HttpResponse.json(employee)),
+    http.post(authUrl('/login'), () =>
+      HttpResponse.json(employee, { headers: noStore }),
+    ),
   );
   const headers = { 'x-xsrf-token': marker };
   try {
@@ -884,7 +896,7 @@ it('does not retry a rejection delivered after identity rotation', async () => {
     http.post(authUrl('/login'), mutate),
     http.post(
       authUrl('/logout'),
-      () => new HttpResponse(null, { status: 204 }),
+      () => new HttpResponse(null, { status: 204, headers: noStore }),
     ),
   );
 
@@ -972,7 +984,7 @@ it('an aborted waiter leaves the shared acquisition available to a live waiter',
     await release.promise;
     return HttpResponse.json({ token: csrfProof });
   });
-  const mutate = vi.fn(() => HttpResponse.json(employee));
+  const mutate = vi.fn(() => HttpResponse.json(employee, { headers: noStore }));
   const { endpoints } = csrfScenario(
     http.get(authUrl('/csrf'), bootstrap),
     http.post(authUrl('/login'), mutate),
@@ -1019,7 +1031,7 @@ it('does not replay when aborted after mutation dispatch', async () => {
 
 it('leaves mutations unsent after failed acquisition and allows manual retry', async () => {
   let acquisitions = 0;
-  const mutate = vi.fn(() => HttpResponse.json(employee));
+  const mutate = vi.fn(() => HttpResponse.json(employee, { headers: noStore }));
   const { endpoints } = csrfScenario(
     http.get(authUrl('/csrf'), () =>
       ++acquisitions === 1

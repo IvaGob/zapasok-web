@@ -5,7 +5,7 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useLayoutEffect } from 'react';
 import { Link, MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import AuthProvider from '../../src/auth/AuthProvider.jsx';
@@ -236,4 +236,372 @@ test('restoration aborts discovery during decoding and uses a fresh result', asy
   await act(async () => fresh.resolve(sessionResponse('Employee')));
   await screen.findByRole('heading', { name: 'Сьогодні' });
   expect(screen.queryByRole('link', { name: 'Закупівля' })).toBeNull();
+});
+
+const credentials = { username: 'ira.fixture', password: ' synthetic Pass ' };
+const loginPath = '/api/auth/login';
+const logoutPath = '/api/auth/logout';
+
+function renderSession(responses) {
+  let auth;
+  let proof = 0;
+  const fetchImpl = vi.fn(async (path, options) => {
+    if (path === '/api/auth/csrf' && !responses[path]) {
+      return globalThis.Response.json({ token: 'fixture-proof-' + ++proof });
+    }
+    return responses[path](options);
+  });
+  vi.stubGlobal('fetch', fetchImpl);
+
+  function Probe() {
+    const session = useAuth();
+    useLayoutEffect(() => {
+      auth = session;
+    }, [session]);
+    return (
+      <output aria-label="Identity">{session.role ?? session.phase}</output>
+    );
+  }
+
+  render(
+    <AuthProvider>
+      <Probe />
+    </AuthProvider>,
+  );
+  return {
+    auth: () => auth,
+    requests: (path) =>
+      fetchImpl.mock.calls
+        .filter(([url]) => url === path)
+        .map(([, options]) => options),
+  };
+}
+
+function noContent() {
+  return new globalThis.Response(null, {
+    status: 204,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
+
+test('serializes session changes, adopts the validated role and renews the CSRF proof', async () => {
+  const login = Promise.withResolvers();
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => sessionResponse(),
+    [loginPath]: () => login.promise,
+    [logoutPath]: noContent,
+  });
+  await screen.findByText('anonymous');
+
+  const signIn = auth().signIn(credentials);
+  await expect(auth().signIn(credentials)).rejects.toHaveProperty(
+    'name',
+    'AbortError',
+  );
+  await expect(auth().signOut()).rejects.toHaveProperty('name', 'AbortError');
+  expect(requests(logoutPath)).toHaveLength(0);
+  expect(requests(loginPath)).toHaveLength(1);
+  expect(JSON.parse(requests(loginPath)[0].body)).toEqual(credentials);
+  expect(requests(loginPath)[0].headers.get('X-XSRF-TOKEN')).toBe(
+    'fixture-proof-1',
+  );
+
+  await act(async () => {
+    login.resolve(sessionResponse('Owner'));
+    await signIn;
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
+
+  await act(async () => auth().signOut());
+  expect(requests(logoutPath)[0].headers.get('X-XSRF-TOKEN')).toBe(
+    'fixture-proof-2',
+  );
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+});
+
+test('definitive session absence completes sign-out', async () => {
+  const { auth } = renderSession({
+    [discoveryPath]: () => sessionResponse('Employee'),
+    [logoutPath]: () => sessionResponse(),
+  });
+  await screen.findByText('Employee');
+  await act(async () => auth().signOut());
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+});
+
+test.each([null, 'private'])(
+  'sign-in cache policy %s preserves identity and allows retry',
+  async (cachePolicy) => {
+    const login = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        const response = sessionResponse('Owner');
+        response.headers.delete('Cache-Control');
+        if (cachePolicy) response.headers.set('Cache-Control', cachePolicy);
+        return response;
+      })
+      .mockImplementation(() => sessionResponse('Owner'));
+    const { auth } = renderSession({
+      [discoveryPath]: () => sessionResponse('Employee'),
+      [loginPath]: login,
+    });
+    await screen.findByText('Employee');
+
+    await act(async () => {
+      await expect(auth().signIn(credentials)).rejects.toMatchObject({
+        kind: 'decode',
+      });
+    });
+    expect(screen.getByLabelText('Identity').textContent).toBe('Employee');
+    expect(login).toHaveBeenCalledTimes(1);
+
+    await act(async () => auth().signIn(credentials));
+    expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
+    expect(login).toHaveBeenCalledTimes(2);
+  },
+);
+
+test.each([
+  [
+    'transport',
+    () => {
+      throw new TypeError('Offline');
+    },
+  ],
+  ['server', () => new globalThis.Response(null, { status: 503 })],
+  ['unexpected success status', () => globalThis.Response.json({})],
+  [
+    'malformed no-content response',
+    () =>
+      new globalThis.Response(null, {
+        status: 204,
+        headers: { 'Content-Length': '1', 'Cache-Control': 'no-store' },
+      }),
+  ],
+  [
+    '204 missing cache policy',
+    () => new globalThis.Response(null, { status: 204 }),
+  ],
+  [
+    '204 with incorrect cache policy',
+    () =>
+      new globalThis.Response(null, {
+        status: 204,
+        headers: { 'Cache-Control': 'private' },
+      }),
+  ],
+  ['unrecognized 401', () => new globalThis.Response(null, { status: 401 })],
+  ...[
+    ['wrong media type', 'Content-Type', 'application/json'],
+    ['missing cache policy', 'Cache-Control', null],
+    ['missing session challenge', 'WWW-Authenticate', null],
+  ].map(([name, header, value]) => [
+    name,
+    () => {
+      const response = sessionResponse();
+      if (value === null) response.headers.delete(header);
+      else response.headers.set(header, value);
+      return response;
+    },
+  ]),
+  ['forbidden', () => new globalThis.Response(null, { status: 403 })],
+])(
+  '%s sign-out failure preserves access and allows retry',
+  async (_name, fail) => {
+    const logout = vi
+      .fn()
+      .mockImplementationOnce(fail)
+      .mockImplementation(noContent);
+    const { auth } = renderSession({
+      [discoveryPath]: () => sessionResponse('Employee'),
+      [logoutPath]: logout,
+    });
+    await screen.findByText('Employee');
+    await act(async () => {
+      await expect(auth().signOut()).rejects.toMatchObject({
+        name: 'ApiError',
+      });
+    });
+    expect(screen.getByLabelText('Identity').textContent).toBe('Employee');
+    expect(logout).toHaveBeenCalledTimes(1);
+    await act(async () => auth().signOut());
+    expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+    expect(logout).toHaveBeenCalledTimes(2);
+  },
+);
+
+test('missing-session problem during CSRF acquisition preserves access and allows logout retry', async () => {
+  const csrf = vi
+    .fn()
+    .mockImplementationOnce(() => sessionResponse())
+    .mockImplementation(() =>
+      globalThis.Response.json({ token: 'fixture-retry-proof' }),
+    );
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => sessionResponse('Employee'),
+    '/api/auth/csrf': csrf,
+    [logoutPath]: noContent,
+  });
+  await screen.findByText('Employee');
+  await act(async () => {
+    await expect(auth().signOut()).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 401,
+    });
+  });
+  expect(requests(logoutPath)).toHaveLength(0);
+  expect(screen.getByLabelText('Identity').textContent).toBe('Employee');
+
+  await act(async () => auth().signOut());
+  expect(csrf).toHaveBeenCalledTimes(2);
+  expect(requests(logoutPath)).toHaveLength(1);
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+});
+
+test('a failed sign-out leaves an independently confirmed session loss in effect', async () => {
+  const logout = Promise.withResolvers();
+  const { auth, requests } = renderSession({
+    [discoveryPath]: vi
+      .fn()
+      .mockImplementationOnce(() => sessionResponse('Employee'))
+      .mockImplementation(() => sessionResponse()),
+    [logoutPath]: () => logout.promise,
+  });
+  await screen.findByText('Employee');
+  const result = auth()
+    .signOut()
+    .catch((error) => error);
+  await act(async () => {});
+  expect(requests(logoutPath)).toHaveLength(1);
+  await act(async () => auth().discoverSession());
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+  await act(async () => {
+    logout.resolve(new globalThis.Response(null, { status: 503 }));
+    expect(await result).toHaveProperty('status', 503);
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+});
+
+test('sign-in supersedes an older discovery and protected 401 suspended in decoding', async () => {
+  const discoveryBody = Promise.withResolvers();
+  const unauthorizedBody = Promise.withResolvers();
+  const oldDiscovery = sessionResponse('Employee');
+  const oldUnauthorized = sessionResponse();
+  const decodeDiscovery = vi
+    .spyOn(oldDiscovery, 'arrayBuffer')
+    .mockReturnValue(discoveryBody.promise);
+  const decodeUnauthorized = vi
+    .spyOn(oldUnauthorized, 'text')
+    .mockReturnValue(unauthorizedBody.promise);
+
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => oldDiscovery,
+    [loginPath]: () => sessionResponse('Owner'),
+    '/api/stock': () => oldUnauthorized,
+  });
+  await act(async () => {});
+  let protectedResult;
+  await act(async () => {
+    protectedResult = auth()
+      .protectedRequest('/api/stock')
+      .catch((error) => error);
+  });
+  expect(decodeDiscovery).toHaveBeenCalledOnce();
+  expect(decodeUnauthorized).toHaveBeenCalledOnce();
+
+  await act(async () => auth().signIn(credentials));
+  expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
+  expect(requests(discoveryPath)[0].signal.aborted).toBe(true);
+  expect(requests('/api/stock')[0].signal.aborted).toBe(true);
+
+  await act(async () => {
+    discoveryBody.resolve(await sessionResponse('Employee').arrayBuffer());
+    unauthorizedBody.resolve(await sessionResponse().text());
+    expect(await protectedResult).toHaveProperty('name', 'AbortError');
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
+});
+
+test.each([
+  ['signIn', loginPath, 'anonymous', 'Owner', () => sessionResponse('Owner')],
+  ['signOut', logoutPath, 'Employee', 'anonymous', noContent],
+])(
+  'a detached %s view cannot publish success while the provider reconciles',
+  async (action, path, initial, final, confirm) => {
+    const mutation = Promise.withResolvers();
+    const { auth, requests } = renderSession({
+      [discoveryPath]: () =>
+        sessionResponse(initial === 'Employee' ? initial : undefined),
+      [path]: () => mutation.promise,
+    });
+    await screen.findByText(initial);
+    const view = new globalThis.AbortController();
+    const options = { signal: view.signal };
+    const publish = vi.fn();
+    const result = (
+      action === 'signIn'
+        ? auth().signIn(credentials, options)
+        : auth().signOut(options)
+    ).then(publish, (error) => error);
+    await act(async () => {});
+    expect(requests(path)).toHaveLength(1);
+    view.abort();
+    expect(requests(path)[0].signal.aborted).toBe(false);
+    await act(async () => {
+      mutation.resolve(confirm());
+      expect(await result).toHaveProperty('name', 'AbortError');
+    });
+    expect(publish).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Identity').textContent).toBe(final);
+  },
+);
+
+test('a superseded confirmed mutation rechecks the cookie instead of adopting its response', async () => {
+  const login = Promise.withResolvers();
+  const { auth, requests } = renderSession({
+    [discoveryPath]: vi
+      .fn()
+      .mockImplementationOnce(() => sessionResponse())
+      .mockImplementationOnce(() => sessionResponse('Employee'))
+      .mockImplementationOnce(() => sessionResponse()),
+    [loginPath]: () => login.promise,
+  });
+  await screen.findByText('anonymous');
+  const result = auth()
+    .signIn(credentials)
+    .catch((error) => error);
+  await act(async () => {});
+  expect(requests(loginPath)).toHaveLength(1);
+
+  await act(async () => auth().discoverSession());
+  expect(screen.getByLabelText('Identity').textContent).toBe('Employee');
+
+  await act(async () => {
+    login.resolve(sessionResponse('Owner'));
+    expect(await result).toHaveProperty('name', 'AbortError');
+  });
+  expect(requests(discoveryPath)).toHaveLength(3);
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+});
+
+test('a detached view cannot receive late failure feedback', async () => {
+  const logout = Promise.withResolvers();
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => sessionResponse('Owner'),
+    [logoutPath]: () => logout.promise,
+  });
+  await screen.findByText('Owner');
+  const view = new globalThis.AbortController();
+  const result = auth()
+    .signOut({ signal: view.signal })
+    .catch((error) => error);
+  await act(async () => {});
+  expect(requests(logoutPath)).toHaveLength(1);
+  view.abort();
+
+  await act(async () => {
+    logout.resolve(new globalThis.Response(null, { status: 503 }));
+    expect(await result).toHaveProperty('name', 'AbortError');
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
 });

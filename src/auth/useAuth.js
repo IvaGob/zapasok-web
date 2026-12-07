@@ -2,6 +2,9 @@ import { createContext, useContext } from 'react';
 
 export const AuthContext = createContext(null);
 
+// Pass a view-owned signal to signIn or signOut and abort it on detachment.
+// Treat AbortError as cancellation of view feedback. The provider still
+// reconciles a confirmed mutation with the session.
 export function useAuth() {
   const auth = useContext(AuthContext);
 

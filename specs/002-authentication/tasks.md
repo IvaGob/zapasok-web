@@ -64,7 +64,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T001, T009. **FR-001, FR-008–FR-011, SC-004**
   - Acceptance and verify — Protected current-generation 401 clears access. Public 401 stays local and 403 preserves identity. Test concurrent discovery and stale responses including delayed decoding, cancellation and bfcache `pageshow` revalidation before exposing protected content. Keep normal Back behavior and dependency-free tests for restoration events. Cite [data-model.md](data-model.md) for `Frontend identity.monotonically advancing generation`.
 
-- [ ] T011 [US5] Coordinate sign-in and sign-out mutations in `src/auth/AuthProvider.jsx`, `src/auth/useAuth.js` and `tests/component/AuthProvider.test.jsx`.
+- [x] T011 [US5] Coordinate sign-in and sign-out mutations in `src/auth/AuthProvider.jsx`, `src/auth/useAuth.js` and `tests/component/AuthProvider.test.jsx`.
   - Prerequisites — T001, T010. **FR-002, FR-008, FR-009, FR-011, FR-013, SC-004**
   - Acceptance and verify — Provider tests cover one active session change, current-generation sign-in adopting role and renewing CSRF, confirmed logout or agreed definitive session absence clearing access, and ambiguous/failing logout retaining the authoritative identity with retry. An independently authoritative result still applies. Older discovery and protected 401s cannot overwrite a newer session, even after decoding. A detached view cannot publish feedback while the provider still reconciles confirmed mutations. Cite [data-model.md](data-model.md) for `Frontend identity.one active session-changing operation`.
 

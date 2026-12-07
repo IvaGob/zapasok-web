@@ -158,3 +158,21 @@ Evidence: `.sdd/logs/002-authentication/runs/3369c729ac4a428ebb84437dbd42f717/T0
 - `git diff --check HEAD` exited 0. `sha256sum -c` against the attempt 1 baseline manifest verified both approved PNGs before and after the run.
 - Logs and copies of `test-results` and `playwright-report` are in the [attempt 2 evidence directory](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/3369c729ac4a428ebb84437dbd42f717/T010/attempt-2>). The archives are `before-negative`, `before-focused`, `before-verify`, `before-visual`, and `after-verify`.
 - Request cancellation and stale-result checks follow Frontend identity’s monotonically advancing generation. [Authentication data model](</home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md:9>)
+
+## T011 — 2026-12-07T02:06:00+00:00
+
+Developer: Sign-in now requires `Cache-Control: no-store` before the provider adopts the returned identity. A missing or incorrect header preserves the current role, and a valid retry can establish the new session. The provider continues to reconcile confirmed mutations after a view detaches.
+
+Reviewer: T011 meets the provider acceptance criteria. Session mutations are serialized, confirmed outcomes reconcile identity and CSRF, and ambiguous logout failures preserve the last authoritative identity and allow retry. Stale reads and detached views are covered by regression tests.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/2edfb3da17a14959898688ac505a5388/T011/attempt-4` (local logs)
+
+- `timeout 90s npm run test:unit -- tests/component/AuthProvider.test.jsx -t 'sign-in cache policy'` exited 1 before the repair. Both expected-negative cases reproduced the defect. See `login-cache-negative.log`.
+- `timeout 90s npm run test:unit -- tests/component/AuthProvider.test.jsx tests/unit/authEndpoints.http.test.js tests/component/UnauthorizedRouting.test.jsx` exited 0 with 179 tests passing. See `focused.log`.
+- `timeout --kill-after=10s 360s npm run verify` exited 0. Lint, formatting, the build, 464 unit and component tests, 86 browser tests, and both read-only visual comparisons passed. See `verify.log`.
+- Browser measurements recorded a minimum shell contrast of 5.56:1 and minimum control dimensions of 57 × 44 CSS pixels. The discovery retry measured 178 × 44 CSS pixels at both viewports. See `measurements.log`.
+- Logs and browser artifacts are under `.sdd/logs/002-authentication/runs/2edfb3da17a14959898688ac505a5388/T011/attempt-4`. The exact verification archives contain both `test-results` and `playwright-report` in `exact-verify-before-e2e`, `exact-verify-before-visual`, and `exact-verify-after`.
+- `git diff --check HEAD` exited 0, and `sha256sum -c` verified both approved shell baselines.
+- Provider coverage follows the one-active-session-changing-operation invariant. [Frontend identity data model](</home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md:9>)

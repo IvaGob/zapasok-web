@@ -9,12 +9,16 @@ const anonymous = { phase: 'anonymous', account: null };
 
 function createSession(setIdentity) {
   const request = createApiClient();
-  const { getCurrentSession, invalidateCsrf } = createAuthEndpoints(request);
+  const endpoints = createAuthEndpoints(request);
+  const { getCurrentSession, invalidateCsrf } = endpoints;
   // See specs/002-authentication/data-model.md, Frontend identity's
   // monotonically advancing generation.
   let generation = 0;
   let controller = new globalThis.AbortController();
   let flight;
+  // See specs/002-authentication/data-model.md, Frontend identity's
+  // one active session-changing operation.
+  let mutation;
 
   function advanceGeneration() {
     generation += 1;
@@ -28,6 +32,64 @@ function createSession(setIdentity) {
     advanceGeneration();
     invalidateCsrf();
     setIdentity(anonymous);
+  }
+
+  async function changeSession(send, reconcile, viewSignal) {
+    viewSignal?.throwIfAborted();
+    if (mutation) {
+      throw new globalThis.DOMException(
+        'Session change in progress',
+        'AbortError',
+      );
+    }
+
+    const operation = new globalThis.AbortController();
+    const dispatched = generation;
+    mutation = operation;
+    try {
+      let result;
+      try {
+        result = await send(operation.signal);
+      } catch (error) {
+        viewSignal?.throwIfAborted();
+        throw error;
+      }
+      operation.signal.throwIfAborted();
+      if (dispatched !== generation) {
+        // An independent check may have read the cookie before the mutation
+        // completed. Read it again instead of adopting an older payload.
+        restoreSession();
+        throw new globalThis.DOMException('Session changed', 'AbortError');
+      }
+      advanceGeneration();
+      // The endpoint has already retired the proof for the previous cookie.
+      setIdentity(reconcile(result));
+      viewSignal?.throwIfAborted();
+      return result;
+    } finally {
+      mutation = undefined;
+    }
+  }
+
+  function signIn(credentials, { signal } = {}) {
+    return changeSession(
+      (operationSignal) =>
+        endpoints.signIn(credentials, { signal: operationSignal }),
+      ({ account }) => ({ phase: 'authenticated', account }),
+      signal,
+    );
+  }
+
+  function signOut({ signal } = {}) {
+    return changeSession(
+      (operationSignal) =>
+        endpoints.signOut({
+          signal: operationSignal,
+          acceptMissingSession: true,
+        }),
+      () => anonymous,
+      signal,
+    );
   }
 
   function protectedRequest(url, options, responseOptions) {
@@ -112,8 +174,13 @@ function createSession(setIdentity) {
       protectedRequest,
       invalidateSession,
       discoverSession,
+      signIn,
+      signOut,
     },
-    advanceGeneration,
+    dispose() {
+      advanceGeneration();
+      mutation?.abort();
+    },
     restoreSession,
   };
 }
@@ -146,7 +213,7 @@ export default function AuthProvider({ children }) {
     });
     return () => {
       active = false;
-      session.advanceGeneration();
+      session.dispose();
     };
   }, [session]);
 

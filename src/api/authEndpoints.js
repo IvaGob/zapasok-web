@@ -137,9 +137,14 @@ const session = decodeJson(200, validateSession);
 const receipt = decodeJson(202, validateRecoveryReceipt);
 const verification = decodeJson(200, validateRecoveryLink);
 
-function decodeDiscoverySession(bytes, response) {
+function decodeSession(bytes, response) {
   requireContract(response.headers.get('Cache-Control') === 'no-store');
   return session(bytes, response);
+}
+
+function decodeLogout(bytes, response) {
+  requireContract(response.headers.get('Cache-Control') === 'no-store');
+  return decodeNoContent(bytes, response);
 }
 
 function decodeProblem(bytes) {
@@ -149,7 +154,7 @@ function decodeProblem(bytes) {
   return problem;
 }
 
-function decodeDiscoveryProblem(bytes, { status, mediaType, headers }) {
+function decodeSessionProblem(bytes, { status, mediaType, headers }) {
   requireContract(
     mediaType === 'application/problem+json' &&
       headers.get('Cache-Control') === 'no-store',
@@ -213,7 +218,9 @@ export function bindAuthEndpoints(request) {
       {
         decodeSuccess,
         decodeProblem:
-          url === '/api/auth/me' ? decodeDiscoveryProblem : decodeProblem,
+          url === '/api/auth/me' || url === '/api/auth/logout'
+            ? decodeSessionProblem
+            : decodeProblem,
         unauthorizedContext: null,
         recoveryRequest,
       },
@@ -232,7 +239,7 @@ export function bindAuthEndpoints(request) {
     path,
     method,
     decodeSuccess,
-    { body, signal, cache, recoveryRequest = false } = {},
+    { body, signal, cache, recoveryRequest = false, acceptMissingSession } = {},
   ) {
     const options = { method, signal, cache };
     if (body !== undefined) {
@@ -267,12 +274,15 @@ export function bindAuthEndpoints(request) {
         if (rotatesIdentity) invalidateCsrf();
         return result;
       } catch (error) {
-        if (
-          current === generation &&
-          (path === '/me' || path === '/logout') &&
-          error.code === 'SESSION_REQUIRED'
-        ) {
-          invalidateCsrf();
+        if (error.code === 'SESSION_REQUIRED') {
+          if (
+            current === generation &&
+            (path === '/me' || path === '/logout')
+          ) {
+            invalidateCsrf();
+          }
+          // This catch covers the operation response, after proof acquisition.
+          if (acceptMissingSession) return;
         }
         if (!proof || !error.csrfRejected) throw error;
         if (current.proof === proof) current.proof = undefined;
@@ -292,11 +302,17 @@ export function bindAuthEndpoints(request) {
       return { token };
     },
     signIn: ({ username, password }, { signal } = {}) =>
-      call('/login', 'POST', session, { body: { username, password }, signal }),
+      call('/login', 'POST', decodeSession, {
+        body: { username, password },
+        signal,
+      }),
     getCurrentSession: ({ signal } = {}) =>
-      call('/me', 'GET', decodeDiscoverySession, { signal, cache: 'no-store' }),
-    signOut: ({ signal } = {}) =>
-      call('/logout', 'POST', decodeNoContent, { signal }),
+      call('/me', 'GET', decodeSession, { signal, cache: 'no-store' }),
+    signOut: ({ signal, acceptMissingSession } = {}) =>
+      call('/logout', 'POST', decodeLogout, {
+        signal,
+        acceptMissingSession,
+      }),
     requestPasswordRecovery: ({ email }, { signal } = {}) =>
       call('/recovery/requests', 'POST', receipt, {
         body: { email },
