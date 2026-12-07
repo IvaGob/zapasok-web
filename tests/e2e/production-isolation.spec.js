@@ -25,12 +25,27 @@ test(
     const files = (await readdir(buildOutDir, { recursive: true })).map(
       (file) => file.replaceAll('\\', '/'),
     );
+    expect(
+      files.filter((file) =>
+        /(?:^|\/)(?:dev-public|fixtures|mocks)(?:\/|$)/.test(file),
+      ),
+    ).toEqual([]);
     const scripts = files.filter((file) => /\.[cm]?js$/.test(file));
     expect(scripts.length).toBeGreaterThan(0);
     expect(
       files.filter((file) => /(?:^|\/)mockServiceWorker\.js$/i.test(file)),
     ).toEqual([]);
     expect(Object.keys(chunks).sort()).toEqual(scripts.sort());
+
+    const fixtureMarkers =
+      /owner\.fixture|employee\.fixture|__fixtures__\/auth-session|zapasok-mock-partition|mockServiceWorker\.js/;
+    for (const file of files.filter((file) =>
+      /\.(?:[cm]?js|html|json|css|map)$/.test(file),
+    )) {
+      expect(await readFile(join(buildOutDir, file), 'utf8'), file).not.toMatch(
+        fixtureMarkers,
+      );
+    }
 
     for (const [chunk, sourceIds] of Object.entries(chunks)) {
       expect(sourceIds.length, chunk).toBeGreaterThan(0);
@@ -67,6 +82,27 @@ test(
       });
       expect(await context.cookies()).toEqual([]);
     };
+
+    for (const path of [
+      '/api/auth/me',
+      '/__fixtures__/auth-session/api/auth/me',
+      '/mockServiceWorker.js',
+    ]) {
+      const response = await page.request.get(path, {
+        headers: { 'X-Zapasok-Mock': '1', Accept: 'application/json' },
+      });
+      expect(response.status(), path).toBe(404);
+      expect(response.headers()['set-cookie'], path).toBeUndefined();
+    }
+
+    const initialize = await page.request.post(
+      '/__fixtures__/auth-session/initialize',
+      {
+        headers: { 'X-Zapasok-Mock': '1', Accept: 'application/json' },
+      },
+    );
+    expect(initialize.status()).toBe(404);
+    expect(initialize.headers()['set-cookie']).toBeUndefined();
 
     for (const path of ['/stock', '/purchase']) {
       expect((await page.goto(path)).ok()).toBe(true);

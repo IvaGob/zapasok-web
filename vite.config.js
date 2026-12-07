@@ -2,6 +2,29 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { env } from 'node:process';
 
+function mockSessionMiddleware() {
+  return {
+    name: 'mock-session-middleware',
+    configureServer(server) {
+      const { VITE_USE_MOCKS, VITE_MOCK_ROLE, DEV } = server.config.env;
+      if (!DEV || VITE_USE_MOCKS !== 'true') return;
+
+      const fixture = server.ssrLoadModule('/src/api/mocks/sessionFixture.js');
+      const middleware = fixture.then(
+        ({ createSessionMiddleware, resolveMockRole }) =>
+          createSessionMiddleware(resolveMockRole(VITE_MOCK_ROLE)),
+      );
+      server.middlewares.use((request, response, next) => {
+        if (!request.url?.startsWith('/__fixtures__/auth-session/'))
+          return next();
+        middleware
+          .then((dispatch) => dispatch(request, response, next))
+          .catch(next);
+      });
+    },
+  };
+}
+
 function buildModuleMetadata() {
   return {
     name: 'build-module-metadata',
@@ -25,7 +48,11 @@ export default defineConfig(({ command, isPreview }) => {
   const isolationOutDir = command === 'build' && env.PLAYWRIGHT_BUILD_OUT_DIR;
 
   return {
-    plugins: [react(), ...(isolationOutDir ? [buildModuleMetadata()] : [])],
+    plugins: [
+      react(),
+      ...(isDevServer ? [mockSessionMiddleware()] : []),
+      ...(isolationOutDir ? [buildModuleMetadata()] : []),
+    ],
     build: isolationOutDir
       ? { outDir: isolationOutDir, emptyOutDir: true }
       : {},

@@ -10,8 +10,9 @@ async function bootstrap() {
     import.meta.env.DEV &&
     import.meta.env.VITE_USE_MOCKS === 'true'
   ) {
-    const { startBrowserMocks } = await import('./api/mocks/browser.js');
-    await startBrowserMocks();
+    const { createBrowserSessionHandlers, startBrowserMocks } =
+      await import('./api/mocks/browser.js');
+    await startBrowserMocks(...createBrowserSessionHandlers());
     const { resolveMockRole } = await import('./api/mocks/sessionFixture.js');
     initialRole = resolveMockRole(import.meta.env.VITE_MOCK_ROLE);
   }

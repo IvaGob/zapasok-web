@@ -1,6 +1,76 @@
+import { bypass, http, HttpResponse } from 'msw';
 import { setupWorker } from 'msw/browser';
+
+const fixturePath = '/__fixtures__/auth-session';
+
+function fixtureHeaders(requestHeaders) {
+  const headers = new globalThis.Headers(requestHeaders);
+  headers.set('X-Zapasok-Mock', '1');
+  const partition = globalThis.sessionStorage.getItem('zapasok-mock-partition');
+  if (partition) headers.set('X-Zapasok-Mock-Partition', partition);
+  return headers;
+}
+
+async function initializeBrowserSession() {
+  // Serialize cookie initialization across same-origin tabs before dispatch.
+  await globalThis.navigator.locks.request('zapasok-mock-session', async () => {
+    const response = await globalThis.fetch(
+      bypass(`${fixturePath}/initialize`, {
+        method: 'POST',
+        headers: fixtureHeaders(),
+        credentials: 'include',
+      }),
+    );
+    if (response.status !== 204) {
+      throw new Error('Could not initialize the development session fixture');
+    }
+  });
+}
+
+const sessionRoutes = [
+  ['get', '/api/auth/csrf'],
+  ['post', '/api/auth/login'],
+  ['get', '/api/auth/me'],
+  ['post', '/api/auth/logout'],
+];
+
+async function dispatchSession({ request }) {
+  const url = new globalThis.URL(request.url);
+  const headers = fixtureHeaders(request.headers);
+  const elapsed = globalThis.sessionStorage.getItem('zapasok-mock-elapsed');
+  if (elapsed !== null) headers.set('X-Zapasok-Mock-Elapsed', elapsed);
+
+  const response = await globalThis.fetch(
+    bypass(`${fixturePath}${url.pathname}`, {
+      method: request.method,
+      body: request.body ? await request.arrayBuffer() : undefined,
+      headers,
+      credentials: 'include',
+    }),
+  );
+  // Relay a bodyless logout explicitly so MSW can reconstruct the 204.
+  if (response.status === 204) {
+    return new HttpResponse(null, { status: 204, headers: response.headers });
+  }
+  return response;
+}
+
+export function createBrowserSessionHandlers() {
+  let initialization;
+  return sessionRoutes.map(([method, path]) =>
+    http[method](path, async (info) => {
+      // Wait for initialization only when an auth request actually needs it.
+      initialization ??= initializeBrowserSession().catch((error) => {
+        initialization = undefined;
+        throw error;
+      });
+      await initialization;
+      return dispatchSession(info);
+    }),
+  );
+}
 
 export async function startBrowserMocks(...handlers) {
   const worker = setupWorker(...handlers);
-  await worker.start({ onUnhandledRequest: 'bypass' });
+  await worker.start({ onUnhandledRequest: 'bypass', quiet: true });
 }

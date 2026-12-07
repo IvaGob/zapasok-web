@@ -109,3 +109,19 @@ Evidence: `.sdd/logs/002-authentication/runs/aef71aecbbfa43afaa3f400e8865bbd0/T0
 - `git diff --check HEAD` exited 0. `sha256sum -c` against the pre-run manifest exited 0 for both approved shell baselines.
 - Command logs and exit statuses are in [.sdd T007 attempt 2 evidence](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/aef71aecbbfa43afaa3f400e8865bbd0/T007/attempt-2/verification-20261206T213128Z). Both `test-results` and `playwright-report` were archived under `before-focused`, `before-verify`, `before-test-e2e`, `before-test-visual`, and `after-verify`.
 - The scenario cites the account ID and credential version, and the session identifier, account reference, credential version, timestamps, and expiry policy. [Authentication data model](/home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md)
+
+## T008 — 2026-12-07T01:24:20+00:00
+
+Developer: Scoped the development MSW bridge cookies for partition, session, and CSRF state to each Vite origin. The new regression test confirms that Owner and Employee sessions survive reload independently in one browser context and that logging out on either origin preserves the other session.
+
+Reviewer: The implementation meets T008’s acceptance criteria. The mock worker registers the session handlers before React renders, and the development store preserves session state across reloads without restoring revoked or expired sessions. Both production previews remain free of mock authentication.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/9897eb7730dc41f793f5f37aff213a85/T008/attempt-5` (local logs)
+
+- `CI=1 timeout 190s npx --no-install playwright test --project=dev tests/e2e/mock-mode.spec.js -g 'owner and employee origins'` reproduced the bug before the fix. It exited 1 when Owner discovery returned 401 SESSION_REQUIRED after the Employee origin opened.
+- `CI=1 timeout 210s npx --no-install playwright test --project=dev --project=preview --project=preview-development-override tests/e2e/mock-mode.spec.js tests/e2e/production-isolation.spec.js` exited 0 with 12 passes. Coverage included worker startup order, disabled mock flags, rejected credentials and CSRF, logout and expiry across reload, partition isolation, and both production previews.
+- `CI=1 timeout 360s npm run verify` ran with an evidence-archiving script shell and exited 0. Lint, formatting, build, 426 unit and component tests, 81 functional browser tests, and 2 visual comparisons passed.
+- `git diff --check` and `sha256sum -c` against the recorded approved baseline hashes exited 0. The accessibility checks recorded 82 contrast observations with a minimum of 5.105308:1, and 45 measured controls with a minimum width of 57 px and height of 44 px.
+- Logs and browser artifacts are in [attempt-5](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/9897eb7730dc41f793f5f37aff213a85/T008/attempt-5). `before-focused` contains the reproduced failure screenshots, `before-e2e` contains the focused run, `before-visual` contains the full functional run, and `after-verify` contains the visual run.

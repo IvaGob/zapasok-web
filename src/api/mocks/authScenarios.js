@@ -100,6 +100,7 @@ export function createAuthScenario({
   }
 
   return {
+    recovery: { cooldowns: new Map(), tokens: new Map() },
     initialize(role = null) {
       if (role === null) return null;
       for (const [id, account] of accountsById) {
