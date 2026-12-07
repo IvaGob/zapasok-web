@@ -142,3 +142,19 @@ Evidence: `.sdd/logs/002-authentication/runs/5d210fbfc6d3412ba882972cd4c016b2/T0
 - At 1440×900 and 390×844, the retry target measured 178×44 CSS pixels. Retry text contrast measured 6.88:1 and failure text contrast measured 15.72:1. Both keyboard retry checks passed.
 - Archived `test-results` and `playwright-report` under `before-functional`, `before-visual`, and `after-verify` in the [attempt-4 evidence directory](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/5d210fbfc6d3412ba882972cd4c016b2/T009/attempt-4>).
 - Discovery publishes the validated account only in the authenticated phase. [Frontend identity.phase and Frontend identity.validated account](</home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md>).
+
+## T010 — 2026-12-07T01:49:13+00:00
+
+Developer: AuthProvider revalidates the session after a persisted pageshow on public and protected routes. Protected content stays hidden until discovery resolves, and ordinary Back keeps the current session. Generation changes abort obsolete protected requests while preserving caller cancellation. A current protected 401 clears access, public 401s stay local, and 403 preserves identity. The controller owns task completion.
+
+Reviewer: T010 meets the selected acceptance criteria. A current-generation protected 401 clears access, public 401s stay local, and 403 preserves identity. Persisted pageshow triggers session revalidation on public and protected routes, with the guard withholding protected content until discovery resolves. Ordinary Back behavior is preserved.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/3369c729ac4a428ebb84437dbd42f717/T010/attempt-2` (local logs)
+
+- `timeout 90s npm run test:unit -- tests/component/AuthProvider.test.jsx tests/component/UnauthorizedRouting.test.jsx` exited 1 before the repair with the three expected regression failures. After the repair it exited 0 with all 21 tests passing. Restoration was tested with synthetic persisted `pageshow` events. See `repair-negative.log` and `focused.log`.
+- `timeout 360s npm run verify` exited 0. Lint, formatting, build, 442 unit and component tests, 86 end-to-end tests, and both read-only visual comparisons passed. Browser checks covered all 39 route and session combinations. Across 66 contrast observations and 47 measured controls, the minimum contrast was 5.56:1 and the minimum width and height were 57 and 44 CSS pixels. See `verify.log`.
+- `git diff --check HEAD` exited 0. `sha256sum -c` against the attempt 1 baseline manifest verified both approved PNGs before and after the run.
+- Logs and copies of `test-results` and `playwright-report` are in the [attempt 2 evidence directory](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/3369c729ac4a428ebb84437dbd42f717/T010/attempt-2>). The archives are `before-negative`, `before-focused`, `before-verify`, `before-visual`, and `after-verify`.
+- Request cancellation and stale-result checks follow Frontend identity’s monotonically advancing generation. [Authentication data model](</home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md:9>)

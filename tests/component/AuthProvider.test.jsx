@@ -206,3 +206,34 @@ test('invalidation aborts discovery and rejects a late successful response', asy
   await act(async () => pending.resolve(sessionResponse('Owner')));
   expectClosed();
 });
+
+test('restoration aborts discovery during decoding and uses a fresh result', async () => {
+  const body = Promise.withResolvers();
+  const stale = sessionResponse('Owner');
+  const decode = vi.spyOn(stale, 'arrayBuffer').mockReturnValue(body.promise);
+  const fresh = Promise.withResolvers();
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValueOnce(stale)
+    .mockReturnValueOnce(fresh.promise);
+  renderProtected(fetchImpl);
+  await act(async () => {});
+  expect(decode).toHaveBeenCalledOnce();
+
+  const event = new globalThis.Event('pageshow');
+  Object.defineProperty(event, 'persisted', { value: true });
+  fireEvent(globalThis, event);
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+  expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Check twice' }));
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+  await act(async () => {
+    body.resolve(await sessionResponse('Owner').arrayBuffer());
+  });
+  expectClosed();
+  expect(screen.getByText('Перевіряємо сеанс…')).toBeTruthy();
+  await act(async () => fresh.resolve(sessionResponse('Employee')));
+  await screen.findByRole('heading', { name: 'Сьогодні' });
+  expect(screen.queryByRole('link', { name: 'Закупівля' })).toBeNull();
+});

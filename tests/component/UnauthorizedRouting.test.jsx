@@ -4,9 +4,10 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { useState } from 'react';
-import { Link, MemoryRouter, useLocation } from 'react-router';
+import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import AuthProvider from '../../src/auth/AuthProvider.jsx';
 import { useAuth } from '../../src/auth/useAuth.js';
@@ -37,12 +38,15 @@ afterEach(() => {
 function RequestProbe() {
   const { request } = useAuth();
   const [status, setStatus] = useState(0);
+  const [controller] = useState(() => new globalThis.AbortController());
 
   async function send() {
     try {
-      await request('https://fixture.invalid/example');
+      await request('https://fixture.invalid/example', {
+        signal: controller.signal,
+      });
     } catch (error) {
-      setStatus(error.status);
+      if (error.name !== 'AbortError') setStatus(error.status);
     }
   }
 
@@ -50,6 +54,9 @@ function RequestProbe() {
     <>
       <button type="button" onClick={send}>
         Send fixture request
+      </button>
+      <button type="button" onClick={() => controller.abort()}>
+        Cancel fixture request
       </button>
       <output aria-label="HTTP status">{status}</output>
     </>
@@ -59,12 +66,17 @@ function RequestProbe() {
 function BoundaryProbe() {
   const { role } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   return (
     <>
       <output aria-label="Session">{role ?? 'Anonymous'}</output>
       <output aria-label="Route">{pathname}</output>
       <Link to="/stock">Open protected route</Link>
+      <Link to="/forgot-password">Open public route</Link>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back
+      </button>
     </>
   );
 }
@@ -142,4 +154,123 @@ test('a protected 403 reaches the caller and preserves the session', async () =>
   expect(screen.getByLabelText('Route').textContent).toBe('/stock');
   expect(screen.getByLabelText('Session').textContent).toBe('Owner');
   expect(screen.getByRole('heading', { name: 'Склад' })).toBeTruthy();
+});
+
+function showPage(persisted) {
+  const event = new globalThis.Event('pageshow');
+  Object.defineProperty(event, 'persisted', { value: persisted });
+  fireEvent(globalThis, event);
+}
+
+test('normal Back and non-persisted pageshow keep the current session', async () => {
+  const fetchImpl = await renderRoute('/products', 401);
+  fireEvent.click(screen.getByRole('link', { name: 'Open public route' }));
+  await screen.findByRole('heading', { name: 'Забули пароль' });
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await screen.findByRole('heading', { name: 'Продукти' });
+  showPage(false);
+  expect(screen.getByRole('heading', { name: 'Продукти' })).toBeTruthy();
+  expect(fetchImpl).not.toHaveBeenCalled();
+});
+
+test('a public page restored from bfcache revalidates before Back opens a protected route', async () => {
+  const fetchImpl = await renderRoute('/products', 401);
+  const restored = Promise.withResolvers();
+  fetchImpl.mockReturnValueOnce(restored.promise);
+  fireEvent.click(screen.getByRole('link', { name: 'Open public route' }));
+  await screen.findByRole('heading', { name: 'Забули пароль' });
+
+  showPage(true);
+  expect(screen.getByRole('heading', { name: 'Забули пароль' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByLabelText('Route').textContent).toBe('/products');
+  expect(screen.queryByRole('heading', { name: 'Продукти' })).toBeNull();
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+    discoveryPath,
+    expect.anything(),
+  );
+
+  await act(async () => restored.resolve(sessionResponse('Employee')));
+  await screen.findByRole('heading', { name: 'Сьогодні' });
+  expect(screen.getByLabelText('Session').textContent).toBe('Employee');
+});
+
+test('persisted pageshow withholds protected content until session absence is resolved', async () => {
+  const fetchImpl = await renderRoute('/stock', 401);
+  const restored = Promise.withResolvers();
+  fetchImpl.mockReturnValueOnce(restored.promise);
+
+  showPage(true);
+  expect(screen.getByLabelText('Route').textContent).toBe('/stock');
+  expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(
+    'Перевіряємо сеанс…',
+  );
+  expect(screen.queryByRole('heading', { name: 'Склад' })).toBeNull();
+  expect(screen.queryByRole('navigation')).toBeNull();
+  await act(async () => restored.resolve(sessionResponse()));
+  await screen.findByRole('heading', { name: 'Вхід' });
+});
+
+test.each(['headers', 'body'])(
+  'a stale protected 401 delayed at %s preserves the restored session',
+  async (boundary) => {
+    const fetchImpl = await renderRoute('/stock', 401);
+    const delayed = Promise.withResolvers();
+    const response = new globalThis.Response('{}', {
+      status: 401,
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+    const decode = vi.spyOn(response, 'text').mockReturnValue(delayed.promise);
+    fetchImpl.mockReturnValueOnce(
+      boundary === 'headers' ? delayed.promise : Promise.resolve(response),
+    );
+    sendRequest();
+    await act(async () => {});
+    const { signal } = fetchImpl.mock.calls[0][1];
+    expect(signal.aborted).toBe(false);
+    if (boundary === 'body') {
+      expect(decode).toHaveBeenCalledOnce();
+      expect(screen.getByLabelText('Session').textContent).toBe('Owner');
+    }
+
+    fetchImpl.mockResolvedValueOnce(sessionResponse('Employee'));
+    showPage(true);
+    expect(signal.aborted).toBe(true);
+    await screen.findByText('Employee');
+    await act(async () => {
+      if (boundary === 'headers') {
+        decode.mockResolvedValue('{}');
+        delayed.resolve(response);
+      } else {
+        delayed.resolve('{}');
+      }
+    });
+    expect(screen.getByLabelText('Route').textContent).toBe('/stock');
+    expect(screen.getByLabelText('Session').textContent).toBe('Employee');
+  },
+);
+
+test('a protected 401 cancelled during body decoding preserves the session', async () => {
+  const fetchImpl = await renderRoute('/stock', 401);
+  const body = Promise.withResolvers();
+  const response = new globalThis.Response('{}', {
+    status: 401,
+    headers: { 'Content-Type': 'application/problem+json' },
+  });
+  const decode = vi.spyOn(response, 'text').mockReturnValue(body.promise);
+  fetchImpl.mockResolvedValueOnce(response);
+
+  sendRequest();
+  await act(async () => {});
+  expect(decode).toHaveBeenCalledOnce();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Cancel fixture request' }),
+  );
+  expect(fetchImpl.mock.calls[0][1].signal.aborted).toBe(true);
+  await act(async () => body.resolve('{}'));
+
+  expect(screen.getByLabelText('Session').textContent).toBe('Owner');
+  expect(screen.getByLabelText('Route').textContent).toBe('/stock');
+  expect(screen.getByLabelText('HTTP status').textContent).toBe('0');
 });

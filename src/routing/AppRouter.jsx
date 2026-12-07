@@ -1,5 +1,5 @@
 import { Outlet, Route, Routes } from 'react-router';
-import { AuthContext, useAuth } from '../auth/useAuth.js';
+import { useAuth } from '../auth/useAuth.js';
 import AppLayout from '../layouts/AppLayout.jsx';
 import PublicLayout from '../layouts/PublicLayout.jsx';
 import NotFound from '../pages/NotFound.jsx';
@@ -32,7 +32,7 @@ function placeholderRoute({ path, label }) {
 }
 
 export default function AppRouter() {
-  const session = useAuth();
+  const { role } = useAuth();
   return (
     <Routes>
       <Route
@@ -45,15 +45,7 @@ export default function AppRouter() {
         {routes.public.map(placeholderRoute)}
       </Route>
       <Route element={<RequireAuth />}>
-        <Route
-          element={
-            <AuthContext
-              value={{ ...session, request: session.protectedRequest }}
-            >
-              <AppLayout items={navigationFor(session.role)} />
-            </AuthContext>
-          }
-        >
+        <Route element={<AppLayout items={navigationFor(role)} />}>
           {routes.authenticated.map(placeholderRoute)}
           <Route element={<RequireOwner />}>
             {routes.owner.map(placeholderRoute)}

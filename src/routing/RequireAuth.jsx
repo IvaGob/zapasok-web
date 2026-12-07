@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router';
-import { useAuth } from '../auth/useAuth.js';
+import { AuthContext, useAuth } from '../auth/useAuth.js';
 import styles from './RequireAuth.module.css';
 
 const failureMessages = {
@@ -8,9 +8,16 @@ const failureMessages = {
 };
 
 export default function RequireAuth() {
-  const { phase, discoverSession, discoveryFailure } = useAuth();
+  const session = useAuth();
+  const { phase, discoverSession, discoveryFailure } = session;
 
-  if (phase === 'authenticated') return <Outlet />;
+  if (phase === 'authenticated') {
+    return (
+      <AuthContext value={{ ...session, request: session.protectedRequest }}>
+        <Outlet />
+      </AuthContext>
+    );
+  }
   if (phase === 'anonymous') return <Navigate to="/login" replace />;
 
   const failed = phase === 'retryableFailure';
