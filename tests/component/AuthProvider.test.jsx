@@ -1,79 +1,208 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import { StrictMode } from 'react';
+import { Link, MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import AuthProvider from '../../src/auth/AuthProvider.jsx';
 import { useAuth } from '../../src/auth/useAuth.js';
+import AppRouter from '../../src/routing/AppRouter.jsx';
+import {
+  discoveryPath,
+  discoveryResponse,
+  sessionResponse,
+  unavailableDiscovery,
+} from '../fixtures/discovery.js';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function SessionProbe() {
-  const { role, invalidateSession } = useAuth();
-
+  const { account, discoverSession, invalidateSession } = useAuth();
+  const navigate = useNavigate();
   return (
     <>
-      <output>{role ?? 'Anonymous'}</output>
+      <output aria-label="Account">{account?.username}</output>
+      <Link to="/forgot-password">Public page</Link>
+      <Link to="/purchase">Protected page</Link>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          discoverSession();
+          discoverSession();
+        }}
+      >
+        Check twice
+      </button>
       <button type="button" onClick={invalidateSession}>
-        Invalidate session
+        Invalidate
       </button>
     </>
   );
 }
 
-test('starts anonymous without a controlled role', () => {
+function renderProtected(fetchImpl) {
+  vi.stubGlobal('fetch', fetchImpl);
   render(
-    <AuthProvider>
-      <SessionProbe />
-    </AuthProvider>,
+    <StrictMode>
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/forgot-password', '/purchase']}>
+          <AppRouter />
+          <SessionProbe />
+        </MemoryRouter>
+      </AuthProvider>
+    </StrictMode>,
   );
+}
 
-  expect(screen.getByRole('status').textContent).toBe('Anonymous');
+function expectClosed() {
+  expect(screen.queryByRole('heading', { name: 'Закупівля' })).toBeNull();
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(screen.getByLabelText('Account').textContent).toBe('');
+}
+
+test('deduplicates pending discovery and publishes only the validated owner', async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  const fetchImpl = vi.fn(() => promise);
+  const writeStorage = vi.spyOn(
+    document.defaultView.Storage.prototype,
+    'setItem',
+  );
+  renderProtected(fetchImpl);
+
+  expect(screen.getByText('Перевіряємо сеанс…')).toBeTruthy();
+  expectClosed();
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Check twice' }));
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+    discoveryPath,
+    expect.objectContaining({
+      method: 'GET',
+      credentials: 'include',
+    }),
+  );
+  await act(async () => resolve(sessionResponse('Owner')));
+  expect(screen.getByRole('heading', { name: 'Закупівля' })).toBeTruthy();
+  expect(screen.getByLabelText('Account').textContent).toBe('ira.fixture');
+  expect(writeStorage).not.toHaveBeenCalled();
 });
 
-test.each(['Employee', 'Owner'])(
-  'accepts %s and clears its session on invalidation',
-  (initialRole) => {
-    const writeStorage = vi.spyOn(
-      document.defaultView.Storage.prototype,
-      'setItem',
-    );
-    const { rerender, unmount } = render(
-      <AuthProvider initialRole={initialRole}>
-        <SessionProbe />
-      </AuthProvider>,
-    );
+test('authoritative absence replaces the protected history entry', async () => {
+  renderProtected(vi.fn(async () => sessionResponse()));
+  await screen.findByRole('heading', { name: 'Вхід' });
+  expectClosed();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await screen.findByRole('heading', { name: 'Забули пароль' });
+});
 
-    expect(screen.getByRole('status').textContent).toBe(initialRole);
-    fireEvent.click(screen.getByRole('button', { name: 'Invalidate session' }));
-
-    rerender(
-      <AuthProvider initialRole={initialRole}>
-        <SessionProbe />
-      </AuthProvider>,
+test.each([
+  [
+    'transport',
+    'Не вдалося з’єднатися із сервісом.',
+    async () => {
+      throw new TypeError('Offline');
+    },
+  ],
+  [
+    'service unavailable',
+    'Сервіс тимчасово недоступний.',
+    async () =>
+      new globalThis.Response(unavailableDiscovery.body, unavailableDiscovery),
+  ],
+  [
+    'malformed outage',
+    'Отримано неочікувану відповідь.',
+    async () => new globalThis.Response(null, { status: 503 }),
+  ],
+  [
+    'outage with a wrong media type',
+    'Отримано неочікувану відповідь.',
+    async () =>
+      new globalThis.Response(unavailableDiscovery.body, {
+        status: 503,
+        headers: {
+          ...unavailableDiscovery.headers,
+          'Content-Type': 'application/json',
+        },
+      }),
+  ],
+  [
+    'outage without a cache policy',
+    'Отримано неочікувану відповідь.',
+    async () =>
+      new globalThis.Response(unavailableDiscovery.body, {
+        status: 503,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+  ],
+  [
+    'invalid role',
+    'Отримано неочікувану відповідь.',
+    async () => sessionResponse('Admin'),
+  ],
+  [
+    'unrecognized 401',
+    'Отримано неочікувану відповідь.',
+    async () => new globalThis.Response(null, { status: 401 }),
+  ],
+  [
+    'malformed session absence',
+    'Отримано неочікувану відповідь.',
+    async () =>
+      new globalThis.Response(discoveryResponse().body, {
+        status: 401,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        },
+      }),
+  ],
+])(
+  '%s failure closes the shell and allows protected retry',
+  async (_name, feedback, fail) => {
+    const retry = Promise.withResolvers();
+    const fetchImpl = vi
+      .fn()
+      .mockImplementationOnce(fail)
+      .mockReturnValueOnce(retry.promise);
+    renderProtected(fetchImpl);
+    await screen.findByText(feedback);
+    expectClosed();
+    expect(screen.queryByRole('heading', { name: 'Вхід' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Public page' }));
+    await screen.findByRole('heading', { name: 'Забули пароль' });
+    fireEvent.click(screen.getByRole('link', { name: 'Protected page' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Спробувати ще раз' }),
     );
-    expect(screen.getByRole('status').textContent).toBe('Anonymous');
-
-    unmount();
-    render(
-      <AuthProvider>
-        <SessionProbe />
-      </AuthProvider>,
-    );
-    expect(screen.getByRole('status').textContent).toBe('Anonymous');
-    expect(writeStorage).not.toHaveBeenCalled();
+    expect(screen.getByText('Перевіряємо сеанс…')).toBeTruthy();
+    expectClosed();
+    await act(async () => retry.resolve(sessionResponse('Employee')));
+    await screen.findByRole('heading', { name: 'Сьогодні' });
+    expect(screen.queryByRole('link', { name: 'Закупівля' })).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   },
 );
 
-test.each(['Admin', 'owner', '', 1, null])(
-  'keeps an unrecognized controlled role (%j) anonymous',
-  (initialRole) => {
-    render(
-      <AuthProvider initialRole={initialRole}>
-        <SessionProbe />
-      </AuthProvider>,
-    );
-
-    expect(screen.getByRole('status').textContent).toBe('Anonymous');
-  },
-);
+test('invalidation aborts discovery and rejects a late successful response', async () => {
+  const pending = Promise.withResolvers();
+  const fetchImpl = vi.fn(() => pending.promise);
+  renderProtected(fetchImpl);
+  await act(async () => {});
+  const [, { signal }] = fetchImpl.mock.calls[0];
+  fireEvent.click(screen.getByRole('button', { name: 'Invalidate' }));
+  await screen.findByRole('heading', { name: 'Вхід' });
+  expect(signal.aborted).toBe(true);
+  await act(async () => pending.resolve(sessionResponse('Owner')));
+  expectClosed();
+});

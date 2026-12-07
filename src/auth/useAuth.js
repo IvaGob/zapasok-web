@@ -9,5 +9,5 @@ export function useAuth() {
     throw new Error('useAuth must be used within AuthProvider');
   }
 
-  return auth;
+  return { ...auth, role: auth.account?.role ?? null };
 }

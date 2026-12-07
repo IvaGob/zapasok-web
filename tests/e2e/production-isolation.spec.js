@@ -2,6 +2,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
+import { discoveryResponse } from '../fixtures/discovery.js';
+
 const excludedModule =
   /(?:^|\/)(?:node_modules\/(?:msw|@mswjs)(?:\/|$)|src\/api\/mocks\/|tests\/fixtures\/)/;
 
@@ -58,7 +60,7 @@ test(
 );
 
 test(
-  'the preview stays anonymous and serves public views',
+  'the hostile preview stays closed without discovery and serves public views',
   {
     tag: '@preview-only',
   },
@@ -106,14 +108,20 @@ test(
 
     for (const path of ['/stock', '/purchase']) {
       expect((await page.goto(path)).ok()).toBe(true);
-      await expect(page).toHaveURL('/login');
+      await expect(page).toHaveURL(path);
+      await expect(page.getByRole('status')).toHaveText(
+        'Отримано неочікувану відповідь.',
+      );
       await expect(
-        page.getByRole('heading', { name: 'Вхід', exact: true }),
+        page.getByRole('button', { name: 'Спробувати ще раз' }),
       ).toBeVisible();
+      await expect(page.getByRole('navigation')).toHaveCount(0);
+      await expect(page.getByRole('heading')).toHaveCount(0);
       await expectNoMockState();
     }
 
     for (const [path, heading, screenshot] of [
+      ['/login', 'Вхід', 'login'],
       ['/forgot-password', 'Забули пароль', 'public'],
       ['/production-isolation-unknown', '404 — Сторінку не знайдено', '404'],
     ]) {
@@ -133,5 +141,12 @@ test(
       });
       await expectNoMockState();
     }
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill(discoveryResponse()),
+    );
+    await page.goto('/purchase?role=Owner');
+    await expect(page).toHaveURL('/login');
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    await expectNoMockState();
   },
 );

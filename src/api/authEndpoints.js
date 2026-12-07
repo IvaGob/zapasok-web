@@ -137,11 +137,29 @@ const session = decodeJson(200, validateSession);
 const receipt = decodeJson(202, validateRecoveryReceipt);
 const verification = decodeJson(200, validateRecoveryLink);
 
+function decodeDiscoverySession(bytes, response) {
+  requireContract(response.headers.get('Cache-Control') === 'no-store');
+  return session(bytes, response);
+}
+
 function decodeProblem(bytes) {
   const body = utf8.decode(bytes);
   const problem = parseAuthProblem(body);
   requireUniqueJsonMembers(body);
   return problem;
+}
+
+function decodeDiscoveryProblem(bytes, { status, mediaType, headers }) {
+  requireContract(
+    mediaType === 'application/problem+json' &&
+      headers.get('Cache-Control') === 'no-store',
+  );
+  if (status === 401) {
+    requireContract(
+      headers.get('WWW-Authenticate') === 'Session realm="zapasOk"',
+    );
+  }
+  return decodeProblem(bytes);
 }
 
 async function waitForProof(proof, signal) {
@@ -194,7 +212,8 @@ export function bindAuthEndpoints(request) {
       { ...options, redirect: 'error' },
       {
         decodeSuccess,
-        decodeProblem,
+        decodeProblem:
+          url === '/api/auth/me' ? decodeDiscoveryProblem : decodeProblem,
         unauthorizedContext: null,
         recoveryRequest,
       },
@@ -213,9 +232,9 @@ export function bindAuthEndpoints(request) {
     path,
     method,
     decodeSuccess,
-    { body, signal, recoveryRequest = false } = {},
+    { body, signal, cache, recoveryRequest = false } = {},
   ) {
-    const options = { method, signal };
+    const options = { method, signal, cache };
     if (body !== undefined) {
       options.headers = { 'Content-Type': 'application/json' };
       options.body = JSON.stringify(body);
@@ -275,7 +294,7 @@ export function bindAuthEndpoints(request) {
     signIn: ({ username, password }, { signal } = {}) =>
       call('/login', 'POST', session, { body: { username, password }, signal }),
     getCurrentSession: ({ signal } = {}) =>
-      call('/me', 'GET', session, { signal }),
+      call('/me', 'GET', decodeDiscoverySession, { signal, cache: 'no-store' }),
     signOut: ({ signal } = {}) =>
       call('/logout', 'POST', decodeNoContent, { signal }),
     requestPasswordRecovery: ({ email }, { signal } = {}) =>

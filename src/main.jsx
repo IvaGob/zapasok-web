@@ -4,7 +4,6 @@ import App from './App.jsx';
 const container = document.getElementById('root');
 
 async function bootstrap() {
-  let initialRole = null;
   if (
     import.meta.env.MOCK_SERVE &&
     import.meta.env.DEV &&
@@ -13,11 +12,9 @@ async function bootstrap() {
     const { createBrowserSessionHandlers, startBrowserMocks } =
       await import('./api/mocks/browser.js');
     await startBrowserMocks(...createBrowserSessionHandlers());
-    const { resolveMockRole } = await import('./api/mocks/sessionFixture.js');
-    initialRole = resolveMockRole(import.meta.env.VITE_MOCK_ROLE);
   }
 
-  createRoot(container).render(<App initialRole={initialRole} />);
+  createRoot(container).render(<App />);
 }
 
 bootstrap().catch((error) => {

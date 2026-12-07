@@ -1,6 +1,6 @@
 import { stdout } from 'node:process';
-import { URLSearchParams } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { discoveryResponse } from '../fixtures/discovery.js';
 import { viewports } from './fixtures/viewports.js';
 
 function luminance(rgb) {
@@ -100,13 +100,9 @@ for (const [name, viewport] of Object.entries(viewports)) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    const openFixture = (path, role) => {
-      const params = new URLSearchParams({ path, role });
-      return page.goto(`/tests/fixtures/routing.html?${params}`);
-    };
-
+    const { employeeUrl, ownerUrl } = testInfo.project.metadata;
     const resetPath = '/reset-password?token=fixture';
-    await openFixture(resetPath, 'Owner');
+    await page.goto(ownerUrl + resetPath);
     await expect(
       page.getByRole('main').getByRole('heading', { name: 'Новий пароль' }),
     ).toBeVisible();
@@ -117,7 +113,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await capture(page, testInfo, `${name}-public`);
 
-    await openFixture('/stock/42', 'Employee');
+    await page.goto(employeeUrl + '/stock/42');
     await expect(
       page.getByRole('main').getByRole('heading', { name: 'Продукт' }),
     ).toBeVisible();
@@ -151,7 +147,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
       page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
     ).toBeVisible();
 
-    await openFixture('/purchase', 'Owner');
+    await page.goto(ownerUrl + '/purchase');
     const adminDestinations = [
       ['Продукти', '/products'],
       ['Постачальники', '/suppliers'],
@@ -236,7 +232,10 @@ for (const [name, viewport] of Object.entries(viewports)) {
       await expect(adminButton).toHaveAttribute('aria-expanded', 'false');
     }
     await page.reload();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/suppliers$/);
+    await expect(
+      page.getByRole('heading', { name: 'Постачальники' }),
+    ).toBeVisible();
 
     await page.goto('/purchase');
     await expect(page).toHaveURL(/\/login$/);
@@ -256,6 +255,9 @@ for (const [name, viewport] of Object.entries(viewports)) {
 test('built bootstrap ignores a role query and redirects protected access @preview-only', async ({
   page,
 }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill(discoveryResponse()),
+  );
   await page.goto('/purchase?role=Owner');
   await expect(page).toHaveURL(
     (url) => url.pathname === '/login' && !url.search,

@@ -140,11 +140,18 @@ export function createApiClient({
           status,
           mediaType,
           contentLength: response.headers?.get('Content-Length') ?? null,
+          headers: response.headers,
         });
       } else if (!response.ok && isJsonError && decodeProblem) {
         const bytes = await response.arrayBuffer();
         signal?.throwIfAborted();
-        metadata = mapProblem(decodeProblem(bytes));
+        metadata = mapProblem(
+          decodeProblem(bytes, {
+            status,
+            mediaType,
+            headers: response.headers,
+          }),
+        );
       } else if (hasBody && (response.ok || isJsonError)) {
         const body = await response.text();
         signal?.throwIfAborted();

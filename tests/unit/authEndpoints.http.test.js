@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createAuthEndpoints } from '../../src/api/authEndpoints.js';
 import { createApiClient } from '../../src/api/client.js';
+import { discoveryResponse } from '../fixtures/discovery.js';
 import { server } from '../fixtures/mswServer.js';
 
 const origin = 'https://frontend-fixture.test';
@@ -25,6 +26,8 @@ const recovery = { email: 'iryna+work@example.test' };
 const marker = 'synthetic-private-marker';
 const csrfProof = 'fixture-proof';
 const sessionCookie = '__Host-zapasok-session=synthetic-opaque-id';
+const absence = discoveryResponse();
+const noStore = { 'Cache-Control': 'no-store' };
 
 const operations = [
   ['acquireCsrfToken', 'GET', '/csrf', undefined, 200, { token: csrfProof }],
@@ -106,7 +109,7 @@ it.each(operations)(
           },
           {
             status: 401,
-            headers: { 'Content-Type': 'application/problem+json' },
+            headers: absence.headers,
           },
         );
       }
@@ -120,7 +123,7 @@ it.each(operations)(
       });
       return status === 204
         ? new HttpResponse(null, { status })
-        : HttpResponse.json(result, { status });
+        : HttpResponse.json(result, { status, headers: noStore });
     };
     const { endpoints, fetchImpl, handle } = setup(
       method,
@@ -155,6 +158,7 @@ it.each(operations)(
         '/api/auth' + path,
         expect.objectContaining({
           credentials: 'include',
+          ...(path === '/me' && { cache: 'no-store' }),
           signal:
             path === '/csrf' ? expect.any(globalThis.AbortSignal) : signal,
         }),
@@ -186,7 +190,7 @@ it.each(operations)(
         { type: 'about:blank', status: 401, title: 'Unauthorized', code },
         {
           status: 401,
-          headers: { 'Content-Type': 'application/problem+json' },
+          headers: absence.headers,
         },
       ),
     );
@@ -200,6 +204,44 @@ it.each(operations)(
   },
 );
 
+it.each([
+  ['missing', {}],
+  ['cacheable', { 'Cache-Control': 'public, max-age=3600' }],
+])('rejects discovery success with %s cache policy', async (_name, headers) => {
+  const { endpoints, onUnauthorized } = setup('GET', '/me', () =>
+    HttpResponse.json(owner, { headers }),
+  );
+
+  await expect(endpoints.getCurrentSession()).rejects.toMatchObject({
+    kind: 'decode',
+    status: 200,
+  });
+  expect(onUnauthorized).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['wrong media type', 'Content-Type', 'application/json'],
+  ['missing challenge', 'WWW-Authenticate', null],
+  ['wrong challenge', 'WWW-Authenticate', 'Basic realm="zapasOk"'],
+  ['missing cache policy', 'Cache-Control', null],
+])('rejects discovery absence with %s', async (_name, header, value) => {
+  const headers = new globalThis.Headers(absence.headers);
+  if (value === null) headers.delete(header);
+  else headers.set(header, value);
+  const { endpoints, onUnauthorized } = setup(
+    'GET',
+    '/me',
+    () => new HttpResponse(absence.body, { status: 401, headers }),
+  );
+
+  await expect(endpoints.getCurrentSession()).rejects.toMatchObject({
+    kind: 'http',
+    status: 401,
+    code: undefined,
+  });
+  expect(onUnauthorized).not.toHaveBeenCalled();
+});
+
 it.each(operations)(
   'rejects an undeclared success status for %s',
   async (operation, method, path, body, status, result) => {
@@ -207,7 +249,7 @@ it.each(operations)(
     const { endpoints, handle } = setup(method, path, () =>
       result === undefined
         ? new HttpResponse(null, { status: wrongStatus })
-        : HttpResponse.json(result, { status: wrongStatus }),
+        : HttpResponse.json(result, { status: wrongStatus, headers: noStore }),
     );
     await expect(invoke(endpoints, operation, body)).rejects.toMatchObject({
       kind: 'decode',
@@ -247,7 +289,7 @@ it.each([
     () =>
       new HttpResponse(wireBody, {
         status,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...noStore, 'Content-Type': 'application/json' },
       }),
   );
   await expect(invoke(endpoints, operation, body)).rejects.toMatchObject({
@@ -281,7 +323,7 @@ it.each([
       path,
       () =>
         new HttpResponse(wireBody, {
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...noStore, 'Content-Type': 'application/json' },
         }),
     );
 
@@ -356,7 +398,9 @@ it.each(
     ].map((expiry) => ({ ...employee, expiresAt: expiry })),
   ].map((payload) => [payload]),
 )('rejects invalid session data %j on discovery and login', async (payload) => {
-  const discovery = setup('GET', '/me', () => HttpResponse.json(payload));
+  const discovery = setup('GET', '/me', () =>
+    HttpResponse.json(payload, { headers: noStore }),
+  );
   const signIn = setup('POST', '/login', () => HttpResponse.json(payload));
   await expect(discovery.endpoints.getCurrentSession()).rejects.toMatchObject({
     kind: 'decode',
@@ -575,7 +619,9 @@ it.each([
 
 it('keeps configured proof out of auth endpoints and uses acquired proof for login', async () => {
   const fetchImpl = vi.fn(async (url) =>
-    HttpResponse.json(url.endsWith('/csrf') ? { token: csrfProof } : employee),
+    HttpResponse.json(url.endsWith('/csrf') ? { token: csrfProof } : employee, {
+      headers: noStore,
+    }),
   );
   const getCsrfToken = vi.fn(() => 'configured-proof');
   const endpoints = createAuthEndpoints(
@@ -656,7 +702,7 @@ it.each([
     'getCurrentSession',
     '/me',
     undefined,
-    () => csrfProblem('SESSION_REQUIRED', 401),
+    () => new HttpResponse(absence.body, absence),
   ],
 ])(
   'renews the proof across wrappers after %s changes the identity context',

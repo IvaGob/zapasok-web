@@ -27,7 +27,13 @@ export function mockAuthProblem(code, extensions) {
     { type: 'about:blank', status, title, code, ...extensions },
     {
       status,
-      headers: { ...jsonHeaders, 'Content-Type': 'application/problem+json' },
+      headers: {
+        ...jsonHeaders,
+        'Content-Type': 'application/problem+json',
+        ...(status === 401 && {
+          'WWW-Authenticate': 'Session realm="zapasOk"',
+        }),
+      },
     },
   );
 }

@@ -12,6 +12,8 @@ import AuthProvider from '../../src/auth/AuthProvider.jsx';
 import { useAuth } from '../../src/auth/useAuth.js';
 import AppRouter from '../../src/routing/AppRouter.jsx';
 
+import { discoveryPath, sessionResponse } from '../fixtures/discovery.js';
+
 vi.mock('../../src/pages/RoutePlaceholder.jsx', async (importOriginal) => {
   const { default: RoutePlaceholder } = await importOriginal();
 
@@ -67,19 +69,23 @@ function BoundaryProbe() {
   );
 }
 
-function renderRoute(path, status) {
-  const fetchImpl = vi.fn(
-    async () => new globalThis.Response(null, { status }),
+async function renderRoute(path, status) {
+  const fetchImpl = vi.fn(async (url) =>
+    url === discoveryPath
+      ? sessionResponse('Owner')
+      : new globalThis.Response(null, { status }),
   );
   vi.stubGlobal('fetch', fetchImpl);
   render(
-    <AuthProvider initialRole="Owner">
+    <AuthProvider>
       <MemoryRouter initialEntries={[path]}>
         <BoundaryProbe />
         <AppRouter />
       </MemoryRouter>
     </AuthProvider>,
   );
+  await screen.findByText('Owner');
+  fetchImpl.mockClear();
   return fetchImpl;
 }
 
@@ -89,7 +95,7 @@ function sendRequest() {
 
 test('repeated 401s across the login redirect clear the session and leave login usable', async () => {
   const lateResponse = Promise.withResolvers();
-  const fetchImpl = renderRoute('/products', 401);
+  const fetchImpl = await renderRoute('/products', 401);
   fetchImpl.mockImplementationOnce(() => lateResponse.promise);
   sendRequest();
   sendRequest();
@@ -114,7 +120,7 @@ test('repeated 401s across the login redirect clear the session and leave login 
 });
 
 test('repeated public 401s keep the current route usable and preserve the session', async () => {
-  const fetchImpl = renderRoute('/forgot-password', 401);
+  const fetchImpl = await renderRoute('/forgot-password', 401);
   sendRequest();
   await screen.findByText('401');
   sendRequest();
@@ -129,7 +135,7 @@ test('repeated public 401s keep the current route usable and preserve the sessio
 });
 
 test('a protected 403 reaches the caller and preserves the session', async () => {
-  renderRoute('/stock', 403);
+  await renderRoute('/stock', 403);
   sendRequest();
 
   await screen.findByText('403');

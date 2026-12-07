@@ -5,9 +5,9 @@ import AppRouter from './routing/AppRouter.jsx';
 import './styles/tokens.css';
 import './styles/base.css';
 
-export default function App({ initialRole }) {
+export default function App() {
   return (
-    <AuthProvider initialRole={initialRole}>
+    <AuthProvider>
       <BrowserRouter>
         <AppRouter />
       </BrowserRouter>

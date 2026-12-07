@@ -1,13 +1,23 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import App from '../../src/App.jsx';
 import PublicLayout from '../../src/layouts/PublicLayout.jsx';
 import RoutePlaceholder from '../../src/pages/RoutePlaceholder.jsx';
 
-afterEach(cleanup);
+import { sessionResponse } from '../fixtures/discovery.js';
 
-test('renders the Ukrainian inventory shell in the main landmark', () => {
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test('renders the Ukrainian inventory shell in the main landmark', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => sessionResponse()),
+  );
   render(<App />);
+  await screen.findByRole('heading', { name: 'ЗапасОк' });
 
   const main = within(screen.getByRole('main'));
   expect(main.getByRole('heading', { level: 1, name: 'ЗапасОк' })).toBeTruthy();

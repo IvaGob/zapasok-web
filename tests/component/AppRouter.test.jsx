@@ -1,10 +1,15 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import AuthProvider from '../../src/auth/AuthProvider.jsx';
 import AppRouter from '../../src/routing/AppRouter.jsx';
 
-afterEach(cleanup);
+import { sessionResponse } from '../fixtures/discovery.js';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function CurrentLocation() {
   const { pathname, search } = useLocation();
@@ -67,9 +72,13 @@ test.each([
   ]),
 ])(
   'opens %s as %s and lands at %s',
-  (path, role, destination, label, links) => {
+  async (path, role, destination, label, links) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => sessionResponse(role)),
+    );
     const { container } = render(
-      <AuthProvider initialRole={role}>
+      <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
           <AppRouter />
           <CurrentLocation />
@@ -77,6 +86,7 @@ test.each([
       </AuthProvider>,
     );
 
+    await screen.findByRole('heading', { name: label });
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { name: label })).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe(destination);

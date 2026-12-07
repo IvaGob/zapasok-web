@@ -1,6 +1,11 @@
 import { stdout } from 'node:process';
 import { URL } from 'node:url';
 import { expect, test } from '@playwright/test';
+import {
+  discoveryPath,
+  discoveryResponse,
+  unavailableDiscovery,
+} from '../fixtures/discovery.js';
 import { viewports } from './fixtures/viewports.js';
 
 test(
@@ -15,7 +20,14 @@ test(
     ).toBeVisible();
     expect(await page.evaluate(() => globalThis.localStorage.length)).toBe(0);
     expect(await page.evaluate(() => globalThis.sessionStorage.length)).toBe(0);
-    expect(await page.context().cookies()).toEqual([]);
+    const cookies = await page.context().cookies();
+    expect(cookies).toContainEqual(
+      expect.objectContaining({
+        name: expect.stringMatching(/^mock-zapasok-session\./),
+        httpOnly: true,
+      }),
+    );
+    expect(cookies.every(({ httpOnly }) => httpOnly)).toBe(true);
     await testInfo.attach('owner-purchase', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -32,6 +44,9 @@ for (const flag of ['absent', 'false', 'production']) {
         flag === 'production'
           ? baseURL
           : testInfo.project.metadata.mockDisabledOrigins[flag];
+      await page.route(`${origin}/api/auth/me`, (route) =>
+        route.fulfill(discoveryResponse()),
+      );
       await page.goto(`${origin}/purchase`);
       await expect(page).toHaveURL(`${origin}/login`);
       await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
@@ -131,6 +146,11 @@ for (const [name, viewport] of Object.entries(viewports)) {
           new URL(response.url()).pathname,
         ),
     );
+    if (testInfo.project.name === 'preview') {
+      await page.route('**/api/auth/me', (route) =>
+        route.fulfill(discoveryResponse()),
+      );
+    }
     const response = await page.goto('/');
     expect(response.ok()).toBe(true);
     await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
@@ -255,3 +275,171 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await verifyAccessibility(page, testInfo, viewport, [heading, description]);
   });
 }
+
+for (const [name, viewport] of Object.entries(viewports)) {
+  test(`protected discovery fails closed and retries on ${name} @preview-only`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    const transport = Promise.withResolvers();
+    const success = Promise.withResolvers();
+    let attempts = 0;
+    await page.route(`**${discoveryPath}`, async (route) => {
+      expect(route.request().method()).toBe('GET');
+      attempts++;
+      if (attempts === 1) {
+        await transport.promise;
+        await route.abort('failed');
+      } else if (attempts === 2) {
+        await route.fulfill({ ...discoveryResponse('Owner'), body: '{' });
+      } else if (attempts === 3) {
+        await route.fulfill({
+          ...discoveryResponse(),
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+          },
+        });
+      } else if (attempts === 4) {
+        await route.fulfill({
+          ...unavailableDiscovery,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } else if (attempts === 5) {
+        await route.fulfill(unavailableDiscovery);
+      } else {
+        await success.promise;
+        await route.fulfill(discoveryResponse('Owner'));
+      }
+    });
+
+    const status = page.getByRole('status');
+    const retry = page.getByRole('button', { name: 'Спробувати ще раз' });
+    const protectedHeading = page.getByRole('heading', { name: 'Закупівля' });
+    const expectClosed = async () => {
+      await expect(page).toHaveURL('/purchase');
+      await expect(protectedHeading).toHaveCount(0);
+      await expect(page.getByRole('navigation')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Вхід' })).toHaveCount(0);
+    };
+
+    try {
+      await page.goto('/purchase');
+      await expect(status).toHaveText('Перевіряємо сеанс…');
+      await expectClosed();
+      await testInfo.attach(`${name}-pending-discovery`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      transport.resolve();
+      await expect(status).toHaveText('Не вдалося з’єднатися із сервісом.');
+      await expectClosed();
+      await page.keyboard.press('Tab');
+      await expect(retry).toBeFocused();
+      await expect(retry).toHaveCSS('outline-style', 'solid');
+      await expect(retry).toBeInViewport({ ratio: 1 });
+      await expect(status).toBeInViewport({ ratio: 1 });
+      await testInfo.attach(`${name}-failed-discovery`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await verifyAccessibility(page, testInfo, viewport, [status, retry], {
+        scenario: 'discovery failure',
+      });
+
+      await page.keyboard.press('Enter');
+      await expect.poll(() => attempts).toBe(2);
+      await expect(status).toHaveText('Отримано неочікувану відповідь.');
+      await expectClosed();
+      await retry.click();
+      await expect.poll(() => attempts).toBe(3);
+      await expect(status).toHaveText('Отримано неочікувану відповідь.');
+      await expectClosed();
+      await testInfo.attach(`${name}-malformed-absence`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await retry.click();
+      await expect.poll(() => attempts).toBe(4);
+      await expect(status).toHaveText('Отримано неочікувану відповідь.');
+      await expectClosed();
+      await retry.click();
+      await expect.poll(() => attempts).toBe(5);
+      await expect(status).toHaveText('Сервіс тимчасово недоступний.');
+      await expectClosed();
+      await testInfo.attach(`${name}-unavailable-discovery`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await retry.click();
+      await expect(status).toHaveText('Перевіряємо сеанс…');
+      await expectClosed();
+      await expect(retry).toHaveCount(0);
+      success.resolve();
+      await expect(protectedHeading).toBeVisible();
+      expect(attempts).toBe(6);
+      await page.reload();
+      await expect(protectedHeading).toBeVisible();
+      await expect(page).toHaveURL('/purchase');
+      expect(attempts).toBe(7);
+    } finally {
+      transport.resolve();
+      success.resolve();
+    }
+  });
+}
+
+for (const [name, cachePolicy] of [
+  ['missing', {}],
+  ['cacheable', { 'Cache-Control': 'public, max-age=3600' }],
+]) {
+  test(`protected discovery rejects an Owner response with ${name} cache policy @preview-only`, async ({
+    page,
+  }, testInfo) => {
+    const owner = discoveryResponse('Owner');
+    await page.route(`**${discoveryPath}`, (route) => route.fulfill(owner));
+    await page.route(
+      `**${discoveryPath}`,
+      (route) =>
+        route.fulfill({
+          ...owner,
+          headers: { 'Content-Type': 'application/json', ...cachePolicy },
+        }),
+      { times: 1 },
+    );
+
+    await page.goto('/purchase');
+    await expect(page.getByRole('status')).toHaveText(
+      'Отримано неочікувану відповідь.',
+    );
+    await expect(page).toHaveURL('/purchase');
+    const purchase = page.getByRole('heading', { name: 'Закупівля' });
+    await expect(purchase).toHaveCount(0);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await testInfo.attach(`${name}-cache-policy-discovery`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: 'Спробувати ще раз' }).click();
+    await expect(purchase).toBeVisible();
+    await expect(page).toHaveURL('/purchase');
+  });
+}
+
+test('authoritative absence replaces the protected history entry @preview-only', async ({
+  page,
+}) => {
+  await page.route(`**${discoveryPath}`, (route) =>
+    route.fulfill(discoveryResponse()),
+  );
+  await page.goto('/forgot-password');
+  await expect(
+    page.getByRole('heading', { name: 'Забули пароль' }),
+  ).toBeVisible();
+  await page.goto('/stock/42');
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/forgot-password');
+});

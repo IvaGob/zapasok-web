@@ -125,3 +125,20 @@ Evidence: `.sdd/logs/002-authentication/runs/9897eb7730dc41f793f5f37aff213a85/T0
 - `CI=1 timeout 360s npm run verify` ran with an evidence-archiving script shell and exited 0. Lint, formatting, build, 426 unit and component tests, 81 functional browser tests, and 2 visual comparisons passed.
 - `git diff --check` and `sha256sum -c` against the recorded approved baseline hashes exited 0. The accessibility checks recorded 82 contrast observations with a minimum of 5.105308:1, and 45 measured controls with a minimum width of 57 px and height of 44 px.
 - Logs and browser artifacts are in [attempt-5](/home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/9897eb7730dc41f793f5f37aff213a85/T008/attempt-5). `before-focused` contains the reproduced failure screenshots, `before-e2e` contains the focused run, `before-visual` contains the full functional run, and `after-verify` contains the visual run.
+
+## T009 — 2026-12-07T01:41:29+00:00
+
+Developer: Repaired single-flight session discovery. It bypasses the browser HTTP cache and requires Cache-Control: no-store before accepting an authenticated account. Browser regressions confirm that both missing and cacheable headers keep the protected route closed until a valid retry succeeds. The controller owns task completion.
+
+Reviewer: Single-flight discovery controls protected access and satisfies the T009 acceptance criteria. This read-only review used the controller’s executed test results.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/5d210fbfc6d3412ba882972cd4c016b2/T009/attempt-4` (local logs)
+
+- `npm run test:unit -- tests/unit/authEndpoints.http.test.js -t 'rejects discovery success'` exited 1 before the fix as expected. Both malformed cache policies incorrectly admitted the Owner response. See `cache-regression-before.log` in the evidence directory.
+- `npm run verify` exited 0. Lint, formatting, build, 435 unit and component tests, 86 browser tests across development and both preview builds, and both exact shell comparisons passed. See [verify.log](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/5d210fbfc6d3412ba882972cd4c016b2/T009/attempt-4/verify.log>).
+- `npm run test:unit`, `npm run lint`, `npm run format:check`, and `git diff --check` passed again on the final files. `sha256sum -c` confirmed both approved baseline hashes.
+- At 1440×900 and 390×844, the retry target measured 178×44 CSS pixels. Retry text contrast measured 6.88:1 and failure text contrast measured 15.72:1. Both keyboard retry checks passed.
+- Archived `test-results` and `playwright-report` under `before-functional`, `before-visual`, and `after-verify` in the [attempt-4 evidence directory](</home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/5d210fbfc6d3412ba882972cd4c016b2/T009/attempt-4>).
+- Discovery publishes the validated account only in the authenticated phase. [Frontend identity.phase and Frontend identity.validated account](</home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md>).

@@ -48,7 +48,10 @@ async function expectEmptyCredentialStorage(page) {
       session: globalThis.sessionStorage.length,
     })),
   ).toEqual({ local: 0, session: 0 });
-  expect(await page.context().cookies()).toEqual([]);
+  for (const { name, httpOnly } of await page.context().cookies()) {
+    expect(name).toMatch(/^(?:mock-zapasok-session|zapasok-mock-partition)\./);
+    expect(httpOnly).toBe(true);
+  }
 }
 
 for (const role of ['anonymous', 'employee', 'owner']) {

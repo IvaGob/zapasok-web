@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { discoveryPath } from '../fixtures/discovery.js';
 import { viewports } from '../e2e/fixtures/viewports.js';
 
 const shellOrigin = 'http://127.0.0.1:5176';
@@ -41,7 +42,12 @@ export const shellCaptures = [
 export async function captureShell(page, { viewport, navigation }) {
   await page.setViewportSize(viewport);
   await page.clock.setFixedTime(new Date(shellTime));
-  const response = await page.goto(shellUrl);
+  const [discovery, response] = await Promise.all([
+    page.waitForResponse(shellOrigin + discoveryPath),
+    page.goto(shellUrl),
+  ]);
+  expect(discovery.fromServiceWorker()).toBe(true);
+  expect(discovery.status()).toBe(200);
   expect(response.ok()).toBe(true);
   await expect(page).toHaveURL(shellUrl);
   await expect(

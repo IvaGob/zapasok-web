@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { URL } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { discoveryPath } from '../fixtures/discovery.js';
 
 const fixturePage = '/tests/fixtures/browser-mock.html';
 const fixtureRequest = '/__fixtures__/browser-interception';
@@ -86,7 +87,12 @@ test(
       });
       observer.observe(document, { childList: true, subtree: true });
     });
-    await page.goto('/login');
+    const [discovery] = await Promise.all([
+      page.waitForResponse(baseURL + discoveryPath),
+      page.goto('/login'),
+    ]);
+    expect(discovery.fromServiceWorker()).toBe(true);
+    expect(discovery.status()).toBe(401);
     await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
     const controller = await page.evaluate(
       () => globalThis.workerAtFirstRender,
