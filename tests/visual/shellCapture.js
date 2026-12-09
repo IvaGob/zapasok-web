@@ -1,3 +1,4 @@
+import { URL } from 'node:url';
 import { expect } from '@playwright/test';
 import { discoveryPath } from '../fixtures/discovery.js';
 import { viewports } from '../e2e/fixtures/viewports.js';
@@ -79,4 +80,16 @@ export async function captureShell(page, { viewport, navigation }) {
     caret: 'hide',
     scale: 'css',
   });
+}
+
+export const shellCandidateDir = new URL(
+  '../../.sdd/artifacts/shell-signout/',
+  import.meta.url,
+);
+export const shellCaptureManifestName = 'capture-manifest.json';
+export const shellRepeatManifestName = 'repeat-manifest.json';
+
+export function chromiumRevisionFromExecutablePath(executablePath) {
+  const match = /chromium-(\d+)/.exec(executablePath ?? '');
+  return match ? match[1] : null;
 }

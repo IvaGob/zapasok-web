@@ -193,3 +193,31 @@ Evidence: `.sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T0
 - .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/t012-focused-unit-lint-build.log
 - .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/t012-focused-e2e.log
 - .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/t012-full-verify.log
+
+## T013 — 2026-12-09T00:41:01+00:00
+
+Developer: T013 implemented and validated: opt-in Owner shell candidate capture writes exactly 4 files to .sdd/artifacts/shell-signout/ (2 PNGs + capture/repeat manifests) via two isolated Playwright invocations; independent read-only validator checks exact output set, dimensions (1440x900, 390x844), SHA-256, reference environment and scenario mapping; repeat stability confirmed (byte-identical PNGs, matching approved baselines on unchanged shell); normal read-only visual verification still compares both original baselines; baselines untouched, no adoption, no commit/push, tasks.md/progress.md not edited.
+
+Reviewer: T013 satisfies its acceptance criteria: opt-in candidate capture, independent manifest validation, repeat-capture stability, environment/scenario validation, and unchanged read-only baseline comparison are all supported by the supplied evidence.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1` (local logs)
+
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/candidates-run1.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/candidates-run2.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/integrity-run1.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/integrity-run2.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/integrity-final.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/negative-tamper-png.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/negative-extra-file.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/negative-tamper-env.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/visual-readonly.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/format-check.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/final-lint.log
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/hashes-final.txt
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/before-implementation/
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/before-candidates-run1/
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/before-candidates-run2/
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/before-visual-readonly/
+- .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/after-visual-readonly/

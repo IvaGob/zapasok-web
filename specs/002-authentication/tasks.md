@@ -79,7 +79,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 ## Phase 5 — User Story 5, shell sign-out and adoption (P1)
 
-- [ ] T013 [US5] Prepare opt-in Owner shell candidate capture and evidence using `tests/visual/capture.spec.js`, `tests/visual/shellCapture.js`, `playwright.config.js` and `package.json`.
+- [x] T013 [US5] Prepare opt-in Owner shell candidate capture and evidence using `tests/visual/capture.spec.js`, `tests/visual/shellCapture.js`, `playwright.config.js` and `package.json`.
   - Prerequisites — T009, T012. **FR-001, FR-012, SC-004**
   - Design — `d01_sohodni 1.png`, `m02_sohodni 1.png` and the approved shell PNGs.
   - Acceptance and verify — Use the existing real Owner Today route and capture configuration, with output for both shell files under `.sdd/artifacts/shell-signout/` using an explicit candidate invocation. Provide the independent read-only manifest validator and repeat-capture check described below. Validate exact output set, dimensions, SHA-256, reference environment and scenario mapping. Verify stability on two isolated captures. Check the harness on the unchanged shell. Normal verification stays read-only and still compares both original baselines.

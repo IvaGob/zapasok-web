@@ -4,7 +4,9 @@ import { shellContext, shellServer } from './tests/visual/shellCapture.js';
 
 const devUrl = 'http://127.0.0.1:5173';
 const ownerUrl = shellServer.url;
-const captureCandidates = env.PLAYWRIGHT_CAPTURE_CANDIDATES === '1';
+const captureCandidates =
+  env.PLAYWRIGHT_CAPTURE_CANDIDATES === '1' ||
+  env.PLAYWRIGHT_CAPTURE_REPEAT === '1';
 const employeeUrl = 'http://127.0.0.1:5177';
 const previewUrl = 'http://127.0.0.1:4173';
 const overridePreviewUrl = 'http://127.0.0.1:4174';
