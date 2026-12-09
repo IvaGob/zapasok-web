@@ -93,7 +93,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 **Independent test** — Compare known and unknown synthetic addresses, registration-neutral throttling, reload, retry and fallback with a controlled clock.
 
-- [ ] T015 [US2] Add deterministic recovery admission/resend to `src/api/mocks/authScenarios.js`, `src/api/mocks/authHandlers.js` and `tests/unit/authRecoveryMocks.test.js`.
+- [x] T015 [US2] Add deterministic recovery admission/resend to `src/api/mocks/authScenarios.js`, `src/api/mocks/authHandlers.js` and `tests/unit/authRecoveryMocks.test.js`.
   - Prerequisites — T001, T002, T008. **FR-003–FR-005, FR-008, FR-013, SC-002**
   - Acceptance and verify — Use the same endpoint for initial and repeat requests. Check equal observable accepted and throttled responses for known and unknown addresses, the 60-second minimum, stricter rate limits, server countdown continuity across reload/contexts, controlled service and network failures, and unchanged existing password. Exercise approved admission versus issuance semantics without simulating email delivery. Cite [data-model.md](data-model.md) for `Recovery admission.backend receipt` and `Recovery admission.retry interval`.
 

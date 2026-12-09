@@ -1,8 +1,18 @@
 import unicodeData from '../../../scripts/auth-contract/unicode-15.1.0.tsv?raw';
-import { validateUsername } from '../../auth/validation.js';
+import {
+  validateRecoveryEmail,
+  validateUsername,
+} from '../../auth/validation.js';
 
 const idleLifetime = 30 * 60 * 1000;
 const absoluteLifetime = 12 * 60 * 60 * 1000;
+// Recovery admission.retry interval: account-neutral 60-second minimum after
+// every accepted admission, initial and resend alike.
+const recoveryCooldown = 60 * 1000;
+// Stricter abuse limit: at most this many accepted admissions per canonical
+// throttle key inside the window; later attempts wait out the window.
+const recoveryWindowLimit = 3;
+const recoveryWindow = 15 * 60 * 1000;
 
 const caseFold = new Map(
   unicodeData
@@ -30,9 +40,23 @@ const syntheticAccounts = [
     username: 'employee.fixture',
     role: 'Employee',
     password: ' Employee fixture ',
+    email: 'employee.fixture@example.test',
   },
-  { username: 'owner.fixture', role: 'Owner', password: ' Owner fixture ' },
+  {
+    username: 'owner.fixture',
+    role: 'Owner',
+    password: ' Owner fixture ',
+    email: 'owner.fixture@example.test',
+  },
 ];
+
+// Recovery admission.canonical throttle key: validated address lowercased.
+// Dots and plus aliases are preserved, so only case and surrounding
+// whitespace variants share one key.
+function recoveryKey(input) {
+  const validated = validateRecoveryEmail(input);
+  return validated === null ? null : validated.toLowerCase();
+}
 
 // specs/002-authentication/data-model.md describes the mock authority modeled here.
 // Account.backend account ID and Account.credential version are private to this store.
@@ -43,9 +67,10 @@ export function createAuthScenario({
 } = {}) {
   const accountsById = new Map();
   const accountIdsByKey = new Map();
+  const accountIdsByEmailKey = new Map();
   const sessions = new Map();
   const csrfContexts = new Map();
-  for (const { username, role, password } of accounts) {
+  for (const { username, role, password, email } of accounts) {
     if (role !== 'Employee' && role !== 'Owner') {
       throw new Error('Expected a synthetic account role of Employee or Owner');
     }
@@ -53,9 +78,17 @@ export function createAuthScenario({
     if (key === null || accountIdsByKey.has(key)) {
       throw new Error('Expected distinct valid synthetic usernames');
     }
+    let emailKey = null;
+    if (email !== undefined) {
+      emailKey = recoveryKey(email);
+      if (emailKey === null || accountIdsByEmailKey.has(emailKey)) {
+        throw new Error('Expected distinct valid synthetic recovery emails');
+      }
+    }
     const id = nextId();
     accountsById.set(id, { username, role, password, credentialVersion: 1 });
     accountIdsByKey.set(key, id);
+    if (emailKey !== null) accountIdsByEmailKey.set(emailKey, id);
   }
 
   function issueSession(accountId) {
@@ -99,8 +132,10 @@ export function createAuthScenario({
       : null;
   }
 
+  const recovery = { cooldowns: new Map(), tokens: new Map() };
+
   return {
-    recovery: { cooldowns: new Map(), tokens: new Map() },
+    recovery,
     initialize(role = null) {
       if (role === null) return null;
       for (const [id, account] of accountsById) {
@@ -150,6 +185,42 @@ export function createAuthScenario({
         expiresAt: at + idleLifetime,
       });
       return { contextId: id, token };
+    },
+    // Recovery admission: one account-neutral policy for initial requests and
+    // resends. Acceptance records Recovery admission.backend receipt (the
+    // admission timestamps and retry interval below) in the scenario store, so
+    // the deadline survives reloads and new browser contexts sharing this
+    // scenario. Admission never issues a token or changes credentials, and the
+    // observable result does not depend on whether an account matches.
+    requestRecovery(email) {
+      const key = recoveryKey(email);
+      if (key === null) return null;
+      const at = now();
+      const previous = recovery.cooldowns.get(key);
+      const admissions = (previous?.admissions ?? []).filter(
+        (admittedAt) => at - admittedAt < recoveryWindow,
+      );
+      const receipt = { admissions, retryAt: previous?.retryAt ?? 0 };
+
+      let retryAt = receipt.retryAt;
+      if (admissions.length >= recoveryWindowLimit) {
+        retryAt = Math.max(retryAt, admissions[0] + recoveryWindow);
+      }
+      if (at < retryAt) {
+        recovery.cooldowns.set(key, receipt);
+        return {
+          outcome: 'throttled',
+          retryAfterSeconds: Math.ceil((retryAt - at) / 1000),
+        };
+      }
+
+      admissions.push(at);
+      receipt.retryAt = at + recoveryCooldown;
+      recovery.cooldowns.set(key, receipt);
+      return {
+        outcome: 'accepted',
+        retryAfterSeconds: recoveryCooldown / 1000,
+      };
     },
     allowsCsrf(sessionId, contextId, token) {
       const context = inspectCsrf(contextId, sessionId, now());

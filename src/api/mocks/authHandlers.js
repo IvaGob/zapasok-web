@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import {
   validateLegacyPassword,
+  validateRecoveryEmail,
   validateUsername,
 } from '../../auth/validation.js';
 
@@ -8,6 +9,7 @@ export const sessionCookieName = '__Host-zapasok-session';
 const csrfCookieName = '__Host-zapasok-csrf';
 const jsonHeaders = { 'Cache-Control': 'no-store' };
 const loginBodyLimit = 64 * 1024;
+const recoveryBodyLimit = 64 * 1024;
 
 const problemTypes = {
   BAD_REQUEST: [400, 'Bad Request'],
@@ -17,11 +19,12 @@ const problemTypes = {
   FORBIDDEN: [403, 'Forbidden'],
   REQUEST_TOO_LARGE: [413, 'Content Too Large'],
   UNSUPPORTED_MEDIA_TYPE: [415, 'Unsupported Media Type'],
+  RATE_LIMITED: [429, 'Too Many Requests'],
   VALIDATION_FAILED: [422, 'Unprocessable Content'],
   SERVICE_UNAVAILABLE: [503, 'Service Unavailable'],
 };
 
-export function mockAuthProblem(code, extensions) {
+export function mockAuthProblem(code, extensions, { headers } = {}) {
   const [status, title] = problemTypes[code];
   return HttpResponse.json(
     { type: 'about:blank', status, title, code, ...extensions },
@@ -33,6 +36,7 @@ export function mockAuthProblem(code, extensions) {
         ...(status === 401 && {
           'WWW-Authenticate': 'Session realm="zapasOk"',
         }),
+        ...headers,
       },
     },
   );
@@ -83,6 +87,38 @@ async function readLogin(request) {
   return body;
 }
 
+async function readRecovery(request) {
+  const mediaType = request.headers.get('Content-Type')?.split(';')[0].trim();
+  if (mediaType?.toLowerCase() !== 'application/json') {
+    return mockAuthProblem('UNSUPPORTED_MEDIA_TYPE');
+  }
+
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > recoveryBodyLimit)
+    return mockAuthProblem('REQUEST_TOO_LARGE');
+
+  let body;
+  try {
+    body = JSON.parse(
+      new globalThis.TextDecoder('utf-8', { fatal: true }).decode(bytes),
+    );
+  } catch {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+  if (typeof body?.email !== 'string' || Object.keys(body).length !== 1) {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+
+  if (validateRecoveryEmail(body.email) === null) {
+    return mockAuthProblem('VALIDATION_FAILED', {
+      fieldErrors: {
+        email: [body.email.trim() === '' ? 'REQUIRED' : 'INVALID_FORMAT'],
+      },
+    });
+  }
+  return body;
+}
+
 // Override callbacks are scoped to one handler set. They may await a test-controlled
 // gate, return an HTTP or network response, or return undefined for normal handling.
 export function createAuthHandlers(
@@ -114,14 +150,42 @@ export function createAuthHandlers(
   }
 
   // Controlled recovery responses share the auth CSRF boundary and leave idle activity untouched.
-  const recoveryHandlers = ['requests', 'verify']
-    .filter((operation) => recovery[operation])
-    .map((operation) =>
-      route('post', `/api/auth/recovery/${operation}`, operation, (info) => {
-        if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
-        return recovery[operation](info);
-      }),
-    );
+  // The requests operation is registered by default; a caller-supplied
+  // recovery.requests callback replaces the deterministic admission handling.
+  const recoveryHandlers = [
+    route('post', '/api/auth/recovery/requests', 'requests', async (info) => {
+      if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
+      if (recovery.requests) return recovery.requests(info);
+      const body = await readRecovery(info.request);
+      if (body instanceof globalThis.Response) return body;
+
+      const result = scenario.requestRecovery(body.email);
+      if (result === null) {
+        return mockAuthProblem('VALIDATION_FAILED', {
+          fieldErrors: { email: ['INVALID_FORMAT'] },
+        });
+      }
+      if (result.outcome === 'throttled') {
+        return mockAuthProblem(
+          'RATE_LIMITED',
+          { retry: { retryAfterSeconds: result.retryAfterSeconds } },
+          { headers: { 'Retry-After': String(result.retryAfterSeconds) } },
+        );
+      }
+      return HttpResponse.json(
+        { retryAfterSeconds: result.retryAfterSeconds },
+        { status: 202, headers: jsonHeaders },
+      );
+    }),
+    ...(recovery.verify
+      ? [
+          route('post', '/api/auth/recovery/verify', 'verify', (info) => {
+            if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
+            return recovery.verify(info);
+          }),
+        ]
+      : []),
+  ];
 
   return [
     route('get', '/api/auth/csrf', 'csrf', ({ sessionId, contextId }) => {
