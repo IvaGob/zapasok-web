@@ -11,3 +11,21 @@ tasks or progress, acceptance criteria, or approved visual baselines. Do not
 weaken tests, waive verification or review failures, approve checkpoints, or
 fabricate evidence. Do not commit, push, change the index, or run destructive Git
 commands. Report conflicts, external blockers and human decisions explicitly.
+
+TOKEN EFFICIENCY
+
+- Read only files directly relevant to the selected task.
+- Use targeted searches instead of reading entire documents.
+- Avoid repeatedly reading unchanged files.
+- Avoid unnecessary repository-wide exploration.
+- Run targeted tests during implementation.
+- Leave full project verification to the controller,
+  unless a specific acceptance criterion requires otherwise.
+- Do not read complete successful verification logs.
+- Inspect only relevant failures and diagnostic excerpts.
+- Review the selected task diff and its relevant dependencies.
+- Do not repeat checks already supported by reliable evidence.
+- Preserve all acceptance criteria and security requirements.
+- Stop when the selected task satisfies its acceptance criteria.
+- Do not implement unrelated improvements.
+- Keep summaries and recovery feedback concise.

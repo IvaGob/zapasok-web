@@ -16,3 +16,20 @@ If requirements conflict, approval is needed, or a command is blocked, report it
 instead of inventing results. Never adopt or overwrite visual baselines.
 Return the requested structured result with real commands and their outcomes,
 not just an assertion that checks passed. Stop after this task.
+TOKEN EFFICIENCY
+
+- Read only files directly relevant to the selected task.
+- Use targeted searches instead of reading entire documents.
+- Avoid repeatedly reading unchanged files.
+- Avoid unnecessary repository-wide exploration.
+- Run targeted tests during implementation.
+- Leave full project verification to the controller,
+  unless a specific acceptance criterion requires otherwise.
+- Do not read complete successful verification logs.
+- Inspect only relevant failures and diagnostic excerpts.
+- Review the selected task diff and its relevant dependencies.
+- Do not repeat checks already supported by reliable evidence.
+- Preserve all acceptance criteria and security requirements.
+- Stop when the selected task satisfies its acceptance criteria.
+- Do not implement unrelated improvements.
+- Keep summaries and recovery feedback concise.
