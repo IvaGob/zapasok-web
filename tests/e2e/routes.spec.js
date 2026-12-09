@@ -5,7 +5,7 @@ import { viewports } from './fixtures/viewports.js';
 const routeGroups = {
   public: [
     ['/login', 'Вхід'],
-    ['/forgot-password', 'Забули пароль'],
+    ['/forgot-password', 'Відновлення пароля'],
     ['/forgot-password/sent', 'Лист надіслано'],
     ['/reset-password', 'Новий пароль'],
     ['/reset-password/done', 'Пароль змінено'],

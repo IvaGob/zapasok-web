@@ -122,7 +122,7 @@ test(
 
     for (const [path, heading, screenshot] of [
       ['/login', 'Вхід', 'login'],
-      ['/forgot-password', 'Забули пароль', 'public'],
+      ['/forgot-password', 'Відновлення пароля', 'public'],
       ['/production-isolation-unknown', '404 — Сторінку не знайдено', '404'],
     ]) {
       expect((await page.goto(path)).ok()).toBe(true);

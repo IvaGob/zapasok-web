@@ -97,7 +97,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T001, T002, T008. **FR-003–FR-005, FR-008, FR-013, SC-002**
   - Acceptance and verify — Use the same endpoint for initial and repeat requests. Check equal observable accepted and throttled responses for known and unknown addresses, the 60-second minimum, stricter rate limits, server countdown continuity across reload/contexts, controlled service and network failures, and unchanged existing password. Exercise approved admission versus issuance semantics without simulating email delivery. Cite [data-model.md](data-model.md) for `Recovery admission.backend receipt` and `Recovery admission.retry interval`.
 
-- [ ] T016 [US2] Implement Forgot Password and transient request context in `src/pages/auth/ForgotPassword.jsx`, `src/pages/auth/`, `src/routing/AppRouter.jsx` and colocated component tests under `tests/component/`.
+- [x] T016 [US2] Implement Forgot Password and transient request context in `src/pages/auth/ForgotPassword.jsx`, `src/pages/auth/`, `src/routing/AppRouter.jsx` and colocated component tests under `tests/component/`.
   - Prerequisites — T001, T002, T012, T015. **FR-003, FR-004, FR-008, FR-011, FR-012, SC-001–SC-003**
   - Design — `d05_zabuly_parol 1.png`, `m08_zabuly_parol 1.png`.
   - Acceptance and verify — Test invalid/missing input without request, accepted navigation to the existing confirmation route, recognized field feedback, neutral cooldown/rate-limit, retry, login/back action and duplicate and detached-view behavior. Keep submitted address and deadline in memory outside persisted router state. Cite [data-model.md](data-model.md) for `Recovery admission.validated submitted address` and `Recovery admission.in-memory deadline`.

@@ -463,7 +463,7 @@ test('authoritative absence replaces the protected history entry @preview-only',
   );
   await page.goto('/forgot-password');
   await expect(
-    page.getByRole('heading', { name: 'Забули пароль' }),
+    page.getByRole('heading', { name: 'Відновлення пароля' }),
   ).toBeVisible();
   await page.goto('/stock/42');
   await expect(page).toHaveURL('/login');

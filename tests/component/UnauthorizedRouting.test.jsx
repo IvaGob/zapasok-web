@@ -162,7 +162,12 @@ test('repeated 401s across the login redirect clear the session and leave login 
 });
 
 test('repeated public 401s keep the current route usable and preserve the session', async () => {
-  const fetchImpl = await renderRoute('/forgot-password', 401);
+  // T016 replaced the '/forgot-password' placeholder with the real page,
+  // whose own form drives requests through the bound auth endpoints rather
+  // than the fixture probe. Exercise the same repeated-public-401 invariant
+  // on the still-placeholder public route '/reset-password', whose probe
+  // button remains available.
+  const fetchImpl = await renderRoute('/reset-password', 401);
   sendRequest();
   await screen.findByText('401');
   sendRequest();
@@ -170,7 +175,7 @@ test('repeated public 401s keep the current route usable and preserve the sessio
   // Flush the second response before checking route and session state.
   await act(async () => {});
 
-  expect(screen.getByLabelText('Route').textContent).toBe('/forgot-password');
+  expect(screen.getByLabelText('Route').textContent).toBe('/reset-password');
   expect(screen.getByLabelText('Session').textContent).toBe('Owner');
   fireEvent.click(screen.getByRole('link', { name: 'Open protected route' }));
   await screen.findByRole('heading', { name: 'Склад' });
@@ -195,7 +200,7 @@ function showPage(persisted) {
 test('normal Back and non-persisted pageshow keep the current session', async () => {
   const fetchImpl = await renderRoute('/products', 401);
   fireEvent.click(screen.getByRole('link', { name: 'Open public route' }));
-  await screen.findByRole('heading', { name: 'Забули пароль' });
+  await screen.findByRole('heading', { name: 'Відновлення пароля' });
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   await screen.findByRole('heading', { name: 'Продукти' });
   showPage(false);
@@ -208,10 +213,12 @@ test('a public page restored from bfcache revalidates before Back opens a protec
   const restored = Promise.withResolvers();
   fetchImpl.mockReturnValueOnce(restored.promise);
   fireEvent.click(screen.getByRole('link', { name: 'Open public route' }));
-  await screen.findByRole('heading', { name: 'Забули пароль' });
+  await screen.findByRole('heading', { name: 'Відновлення пароля' });
 
   showPage(true);
-  expect(screen.getByRole('heading', { name: 'Забули пароль' })).toBeTruthy();
+  expect(
+    screen.getByRole('heading', { name: 'Відновлення пароля' }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByLabelText('Route').textContent).toBe('/products');
   expect(screen.queryByRole('heading', { name: 'Продукти' })).toBeNull();

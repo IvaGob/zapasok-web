@@ -102,7 +102,7 @@ test('authoritative absence replaces the protected history entry', async () => {
   await screen.findByRole('heading', { name: 'Вхід' });
   expectClosed();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  await screen.findByRole('heading', { name: 'Забули пароль' });
+  await screen.findByRole('heading', { name: 'Відновлення пароля' });
 });
 
 test.each([
@@ -180,7 +180,7 @@ test.each([
     expectClosed();
     expect(screen.queryByRole('heading', { name: 'Вхід' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Public page' }));
-    await screen.findByRole('heading', { name: 'Забули пароль' });
+    await screen.findByRole('heading', { name: 'Відновлення пароля' });
     fireEvent.click(screen.getByRole('link', { name: 'Protected page' }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Спробувати ще раз' }),

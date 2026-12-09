@@ -252,3 +252,25 @@ Independent checks: 1 commands passed (including any expected-negative probes); 
 Evidence: `.sdd/logs/002-authentication/runs/b3cee7a1a2d24d6facc10e6e3528480b/T015/attempt-3` (local logs)
 
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/b3cee7a1a2d24d6facc10e6e3528480b/T015/attempt-1/implement.log
+
+## T016 — 2026-12-09T02:07:52+00:00
+
+Developer: T016 implemented/repaired: ForgotPassword validates missing/whitespace/malformed trimmed email with field feedback, focus and ARIA without making a request; accepted flow stores submitted email and in-memory deadline only in memory (no persisted router state/storage), navigates replace to /forgot-password/sent; covers recognized 422 field feedback, neutral 429 cooldown/rate-limit with retry after deadline, general retry retaining address, duplicate-submit guard while pending/cooldown, detached-view AbortController abort without navigation/context publish, and login/back actions. Commands in attempt-2 evidence: lint passed, format check passed, vitest-full 16 files/497 tests passed, build passed, full verify chain passed (497 unit, 99 e2e across dev/preview/override, 2 visual) with no failure markers; attempt-1 e2e timeouts pass in isolated rerun (10 passed) and full verify despite environmental Vite ENOSPC watcher messages from .sdd tree. Browser artifacts preserved under browser-evidence before subsequent runs, including verify-run test-results/playwright-report and desktop/mobile page screenshots matching d05/m08 designs after left-alignment CSS fix. git status shows only the 11 T016 files; no servers listening on 5173-5177/5199/4173-4175.
+
+Reviewer: T016 satisfies FR-003/FR-004/FR-008/FR-011/FR-012 and SC-001–SC-003: validation before any request with field feedback/focus/ARIA; accepted submissions navigate to the existing /forgot-password/sent route with email+deadline kept only in the in-memory recoveryRequestContext (no persisted router state, no storage); recognized 422 field mapping, neutral 429 cooldown honoring server retry metadata, retry from current view, duplicate-submission guard, detached-view abort, and login/back links all implemented and covered by substantive component tests. Full verify evidence supports the claims (497 unit, 99 e2e, 2 visual, lint, format, build). Scrutiny items resolved: 429 always carries retryAfterSeconds for recovery requests per authErrors/authEndpoints; aria-disabled pattern matches approved Login; UnauthorizedRouting route substitution preserves the 401 invariant. No fake/skipped/weakened tests, no scope creep, no security issues found.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/lint.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/format.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/vitest-full.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/build.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/verify.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/e2e-failing-specs-rerun1.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/browser-evidence/pre-existing
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/browser-evidence/rerun1-failing-specs
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/browser-evidence/verify-run
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/browser-evidence/page-desktop.png
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/1381b446d35f4bbba7b0d1b4e747acc7/T016/attempt-2/browser-evidence/page-mobile.png
