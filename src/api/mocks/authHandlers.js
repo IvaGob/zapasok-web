@@ -147,6 +147,38 @@ async function readRecoveryVerification(request) {
   return body;
 }
 
+// Reset shares the verification request gates (media, size, exact shape) and
+// adds the exact password and confirmation strings; the scenario applies the
+// 410-before-422 precedence once these structural checks pass.
+async function readPasswordReset(request) {
+  const mediaType = request.headers.get('Content-Type')?.split(';')[0].trim();
+  if (mediaType?.toLowerCase() !== 'application/json') {
+    return mockAuthProblem('UNSUPPORTED_MEDIA_TYPE');
+  }
+
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > recoveryBodyLimit)
+    return mockAuthProblem('REQUEST_TOO_LARGE');
+
+  let body;
+  try {
+    body = JSON.parse(
+      new globalThis.TextDecoder('utf-8', { fatal: true }).decode(bytes),
+    );
+  } catch {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+  if (
+    typeof body?.token !== 'string' ||
+    typeof body.password !== 'string' ||
+    typeof body.passwordConfirmation !== 'string' ||
+    Object.keys(body).length !== 3
+  ) {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+  return body;
+}
+
 // Override callbacks are scoped to one handler set. They may await a test-controlled
 // gate, return an HTTP or network response, or return undefined for normal handling.
 export function createAuthHandlers(
@@ -221,6 +253,39 @@ export function createAuthHandlers(
         { accountHint: verification.accountHint },
         { status: 200, headers: jsonHeaders },
       );
+    }),
+    route('post', '/api/auth/recovery/reset', 'reset', async (info) => {
+      if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
+      if (recovery.reset) return recovery.reset(info);
+      const body = await readPasswordReset(info.request);
+      if (body instanceof globalThis.Response) return body;
+
+      const result = scenario.resetPassword(
+        body.token,
+        body.password,
+        body.passwordConfirmation,
+        info.sessionId,
+      );
+      if (result.outcome === 'unusable') {
+        return mockAuthProblem('RECOVERY_LINK_UNUSABLE', {
+          detail: 'The token is invalid, expired, used or superseded.',
+        });
+      }
+      if (result.outcome === 'validation_failed') {
+        return mockAuthProblem('VALIDATION_FAILED', {
+          detail: 'Input failed validation.',
+          fieldErrors: result.fieldErrors,
+        });
+      }
+      return new HttpResponse(null, {
+        status: 204,
+        headers: {
+          ...jsonHeaders,
+          ...(result.clearSessionCookie && {
+            'Set-Cookie': cookie(sessionCookieName, ''),
+          }),
+        },
+      });
     }),
   ];
 

@@ -2,6 +2,7 @@ import unicodeData from '../../../scripts/auth-contract/unicode-15.1.0.tsv?raw';
 import {
   maskRecoveryEmail,
   validateRecoveryEmail,
+  validateResetPassword,
   validateUsername,
 } from '../../auth/validation.js';
 
@@ -354,6 +355,74 @@ export function createAuthScenario({
         ? maskRecoveryEmail(account.email)
         : null;
       return accountHint ? { accountHint } : null;
+    },
+    // Password change.token, Password change.exact new password and
+    // Password change.exact confirmation: the token is revalidated at commit
+    // time before any new-password validation runs. A validation failure
+    // leaves the token, credential and sessions untouched. On success the
+    // token consumption, exact password replacement and Account.credential
+    // version increment (revoking every prior session for the account)
+    // commit together, synchronously, so exactly one concurrent reset can
+    // win. Raising the committed sequence also blocks a stale issuance that
+    // was still pending when the reset committed.
+    resetPassword(token, password, passwordConfirmation, presentedSessionId) {
+      if (!isCanonicalRecoveryToken(token)) return { outcome: 'unusable' };
+      const tokenDigest = recoveryTokenDigest(token);
+      const record = recovery.tokens.get(tokenDigest);
+      if (
+        !record ||
+        record.tokenDigest !== tokenDigest ||
+        record.disposition !== 'active' ||
+        now() >= record.expiresAt
+      ) {
+        return { outcome: 'unusable' };
+      }
+      const account = accountsById.get(record.accountId);
+      if (!account) return { outcome: 'unusable' };
+      const clearSessionCookie =
+        sessions.get(presentedSessionId)?.accountId === record.accountId;
+
+      if (!password.isWellFormed() || !passwordConfirmation.isWellFormed()) {
+        const fieldErrors = {};
+        if (!password.isWellFormed())
+          fieldErrors.password = ['INVALID_UNICODE'];
+        if (!passwordConfirmation.isWellFormed())
+          fieldErrors.passwordConfirmation = ['INVALID_UNICODE'];
+        return { outcome: 'validation_failed', fieldErrors };
+      }
+
+      const validation = validateResetPassword(password, passwordConfirmation);
+      if (validation.outcome !== 'accept') {
+        const fieldByOutcome = {
+          invalid_format: ['password', 'INVALID_FORMAT'],
+          too_short: ['password', 'TOO_SHORT'],
+          too_long: ['password', 'TOO_LONG'],
+          all_decimal_digits: ['password', 'ALL_DECIMAL_DIGITS'],
+          all_whitespace: ['password', 'ALL_WHITESPACE'],
+          confirmation_mismatch: ['passwordConfirmation', 'MISMATCH'],
+        };
+        const [field, code] = fieldByOutcome[validation.outcome];
+        return {
+          outcome: 'validation_failed',
+          fieldErrors: { [field]: [code] },
+        };
+      }
+
+      record.disposition = 'consumed';
+      account.password = password;
+      account.credentialVersion += 1;
+      for (const [id, session] of sessions) {
+        if (session.accountId === record.accountId) sessions.delete(id);
+      }
+      committedSequences.set(
+        record.accountId,
+        Math.max(
+          issuanceSequences.get(record.accountId) ?? 0,
+          committedSequences.get(record.accountId) ?? 0,
+          record.sequence,
+        ),
+      );
+      return { outcome: 'reset', clearSessionCookie };
     },
     allowsCsrf(sessionId, contextId, token) {
       const context = inspectCsrf(contextId, sessionId, now());

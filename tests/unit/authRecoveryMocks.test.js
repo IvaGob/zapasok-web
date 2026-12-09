@@ -4,6 +4,7 @@ import { createApiClient } from '../../src/api/client.js';
 import {
   createAuthHandlers,
   mockAuthProblem,
+  sessionCookieName,
 } from '../../src/api/mocks/authHandlers.js';
 import { createAuthScenario } from '../../src/api/mocks/authScenarios.js';
 import { createMockBrowser, server } from '../fixtures/mswServer.js';
@@ -81,12 +82,39 @@ function setup({
     });
   }
 
+  async function sendReset(browser, bodyObject) {
+    const { token: csrfToken } = await browser.acquireCsrfToken();
+    return browser.send('/api/auth/recovery/reset', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': csrfToken,
+      },
+      body: JSON.stringify(bodyObject),
+    });
+  }
+
+  async function sendResetRaw(browser, body, headers = {}) {
+    const { token } = await browser.acquireCsrfToken();
+    return browser.send('/api/auth/recovery/reset', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': token,
+        ...headers,
+      },
+      body,
+    });
+  }
+
   return {
     scenario,
     client,
     sendRecovery,
     sendVerify,
     sendVerifyRaw,
+    sendReset,
+    sendResetRaw,
     advance(milliseconds) {
       time += milliseconds;
     },
@@ -390,6 +418,26 @@ async function expectUnusable(response) {
   });
   expect(JSON.stringify(body)).not.toContain(knownEmail);
   return body;
+}
+
+async function expectReset(response) {
+  expect(response.status).toBe(204);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  await expect(response.text()).resolves.toBe('');
+}
+
+async function expectValidation(response, fieldErrors) {
+  expect(response.status).toBe(422);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(response.headers.get('Content-Type')).toBe('application/problem+json');
+  await expect(response.json()).resolves.toEqual({
+    type: 'about:blank',
+    status: 422,
+    title: 'Unprocessable Content',
+    code: 'VALIDATION_FAILED',
+    detail: 'Input failed validation.',
+    fieldErrors,
+  });
 }
 
 it('derives a canonical token only from the injected random bytes', async () => {
@@ -770,4 +818,551 @@ it('discards a stale issuance when a newer sequence commits first', async () => 
   expect(activeRecords(scenario)).toHaveLength(1);
   await expectUnusable(await sendVerify(browser, firstToken));
   await expectHint(await sendVerify(browser, secondToken));
+});
+
+it('resets to the exact new password, consumes the token and rejects the old password', async () => {
+  const { client, scenario, sendRecovery, sendVerify, sendReset } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  await expectHint(await sendVerify(browser, token));
+
+  const exact = '  Синтетичний пароль 👍  ';
+  await expect(
+    browser.resetPassword({
+      token,
+      password: exact,
+      passwordConfirmation: exact,
+    }),
+  ).resolves.toBeUndefined();
+
+  const [record] = [...scenario.recovery.tokens.values()];
+  expect(record.disposition).toBe('consumed');
+  expect(activeRecords(scenario)).toHaveLength(0);
+  await expectUnusable(await sendVerify(browser, token));
+  await expectUnusable(
+    await sendReset(browser, {
+      token,
+      password: 'Another valid 💪',
+      passwordConfirmation: 'Another valid 💪',
+    }),
+  );
+
+  await expect(
+    browser.signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+  await expect(
+    browser.signIn({
+      username: 'employee.fixture',
+      password: exact.trim(),
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+  await expect(
+    browser.signIn({
+      username: 'employee.fixture',
+      password: exact.toUpperCase(),
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+  await expect(
+    browser.signIn({ username: 'employee.fixture', password: exact }),
+  ).resolves.toMatchObject({
+    account: { username: 'employee.fixture', role: 'Employee' },
+  });
+});
+
+it('returns 410 before new-password validation for every unusable token string', async () => {
+  const { client, scenario, sendRecovery, sendReset, advance } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const browser = client();
+  const invalidPassword = { password: 'short', passwordConfirmation: 'nope' };
+
+  await expectUnusable(
+    await sendReset(browser, {
+      token: unknownCanonicalToken,
+      ...invalidPassword,
+    }),
+  );
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const first = scenario.recovery.outbox.at(-1).token;
+  advance(60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const secondToken = scenario.recovery.outbox.at(-1).token;
+
+  await expectUnusable(
+    await sendReset(browser, { token: '', ...invalidPassword }),
+  );
+  await expectUnusable(
+    await sendReset(browser, { token: first, ...invalidPassword }),
+  );
+  // The expired token is unusable too, still before field validation. A
+  // fresh context avoids the idle CSRF lifetime of the original browser.
+  advance(60 * 60 * second);
+  await expectUnusable(
+    await sendReset(client(), { token: secondToken, ...invalidPassword }),
+  );
+});
+
+it('rejects malformed reset bodies and gates before token lookup', async () => {
+  const { client, scenario, sendRecovery, sendVerify, sendResetRaw } = setup();
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  const valid = {
+    token,
+    password: 'A valid password',
+    passwordConfirmation: 'A valid password',
+  };
+
+  // Security gate first: a missing CSRF token wins over an unusable token.
+  const missingCsrf = await browser.send('/api/auth/recovery/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      token: unknownCanonicalToken,
+      password: 'short',
+      passwordConfirmation: 'nope',
+    }),
+  });
+  await expectProblem(missingCsrf, 403, 'CSRF_REJECTED');
+
+  await expectProblem(
+    await sendResetRaw(browser, '{not json'),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(await sendResetRaw(browser, 'null'), 400, 'BAD_REQUEST');
+  await expectProblem(
+    await sendResetRaw(
+      browser,
+      JSON.stringify({
+        password: valid.password,
+        passwordConfirmation: valid.passwordConfirmation,
+      }),
+    ),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(
+    await sendResetRaw(browser, JSON.stringify({ ...valid, token: 42 })),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(
+    await sendResetRaw(browser, JSON.stringify({ ...valid, password: 42 })),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(
+    await sendResetRaw(
+      browser,
+      JSON.stringify({ ...valid, passwordConfirmation: 42 }),
+    ),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(
+    await sendResetRaw(browser, JSON.stringify({ ...valid, extra: true })),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(
+    await sendResetRaw(browser, JSON.stringify(valid), {
+      'Content-Type': 'text/plain',
+    }),
+    415,
+    'UNSUPPORTED_MEDIA_TYPE',
+  );
+  await expectProblem(
+    await sendResetRaw(
+      browser,
+      JSON.stringify({ ...valid, token: 'x'.repeat(70 * 1024) }),
+    ),
+    413,
+    'REQUEST_TOO_LARGE',
+  );
+
+  await expectHint(await sendVerify(browser, token));
+  expect(activeRecords(scenario)).toHaveLength(1);
+});
+
+it('maps exact reset validation errors and preserves the token and prior state', async () => {
+  const { client, scenario, sendRecovery, sendVerify, sendReset } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const browser = client();
+  const sessionClient = client();
+
+  await expect(
+    sessionClient.signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+
+  const cases = [
+    [
+      { password: 'short1', passwordConfirmation: 'short1' },
+      { password: ['TOO_SHORT'] },
+    ],
+    [
+      { password: '😀'.repeat(129), passwordConfirmation: '😀'.repeat(129) },
+      { password: ['TOO_LONG'] },
+    ],
+    [
+      { password: '12345678', passwordConfirmation: '12345678' },
+      { password: ['ALL_DECIMAL_DIGITS'] },
+    ],
+    [
+      { password: '١٢٣٤٥٦٧٨', passwordConfirmation: '١٢٣٤٥٦٧٨' },
+      { password: ['ALL_DECIMAL_DIGITS'] },
+    ],
+    [
+      { password: '        ', passwordConfirmation: '        ' },
+      { password: ['ALL_WHITESPACE'] },
+    ],
+    [
+      { password: 'abcd\rEFGH', passwordConfirmation: 'abcd\rEFGH' },
+      { password: ['INVALID_FORMAT'] },
+    ],
+    [
+      {
+        password: 'A valid password',
+        passwordConfirmation: 'A valid password!',
+      },
+      { passwordConfirmation: ['MISMATCH'] },
+    ],
+    [
+      { password: 'abcdefg\ud800', passwordConfirmation: 'abcdefg\ud800' },
+      {
+        password: ['INVALID_UNICODE'],
+        passwordConfirmation: ['INVALID_UNICODE'],
+      },
+    ],
+    [
+      {
+        password: 'A valid password',
+        passwordConfirmation: 'A valid passwor\ud800',
+      },
+      { passwordConfirmation: ['INVALID_UNICODE'] },
+    ],
+    [
+      { password: 'abcdefg\ud800', passwordConfirmation: 'A valid password' },
+      { password: ['INVALID_UNICODE'] },
+    ],
+  ];
+
+  for (const [fields, fieldErrors] of cases) {
+    await expectValidation(
+      await sendReset(browser, { token, ...fields }),
+      fieldErrors,
+    );
+    const [record] = activeRecords(scenario);
+    expect(record.disposition).toBe('active');
+    await expectHint(await sendVerify(browser, token));
+  }
+
+  expect(scenario.recovery.tokens.size).toBe(1);
+  await expect(sessionClient.getCurrentSession()).resolves.toMatchObject({
+    account: { username: 'employee.fixture' },
+  });
+  await expect(
+    client().signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+});
+
+it('revalidates supersession at commit time after a successful verification', async () => {
+  const { client, scenario, sendRecovery, sendVerify, sendReset, advance } =
+    setup({ randomBytes: sequentialBytes() });
+  const browser = client();
+  const replacement = {
+    password: 'Replacement password',
+    passwordConfirmation: 'Replacement password',
+  };
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const first = scenario.recovery.outbox.at(-1).token;
+  await expectHint(await sendVerify(browser, first));
+
+  advance(60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const secondToken = scenario.recovery.outbox.at(-1).token;
+  await expectHint(await sendVerify(browser, secondToken));
+
+  await expectUnusable(
+    await sendReset(browser, { token: first, ...replacement }),
+  );
+  await expectReset(
+    await sendReset(browser, { token: secondToken, ...replacement }),
+  );
+  await expect(
+    client().signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+  await expect(
+    client().signIn({
+      username: 'employee.fixture',
+      password: 'Replacement password',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+});
+
+it('rejects commit at the sixty-minute expiry boundary', async () => {
+  const { client, scenario, sendRecovery, sendVerify, sendReset, advance } =
+    setup({ randomBytes: sequentialBytes() });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+
+  advance(60 * 60 * second - second);
+  await expectHint(await sendVerify(client(), token));
+  advance(second);
+  await expectUnusable(
+    await sendReset(client(), {
+      token,
+      password: 'Replacement password',
+      passwordConfirmation: 'Replacement password',
+    }),
+  );
+  await expect(
+    client().signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+});
+
+it('allows exactly one concurrent reset winner for the same token', async () => {
+  const { client, scenario, sendRecovery, sendReset } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+
+  const firstPassword = 'First winner password';
+  const secondPassword = 'Second winner password';
+  const [first, second] = await Promise.all([
+    sendReset(client(), {
+      token,
+      password: firstPassword,
+      passwordConfirmation: firstPassword,
+    }),
+    sendReset(client(), {
+      token,
+      password: secondPassword,
+      passwordConfirmation: secondPassword,
+    }),
+  ]);
+  expect([first.status, second.status].sort()).toEqual([204, 410]);
+
+  const winner =
+    first.status === 204
+      ? { response: first, password: firstPassword }
+      : { response: second, password: secondPassword };
+  const loser =
+    winner.response === first
+      ? { response: second, password: secondPassword }
+      : { response: first, password: firstPassword };
+  await expectReset(winner.response);
+  await expectUnusable(loser.response);
+
+  await expect(
+    client().signIn({
+      username: 'employee.fixture',
+      password: winner.password,
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+  await expect(
+    client().signIn({ username: 'employee.fixture', password: loser.password }),
+  ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+});
+
+it('revokes every session for the reset account and preserves unrelated sessions', async () => {
+  const { client, scenario, sendRecovery, sendReset } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const employeeA = client();
+  const employeeB = client();
+  const owner = client();
+  const anonymous = client();
+
+  await expect(
+    employeeA.signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+  await expect(
+    employeeB.signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+  await expect(
+    owner.signIn({ username: 'owner.fixture', password: ' Owner fixture ' }),
+  ).resolves.toMatchObject({
+    account: { username: 'owner.fixture', role: 'Owner' },
+  });
+
+  await expectAccepted(await sendRecovery(anonymous, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  const response = await sendReset(anonymous, {
+    token,
+    password: 'Replacement password',
+    passwordConfirmation: 'Replacement password',
+  });
+  await expectReset(response);
+  expect(response.headers.get('Set-Cookie')).toBeNull();
+
+  await expect(employeeA.getCurrentSession()).rejects.toMatchObject({
+    code: 'SESSION_REQUIRED',
+  });
+  await expect(employeeB.getCurrentSession()).rejects.toMatchObject({
+    code: 'SESSION_REQUIRED',
+  });
+  await expect(owner.getCurrentSession()).resolves.toMatchObject({
+    account: { username: 'owner.fixture', role: 'Owner' },
+  });
+});
+
+it('clears the presented cookie only when it belongs to the reset account', async () => {
+  const { client, scenario, sendRecovery, sendReset } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const employee = client();
+  const owner = client();
+
+  await expect(
+    employee.signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+  await expect(
+    owner.signIn({ username: 'owner.fixture', password: ' Owner fixture ' }),
+  ).resolves.toMatchObject({
+    account: { username: 'owner.fixture', role: 'Owner' },
+  });
+
+  await expectAccepted(await sendRecovery(client(), knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  const response = await sendReset(employee, {
+    token,
+    password: 'Replacement password',
+    passwordConfirmation: 'Replacement password',
+  });
+  await expectReset(response);
+  expect(response.headers.get('Set-Cookie')).toBe(
+    `${sessionCookieName}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`,
+  );
+  await expect(employee.getCurrentSession()).rejects.toMatchObject({
+    code: 'SESSION_REQUIRED',
+  });
+  await expect(owner.getCurrentSession()).resolves.toMatchObject({
+    account: { username: 'owner.fixture', role: 'Owner' },
+  });
+});
+
+it('does not clear an unrelated presented session cookie on reset', async () => {
+  const { client, scenario, sendRecovery, sendReset } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const employee = client();
+  const owner = client();
+
+  await expect(
+    employee.signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({ account: { username: 'employee.fixture' } });
+  await expect(
+    owner.signIn({ username: 'owner.fixture', password: ' Owner fixture ' }),
+  ).resolves.toMatchObject({
+    account: { username: 'owner.fixture', role: 'Owner' },
+  });
+
+  await expectAccepted(await sendRecovery(client(), knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  const response = await sendReset(owner, {
+    token,
+    password: 'Replacement password',
+    passwordConfirmation: 'Replacement password',
+  });
+  await expectReset(response);
+  expect(response.headers.get('Set-Cookie')).toBeNull();
+  await expect(owner.getCurrentSession()).resolves.toMatchObject({
+    account: { username: 'owner.fixture', role: 'Owner' },
+  });
+  await expect(employee.getCurrentSession()).rejects.toMatchObject({
+    code: 'SESSION_REQUIRED',
+  });
+});
+
+it('discards a token issued before a committed reset even if delivery finishes later', async () => {
+  const delivered = [];
+  let releaseSecond;
+  const deliverRecoveryToken = vi.fn(({ token, sequence, accountId }) => {
+    delivered.push({ token, sequence, accountId });
+    if (delivered.length === 2) {
+      return new Promise((resolve) => {
+        releaseSecond = () => resolve(true);
+      });
+    }
+    return true;
+  });
+  const { client, scenario, sendRecovery, sendVerify, sendReset, advance } =
+    setup({ randomBytes: sequentialBytes(), deliverRecoveryToken });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const firstToken = delivered.at(-1).token;
+  await expectHint(await sendVerify(browser, firstToken));
+
+  advance(60 * second);
+  const pending = browser.requestPasswordRecovery({ email: knownEmail });
+  await vi.waitFor(() => expect(deliverRecoveryToken).toHaveBeenCalledTimes(2));
+  const staleToken = delivered.at(-1).token;
+  expect(staleToken).not.toBe(firstToken);
+
+  await expectReset(
+    await sendReset(browser, {
+      token: firstToken,
+      password: 'Replacement password',
+      passwordConfirmation: 'Replacement password',
+    }),
+  );
+  const [firstRecord] = [...scenario.recovery.tokens.values()];
+  expect(firstRecord.disposition).toBe('consumed');
+
+  releaseSecond();
+  await expect(pending).resolves.toEqual({ retryAfterSeconds: 60 });
+  await expectUnusable(await sendVerify(browser, staleToken));
+  expect(scenario.recovery.tokens.size).toBe(1);
+  expect(activeRecords(scenario)).toHaveLength(0);
+
+  advance(60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const thirdToken = delivered.at(-1).token;
+  expect(thirdToken).not.toBe(staleToken);
+  await expectHint(await sendVerify(browser, thirdToken));
 });

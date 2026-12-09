@@ -124,7 +124,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 **Independent test** — Start with a verified synthetic link. Exercise field validation, transient failure, expiry between check and save, confirmed reset, old/new login and session revocation.
 
-- [ ] T020 [US3] Implement reset scenarios in `src/api/mocks/authScenarios.js`, `src/api/mocks/authHandlers.js` and `tests/unit/authRecoveryMocks.test.js`.
+- [x] T020 [US3] Implement reset scenarios in `src/api/mocks/authScenarios.js`, `src/api/mocks/authHandlers.js` and `tests/unit/authRecoveryMocks.test.js`.
   - Prerequisites — T001, T003, T007, T018. **FR-005–FR-009, FR-013, SC-005**
   - Acceptance and verify — HTTP tests check exact password and confirmation validation and unusable-token precedence after structural and applicable security checks, failed reset preserving valid prior state, commit-time validity, one winner under concurrent use and stale pre-reset issuance protection. Confirm consumption, old-password rejection, exact replacement acceptance and all simulated sessions revoked across isolated clients for that account while unrelated valid sessions remain usable. Cite [data-model.md](data-model.md) for `Password change.token`, `Password change.exact new password`, `Password change.exact confirmation` and `Account.credential version`.
 
