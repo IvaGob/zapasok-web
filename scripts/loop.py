@@ -206,12 +206,44 @@ def guard(checkout, head, baselines, roots, feature, adoption=None):
 def codex(role, task, feature, directory, timeout, args, env, images, context=''):
     directory.mkdir(parents=True, exist_ok=True)
     statuses = ['PASS', 'FAIL', 'BLOCKED', 'NEEDS_APPROVAL']
-    schema = {'type': 'object', 'properties': {
-        'task_id': {'type': 'string'}, 'status': {'type': 'string', 'enum': statuses},
-        'summary': {'type': 'string'}, 'changed_files': {'type': 'array', 'items': {'type': 'string'}},
-        'evidence': {'type': 'array', 'items': {'type': 'string'}},
-        'blockers': {'type': 'array', 'items': {'type': 'string'}}},
-        'required': ['task_id', 'status', 'summary', 'changed_files', 'evidence', 'blockers'], 'additionalProperties': False}
+    schema = {
+        'type': 'object',
+        'properties': {
+            'task_id': {
+                'type': 'string',
+                'enum': [task.id],
+                'description': 'Exact selected task ID. No additional text.'
+            },
+            'status': {
+                'type': 'string',
+                'enum': statuses
+            },
+            'summary': {
+                'type': 'string'
+            },
+            'changed_files': {
+                'type': 'array',
+                'items': {'type': 'string'}
+            },
+            'evidence': {
+                'type': 'array',
+                'items': {'type': 'string'}
+            },
+            'blockers': {
+                'type': 'array',
+                'items': {'type': 'string'}
+            }
+        },
+        'required': [
+            'task_id',
+            'status',
+            'summary',
+            'changed_files',
+            'evidence',
+            'blockers'
+        ],
+        'additionalProperties': False
+    }
     schema_path = directory / 'schema.json'; schema_path.write_text(json.dumps(schema))
     result = directory / f'{role}.json'
     prompt = (SDD / 'prompts' / f'{role}.md').read_text() + f'\nActive feature: specs/{feature}\nSelected task:\n{task.text}\nEvidence directory: {directory}\n{context}\n'
@@ -231,17 +263,54 @@ def codex(role, task, feature, directory, timeout, args, env, images, context=''
 
 def read_agent_result(args, task, role, result, statuses):
     try:
-        ralph_config.safe_path(ROOT, result.relative_to(ROOT).as_posix(), file=True)
+        ralph_config.safe_path(
+            ROOT, result.relative_to(ROOT).as_posix(), file=True
+        )
         data = json.loads(result.read_text())
     except (Stop, OSError, ValueError) as e:
         raise invalid_output(args, role, result) from e
-    if (not isinstance(data, dict) or data.get('task_id') != task.id or data.get('status') not in statuses
+
+    # Normalize an accidentally expanded task identifier.
+    if isinstance(data, dict):
+        raw_id = data.get('task_id')
+
+        if isinstance(raw_id, str):
+            raw_id = raw_id.strip()
+
+            if raw_id == task.id:
+                data['task_id'] = task.id
+
+            elif re.match(
+                rf'^{re.escape(task.id)}\s+\[US\d+\]\s+',
+                raw_id
+            ):
+                print(
+                    f'[NORMALIZE] Expanded task_id -> {task.id}',
+                    flush=True
+                )
+
+                data['task_id'] = task.id
+
+    # Validate the structured result.
+    if (
+        not isinstance(data, dict)
+        or data.get('task_id') != task.id
+        or data.get('status') not in statuses
         or not isinstance(data.get('summary'), str)
-        or any(not isinstance(data.get(key), list) or not all(isinstance(x, str) for x in data[key])
-               for key in ('changed_files', 'evidence', 'blockers'))):
+        or any(
+            not isinstance(data.get(key), list)
+            or not all(isinstance(x, str) for x in data[key])
+            for key in ('changed_files', 'evidence', 'blockers')
+        )
+    ):
         raise invalid_output(args, role, result)
-    if data['status'] == 'PASS' and (data['blockers'] or not data['evidence']):
+
+    # PASS requires evidence and no unresolved blockers.
+    if data['status'] == 'PASS' and (
+        data['blockers'] or not data['evidence']
+    ):
         raise invalid_output(args, role, result)
+
     return data
 
 
