@@ -1,0 +1,172 @@
+.heading {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.heading p,
+.field label {
+  color: var(--color-muted);
+}
+
+.form {
+  padding: 18px 19px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: white;
+}
+
+.field + .field {
+  margin-block-start: 12px;
+}
+
+.field label {
+  display: block;
+  margin-block-end: 2px;
+  font-size: var(--font-size-helper);
+  font-weight: var(--font-weight-bold);
+}
+
+.field input {
+  inline-size: 100%;
+  block-size: 49px;
+  padding: 0 13px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: white;
+  color: var(--color-ink);
+  font-size: 16px;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.password {
+  position: relative;
+}
+
+.visibility {
+  display: none;
+}
+
+.submit,
+.recovery {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--min-target-size);
+  border-radius: var(--radius-control);
+  font-weight: var(--font-weight-bold);
+}
+
+.submit {
+  inline-size: 100%;
+  min-block-size: 52px;
+  margin-block-start: 33px;
+  border: 0;
+  background: var(--color-primary);
+  color: white;
+  cursor: pointer;
+}
+
+.submit[aria-disabled='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  cursor: default;
+}
+
+.recovery {
+  inline-size: fit-content;
+  margin-inline: auto;
+  padding-inline: 8px;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.recovery:hover {
+  text-decoration: underline;
+}
+
+.form :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.error,
+.feedback,
+.status {
+  font-size: var(--font-size-helper);
+}
+
+.error,
+.feedback {
+  margin-block-start: 6px;
+  color: var(--color-danger);
+}
+
+.feedback {
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--color-danger-soft);
+}
+
+.status {
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.status:not(:empty) {
+  margin-block-start: 8px;
+}
+
+@media (min-width: 768px) {
+  .heading {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    margin-block-end: 24px;
+  }
+
+  .form {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .field + .field {
+    margin-block-start: 16px;
+  }
+
+  .password input {
+    padding-inline-end: 54px;
+  }
+
+  .visibility {
+    position: absolute;
+    inset-inline-end: 4px;
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+
+  .submit {
+    margin-block-start: 37px;
+  }
+
+  .recovery {
+    margin-block-start: 10px;
+  }
+}

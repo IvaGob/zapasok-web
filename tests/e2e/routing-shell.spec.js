@@ -20,11 +20,11 @@ async function capture(page, testInfo, name) {
   await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
 
   const contrast = [];
-  const text = page
-    .locator(
-      'main h1, main h2, main p, nav h2, nav a, header button, aside > div, aside > div > span',
-    )
-    .filter({ visible: true });
+  const selectors =
+    name === 'mobile-anonymous-redirect'
+      ? 'main label, main button[type="submit"], main a'
+      : 'main h1, main h2, main p, nav h2, nav a, header button, aside > div, aside > div > span';
+  const text = page.locator(selectors).filter({ visible: true });
   for (const item of await text.all()) {
     await expect(item).toBeInViewport({ ratio: 1 });
     const { foreground, background } = await item.evaluate((element) => {
@@ -241,12 +241,14 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(page).toHaveURL(/\/login$/);
     const loginHeading = page.getByRole('main').getByRole('heading', {
       name: 'Вхід',
-      level: 2,
+      level: 1,
     });
     await expect(loginHeading).toBeVisible();
-    await expect(loginHeading).toHaveCSS('font-size', '17px');
-    await expect(loginHeading).toHaveCSS('font-weight', '700');
-    await expect(loginHeading).toHaveCSS('margin-top', '16px');
+    await expect(page.getByLabel('Логін')).toBeInViewport();
+    await expect(page.getByLabel('Пароль', { exact: true })).toHaveAttribute(
+      'type',
+      'password',
+    );
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await capture(page, testInfo, `${name}-anonymous-redirect`);
   });

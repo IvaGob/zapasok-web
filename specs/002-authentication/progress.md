@@ -176,3 +176,20 @@ Evidence: `.sdd/logs/002-authentication/runs/2edfb3da17a14959898688ac505a5388/T0
 - Logs and browser artifacts are under `.sdd/logs/002-authentication/runs/2edfb3da17a14959898688ac505a5388/T011/attempt-4`. The exact verification archives contain both `test-results` and `playwright-report` in `exact-verify-before-e2e`, `exact-verify-before-visual`, and `exact-verify-after`.
 - `git diff --check HEAD` exited 0, and `sha256sum -c` verified both approved shell baselines.
 - Provider coverage follows the one-active-session-changing-operation invariant. [Frontend identity data model](</home/gobo/Документи/Projects/zapasok-web/specs/002-authentication/data-model.md:9>)
+
+## T012 — 2026-12-09T00:33:35+00:00
+
+Developer: T012 attempt-3: attempt-1 implementation preserved intact — no proven code gap found (prior controller failures were review UNKNOWN_ERROR/usage-limit, not defects); full fresh re-verification green with real logs. Login: trimmed username-only (email rejected locally), unchanged password (incl. whitespace-only), local field errors/zero HTTP, desktop-only visibility toggle absent on mobile, single pending submission, generic credential rejection, 429 lockout honoring max(header,body) 35s/40s, 503/transport/decode retry chain, stale-view suppression on leave to /forgot-password, keyboard sign-in both roles×widths → / with correct role nav, branded PublicLayout. Commands: vitest focused 3 files/12 tests PASS; lint/format:check/build (118 modules)/git diff --check exit 0; playwright login+bootstrap+routing-shell 28 passed; timeout 360s npm run verify EXIT=0 (465 unit-component, 94 e2e, 2 visual --update-snapshots=none). Measurements: desktop inputs 400×49, visibility 44×44, submit 400×52, recovery 136×44; mobile inputs 310×49, submit 310×52, no visibility; contrast ≥4.86:1. Baselines untouched (shell-desktop 6ad577ff…, shell-mobile 152737cd…). tasks.md/progress.md untouched, no commit/push, servers stopped. Details in attempt-3 implement.json.
+
+Reviewer: T012 accepted: Login and branded PublicLayout/AppRouter routing match spec FR-001/002/008/010/012 and design refs d04/m01; component and browser tests substantively cover keyboard sign-in for both roles at both widths, local validation with zero HTTP, desktop-only visibility, pending dedup, generic rejection, throttling and retry/stale suppression. No scope creep, no skipped/weakened tests, baselines untouched, no actionable defects found.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-4` (local logs)
+
+- .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/before-verify-1/
+- .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/after-focused-e2e-1/
+- .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/after-full-verify/
+- .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/t012-focused-unit-lint-build.log
+- .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/t012-focused-e2e.log
+- .sdd/logs/002-authentication/runs/73e23d6a1c1c4b7da0b7ce7d9ddcb360/T012/attempt-3/t012-full-verify.log

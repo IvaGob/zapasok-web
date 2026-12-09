@@ -72,7 +72,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 **Independent test** — Start anonymous and use role, failure and delayed scenarios at both widths through the real login route.
 
-- [ ] T012 [US1] Implement Login and reusable public chrome in `src/pages/auth/Login.jsx`, colocated CSS Modules, `src/layouts/PublicLayout.jsx`, `src/routing/AppRouter.jsx` and affected component/browser tests.
+- [x] T012 [US1] Implement Login and reusable public chrome in `src/pages/auth/Login.jsx`, colocated CSS Modules, `src/layouts/PublicLayout.jsx`, `src/routing/AppRouter.jsx` and affected component/browser tests.
   - Prerequisites — T001, T002, T011. **FR-001, FR-002, FR-008, FR-010, FR-012, SC-001, SC-003**
   - Design — `d04_vkhid 1.png`, `m01_vkhid 1.png`.
   - Acceptance and verify — Check both roles signing in by keyboard at both widths and reaching `/` with correct navigation, username-only input, unchanged password, local field errors without HTTP, desktop-only visibility control, pending single submission on Enter/click, generic credential rejection, approved throttling feedback and outage/decode retry and stale view suppression. Link to existing forgot route. Update placeholder assertions and retain layout/access guarantees.

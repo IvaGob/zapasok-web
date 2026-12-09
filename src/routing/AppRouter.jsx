@@ -2,31 +2,19 @@ import { Outlet, Route, Routes } from 'react-router';
 import { useAuth } from '../auth/useAuth.js';
 import AppLayout from '../layouts/AppLayout.jsx';
 import PublicLayout from '../layouts/PublicLayout.jsx';
+import Login from '../pages/auth/Login.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import RoutePlaceholder from '../pages/RoutePlaceholder.jsx';
 import RequireAuth from './RequireAuth.jsx';
 import RequireOwner from './RequireOwner.jsx';
 import { navigationFor, routes } from './routes.js';
-import styles from './AppRouter.module.css';
 
 function placeholderRoute({ path, label }) {
   return (
     <Route
       key={path}
       path={path}
-      element={
-        path === '/login' ? (
-          <>
-            <RoutePlaceholder
-              title="ЗапасОк"
-              description="Система обліку запасів"
-            />
-            <h2 className={styles.loginHeading}>{label}</h2>
-          </>
-        ) : (
-          <RoutePlaceholder title={label} />
-        )
-      }
+      element={<RoutePlaceholder title={label} />}
     />
   );
 }
@@ -36,13 +24,23 @@ export default function AppRouter() {
   return (
     <Routes>
       <Route
+        path="/login"
+        element={
+          <PublicLayout branded>
+            <Login />
+          </PublicLayout>
+        }
+      />
+      <Route
         element={
           <PublicLayout>
             <Outlet />
           </PublicLayout>
         }
       >
-        {routes.public.map(placeholderRoute)}
+        {routes.public
+          .filter(({ path }) => path !== '/login')
+          .map(placeholderRoute)}
       </Route>
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout items={navigationFor(role)} />}>

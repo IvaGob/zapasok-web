@@ -120,9 +120,39 @@ test('repeated 401s across the login redirect clear the session and leave login 
   await act(async () => {
     lateResponse.resolve(new globalThis.Response(null, { status: 401 }));
   });
-  sendRequest();
-  await screen.findByText('401');
-  expect(fetchImpl).toHaveBeenCalledTimes(3);
+  fetchImpl.mockImplementationOnce(
+    async () =>
+      new globalThis.Response(JSON.stringify({ token: 'fixture-proof' }), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        },
+      }),
+  );
+  fetchImpl.mockImplementationOnce(
+    async () =>
+      new globalThis.Response(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Fixture',
+          status: 401,
+          code: 'INVALID_CREDENTIALS',
+        }),
+        {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+  );
+  fireEvent.change(screen.getByLabelText('Логін'), {
+    target: { value: 'fixture' },
+  });
+  fireEvent.change(screen.getByLabelText('Пароль', { exact: true }), {
+    target: { value: 'fixture' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Увійти' }));
+  await screen.findByText('Неправильне ім’я користувача або пароль.');
+  expect(fetchImpl).toHaveBeenCalledTimes(4);
   expect(screen.getByLabelText('Route').textContent).toBe('/login');
   expect(screen.getByLabelText('Session').textContent).toBe('Anonymous');
 

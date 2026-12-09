@@ -131,7 +131,7 @@ async function verifyAccessibility(
 }
 
 for (const [name, viewport] of Object.entries(viewports)) {
-  test(`renders the Ukrainian shell at ${name} size`, async ({
+  test(`renders the Ukrainian login at ${name} size`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
@@ -158,16 +158,27 @@ for (const [name, viewport] of Object.entries(viewports)) {
     const main = page.getByRole('main');
     const heading = main.getByRole('heading', {
       level: 1,
-      name: 'ЗапасОк',
+      name: 'Вхід',
       exact: true,
     });
-    const description = main.getByText('Система обліку запасів', {
-      exact: true,
-    });
-    await expect(heading).toBeInViewport({ ratio: 1 });
-    await expect(description).toBeInViewport({ ratio: 1 });
-    await expect(heading).toBeVisible();
-    await expect(description).toBeVisible();
+    const description = main.getByText(
+      'Увійдіть, щоб побачити залишки і попередження',
+    );
+    const brand = page.getByText('ЗапасОк', { exact: true });
+    const loginLabel = main.getByText('Логін', { exact: true });
+    const passwordLabel = main.getByText('Пароль', { exact: true });
+    const submit = main.getByRole('button', { name: 'Увійти' });
+    const recovery = main.getByRole('link', { name: 'Забули пароль?' });
+    await expect(brand).toBeInViewport({ ratio: 1 });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await expect(recovery).toBeInViewport({ ratio: 1 });
+    if (name === 'desktop') {
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await expect(description).toBeInViewport({ ratio: 1 });
+    }
+    await main.getByLabel('Логін').fill('irina');
+    await main.getByLabel('Пароль', { exact: true }).fill('Fixture123');
+    await main.getByLabel('Пароль', { exact: true }).blur();
 
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const fontResponse = await cyrillicResponse;
@@ -177,10 +188,6 @@ for (const [name, viewport] of Object.entries(viewports)) {
       fontRequests.map(() => origin),
     );
 
-    await expect(main).toHaveCSS(
-      'padding',
-      name === 'desktop' ? '40px' : '20px',
-    );
     await expect(heading).toHaveCSS(
       'font-size',
       name === 'desktop' ? '30px' : '26px',
@@ -194,7 +201,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
       'rgb(247, 245, 241)',
     );
     await expect(heading).toHaveCSS('color', 'rgb(31, 27, 22)');
-    await expect(description).toHaveCSS('color', 'rgb(31, 27, 22)');
+    await expect(description).toHaveCSS('color', 'rgb(111, 103, 94)');
 
     // Chromium reports the font that actually supplied each rendered glyph.
     const session = await page.context().newCDPSession(page);
@@ -202,7 +209,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await session.send('CSS.enable');
     const { root } = await session.send('DOM.getDocument');
     const fontsByElement = {};
-    for (const selector of ['main h1', 'main p']) {
+    for (const selector of ['main label', 'main button[type=submit]']) {
       const { nodeId } = await session.send('DOM.querySelector', {
         nodeId: root.nodeId,
         selector,
@@ -228,7 +235,28 @@ for (const [name, viewport] of Object.entries(viewports)) {
       page,
       testInfo,
       viewport,
-      [heading, description],
+      [
+        brand,
+        loginLabel,
+        passwordLabel,
+        submit,
+        recovery,
+        ...(name === 'desktop'
+          ? [
+              heading,
+              description,
+              page.getByText('Молоко 3,2 %'),
+              page.getByText('Сьогодні', { exact: true }),
+              page.getByText('Критично'),
+              page.getByText('До 19.11'),
+            ]
+          : [
+              page.getByText('Облік запасів і термінів придатності', {
+                exact: true,
+              }),
+            ]),
+        page.getByText('Кав’ярня «Сім зерен»'),
+      ],
       {
         fontRequests,
         fontsByElement,

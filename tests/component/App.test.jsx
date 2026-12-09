@@ -11,17 +11,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('renders the Ukrainian inventory shell in the main landmark', async () => {
+test('renders the Ukrainian sign-in form in the main landmark', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => sessionResponse()),
   );
   render(<App />);
-  await screen.findByRole('heading', { name: 'ЗапасОк' });
+  await screen.findByRole('heading', { name: 'Вхід' });
 
   const main = within(screen.getByRole('main'));
-  expect(main.getByRole('heading', { level: 1, name: 'ЗапасОк' })).toBeTruthy();
-  expect(main.getByText('Система обліку запасів')).toBeTruthy();
+  expect(main.getByRole('heading', { level: 1, name: 'Вхід' })).toBeTruthy();
+  expect(main.getByLabelText('Логін')).toBeTruthy();
+  expect(main.getByLabelText('Пароль').type).toBe('password');
 });
 
 test('places a route-specific placeholder in the public main landmark', () => {
