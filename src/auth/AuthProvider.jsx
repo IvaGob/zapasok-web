@@ -92,6 +92,24 @@ function createSession(setIdentity) {
     );
   }
 
+  function resetPassword(payload, { signal } = {}) {
+    // See specs/002-authentication/data-model.md, Frontend identity:
+    // monotonically advancing generation and one active
+    // session-changing operation. A confirmed reset advances the
+    // generation and retires CSRF before any route transition; the
+    // reconcile below runs inside changeSession, before the caller
+    // can navigate and even if the calling view has detached.
+    return changeSession(
+      (operationSignal) =>
+        endpoints.resetPassword(payload, { signal: operationSignal }),
+      () => {
+        invalidateCsrf();
+        return anonymous;
+      },
+      signal,
+    );
+  }
+
   function protectedRequest(url, options, responseOptions) {
     const dispatched = generation;
     const callerSignal =
@@ -176,6 +194,7 @@ function createSession(setIdentity) {
       discoverSession,
       signIn,
       signOut,
+      resetPassword,
     },
     dispose() {
       advanceGeneration();

@@ -241,6 +241,12 @@ test('restoration aborts discovery during decoding and uses a fresh result', asy
 const credentials = { username: 'ira.fixture', password: ' synthetic Pass ' };
 const loginPath = '/api/auth/login';
 const logoutPath = '/api/auth/logout';
+const resetPath = '/api/auth/recovery/reset';
+const resetPayload = {
+  token: 'A'.repeat(43),
+  password: 'synthetic new password',
+  passwordConfirmation: 'synthetic new password',
+};
 
 function renderSession(responses) {
   let auth;
@@ -282,6 +288,31 @@ function noContent() {
     status: 204,
     headers: { 'Cache-Control': 'no-store' },
   });
+}
+
+function unusableResetResponse() {
+  return new globalThis.Response(
+    JSON.stringify({
+      type: 'about:blank',
+      title: 'The recovery link is no longer usable.',
+      status: 410,
+      code: 'RECOVERY_LINK_UNUSABLE',
+    }),
+    {
+      status: 410,
+      headers: { 'Content-Type': 'application/problem+json; charset=utf-8' },
+    },
+  );
+}
+
+let routedAuth;
+
+function RoutedAuthCapture() {
+  const session = useAuth();
+  useLayoutEffect(() => {
+    routedAuth = session;
+  }, [session]);
+  return null;
 }
 
 test('serializes session changes, adopts the validated role and renews the CSRF proof', async () => {
@@ -604,4 +635,254 @@ test('a detached view cannot receive late failure feedback', async () => {
     expect(await result).toHaveProperty('name', 'AbortError');
   });
   expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
+});
+test('reset uses the shared mutation lock and retires the pre-reset CSRF proof', async () => {
+  const reset = Promise.withResolvers();
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => sessionResponse('Employee'),
+    [resetPath]: () => reset.promise,
+    [logoutPath]: noContent,
+  });
+  await screen.findByText('Employee');
+
+  const confirmed = auth().resetPassword(resetPayload);
+  await act(async () => {});
+  expect(requests(resetPath)).toHaveLength(1);
+  expect(JSON.parse(requests(resetPath)[0].body)).toEqual(resetPayload);
+  expect(requests(resetPath)[0].headers.get('X-XSRF-TOKEN')).toBe(
+    'fixture-proof-1',
+  );
+  await expect(auth().signIn(credentials)).rejects.toHaveProperty(
+    'name',
+    'AbortError',
+  );
+  await expect(auth().signOut()).rejects.toHaveProperty('name', 'AbortError');
+  await expect(auth().resetPassword(resetPayload)).rejects.toHaveProperty(
+    'name',
+    'AbortError',
+  );
+  expect(requests(resetPath)).toHaveLength(1);
+  expect(requests(loginPath)).toHaveLength(0);
+  expect(requests(logoutPath)).toHaveLength(0);
+
+  await act(async () => {
+    reset.resolve(noContent());
+    await confirmed;
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+
+  await act(async () => auth().signOut());
+  expect(requests(logoutPath)).toHaveLength(1);
+  expect(requests(logoutPath)[0].headers.get('X-XSRF-TOKEN')).toBe(
+    'fixture-proof-2',
+  );
+  expect(requests('/api/auth/csrf')).toHaveLength(2);
+});
+
+test('reset supersedes an older discovery and protected 401 suspended in decoding', async () => {
+  const discoveryBody = Promise.withResolvers();
+  const unauthorizedBody = Promise.withResolvers();
+  const oldDiscovery = sessionResponse('Employee');
+  const oldUnauthorized = sessionResponse();
+  const decodeDiscovery = vi
+    .spyOn(oldDiscovery, 'arrayBuffer')
+    .mockReturnValue(discoveryBody.promise);
+  const decodeUnauthorized = vi
+    .spyOn(oldUnauthorized, 'text')
+    .mockReturnValue(unauthorizedBody.promise);
+
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => oldDiscovery,
+    [resetPath]: noContent,
+    '/api/stock': () => oldUnauthorized,
+  });
+  await act(async () => {});
+  let protectedResult;
+  await act(async () => {
+    protectedResult = auth()
+      .protectedRequest('/api/stock')
+      .catch((error) => error);
+  });
+  expect(decodeDiscovery).toHaveBeenCalledOnce();
+  expect(decodeUnauthorized).toHaveBeenCalledOnce();
+
+  await act(async () => auth().resetPassword(resetPayload));
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+  expect(requests(discoveryPath)[0].signal.aborted).toBe(true);
+  expect(requests('/api/stock')[0].signal.aborted).toBe(true);
+
+  await act(async () => {
+    discoveryBody.resolve(await sessionResponse('Employee').arrayBuffer());
+    unauthorizedBody.resolve(await sessionResponse().text());
+    expect(await protectedResult).toHaveProperty('name', 'AbortError');
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+});
+
+test('a detached reset view cannot publish success while the provider reconciles', async () => {
+  const reset = Promise.withResolvers();
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => sessionResponse('Employee'),
+    [resetPath]: () => reset.promise,
+  });
+  await screen.findByText('Employee');
+  const view = new globalThis.AbortController();
+  const publish = vi.fn();
+  const result = auth()
+    .resetPassword(resetPayload, { signal: view.signal })
+    .then(publish, (error) => error);
+  await act(async () => {});
+  expect(requests(resetPath)).toHaveLength(1);
+  view.abort();
+  expect(requests(resetPath)[0].signal.aborted).toBe(false);
+
+  await act(async () => {
+    reset.resolve(noContent());
+    expect(await result).toHaveProperty('name', 'AbortError');
+  });
+  expect(publish).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+});
+
+test('a superseded confirmed reset rechecks the cookie instead of clearing it', async () => {
+  const reset = Promise.withResolvers();
+  const { auth, requests } = renderSession({
+    [discoveryPath]: vi
+      .fn()
+      .mockImplementationOnce(() => sessionResponse())
+      .mockImplementationOnce(() => sessionResponse('Employee'))
+      .mockImplementationOnce(() => sessionResponse('Owner')),
+    [resetPath]: () => reset.promise,
+  });
+  await screen.findByText('anonymous');
+  const result = auth()
+    .resetPassword(resetPayload)
+    .catch((error) => error);
+  await act(async () => {});
+  expect(requests(resetPath)).toHaveLength(1);
+
+  await act(async () => auth().discoverSession());
+  expect(screen.getByLabelText('Identity').textContent).toBe('Employee');
+
+  await act(async () => {
+    reset.resolve(noContent());
+    expect(await result).toHaveProperty('name', 'AbortError');
+  });
+  expect(requests(discoveryPath)).toHaveLength(3);
+  expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
+});
+
+test('an ambiguous reset response is not replayed and does not publish success', async () => {
+  const reset = vi
+    .fn()
+    .mockImplementationOnce(() => {
+      throw new TypeError('Offline');
+    })
+    .mockImplementationOnce(unusableResetResponse);
+  const { auth, requests } = renderSession({
+    [discoveryPath]: () => sessionResponse('Employee'),
+    [resetPath]: reset,
+  });
+  await screen.findByText('Employee');
+
+  await act(async () => {
+    await expect(auth().resetPassword(resetPayload)).rejects.toMatchObject({
+      name: 'ApiError',
+      kind: 'transport',
+    });
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('Employee');
+  await act(async () => {});
+  expect(requests(resetPath)).toHaveLength(1);
+
+  await act(async () => {
+    await expect(auth().resetPassword(resetPayload)).rejects.toMatchObject({
+      status: 410,
+      code: 'RECOVERY_LINK_UNUSABLE',
+    });
+  });
+  expect(screen.getByLabelText('Identity').textContent).toBe('Employee');
+  expect(requests(resetPath)).toHaveLength(2);
+});
+
+test('authoritative discovery after a confirmed reset adopts an unrelated account', async () => {
+  const { auth } = renderSession({
+    [discoveryPath]: vi
+      .fn()
+      .mockImplementationOnce(() => sessionResponse('Employee'))
+      .mockImplementation(() => sessionResponse('Owner')),
+    [resetPath]: noContent,
+  });
+  await screen.findByText('Employee');
+
+  await act(async () => auth().resetPassword(resetPayload));
+  expect(screen.getByLabelText('Identity').textContent).toBe('anonymous');
+
+  await act(async () => auth().discoverSession());
+  expect(screen.getByLabelText('Identity').textContent).toBe('Owner');
+});
+
+test('Back and bfcache restoration stay closed after a confirmed reset', async () => {
+  const reset = Promise.withResolvers();
+  let resetSeen = false;
+  let proof = 0;
+  const fetchImpl = vi.fn((path) => {
+    if (path === discoveryPath) {
+      return Promise.resolve(
+        resetSeen ? sessionResponse() : sessionResponse('Owner'),
+      );
+    }
+    if (path === '/api/auth/csrf') {
+      return Promise.resolve(
+        globalThis.Response.json({ token: 'fixture-proof-' + ++proof }),
+      );
+    }
+    if (path === resetPath) {
+      resetSeen = true;
+      return reset.promise;
+    }
+    return Promise.reject(new Error('unexpected request: ' + path));
+  });
+  vi.stubGlobal('fetch', fetchImpl);
+  render(
+    <StrictMode>
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/forgot-password', '/purchase']}>
+          <AppRouter />
+          <SessionProbe />
+          <RoutedAuthCapture />
+        </MemoryRouter>
+      </AuthProvider>
+    </StrictMode>,
+  );
+
+  await screen.findByRole('heading', { name: 'Закупівля' });
+  expect(screen.getByLabelText('Account').textContent).toBe('ira.fixture');
+
+  const confirmed = routedAuth.resetPassword(resetPayload);
+  await act(async () => {});
+  await act(async () => {
+    reset.resolve(noContent());
+    await confirmed;
+  });
+  await screen.findByRole('heading', { name: 'Вхід' });
+  expectClosed();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await screen.findByRole('heading', { name: 'Відновлення пароля' });
+  expectClosed();
+
+  const event = new globalThis.Event('pageshow');
+  Object.defineProperty(event, 'persisted', { value: true });
+  await act(async () => {
+    fireEvent(globalThis, event);
+  });
+  await act(async () => {});
+  expect(
+    screen.getByRole('heading', { name: 'Відновлення пароля' }),
+  ).toBeTruthy();
+  expectClosed();
+  expect(
+    fetchImpl.mock.calls.filter(([url]) => url === discoveryPath),
+  ).toHaveLength(2);
 });
