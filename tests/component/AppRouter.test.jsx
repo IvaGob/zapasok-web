@@ -23,7 +23,7 @@ function CurrentLocation() {
 const publicRoutes = [
   ['/login', 'Вхід'],
   ['/forgot-password', 'Відновлення пароля'],
-  ['/forgot-password/sent', 'Лист надіслано'],
+  ['/forgot-password/sent', 'Перевірте пошту'],
   ['/reset-password?token=fixture', 'Новий пароль'],
   ['/reset-password/done', 'Пароль змінено'],
 ];

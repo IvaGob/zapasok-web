@@ -6,7 +6,7 @@ const routeGroups = {
   public: [
     ['/login', 'Вхід'],
     ['/forgot-password', 'Відновлення пароля'],
-    ['/forgot-password/sent', 'Лист надіслано'],
+    ['/forgot-password/sent', 'Перевірте пошту'],
     ['/reset-password', 'Новий пароль'],
     ['/reset-password/done', 'Пароль змінено'],
   ],
