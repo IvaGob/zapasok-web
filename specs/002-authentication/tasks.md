@@ -111,7 +111,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 **Independent test** — Open each unusable-link case and a service outage, then verify recovery actions. Exercise loss of validity during save once reset is available.
 
-- [ ] T018 [US4] Model issuance and nonconsuming verification in `src/api/mocks/authScenarios.js`, `src/api/mocks/authHandlers.js` and `tests/unit/authRecoveryMocks.test.js`.
+- [x] T018 [US4] Model issuance and nonconsuming verification in `src/api/mocks/authScenarios.js`, `src/api/mocks/authHandlers.js` and `tests/unit/authRecoveryMocks.test.js`.
   - Prerequisites — T001, T015. **FR-005, FR-008, FR-011, FR-013, SC-002**
   - Acceptance and verify — Controlled HTTP tests cover deterministic canonical 43-character tokens, the strict valid-link-only masked response, missing/mistyped body versus unusable submitted value, 60-minute expiry from activation, supersession after durable provider acceptance and committed activation, concurrency ordering and preservation after unsuccessful issuance or throttling. Verify reads without consuming. Cite [data-model.md](data-model.md) for `Recovery token.random secret`, `Recovery token.server-side digest`, `Recovery token.account`, `Recovery token.per-account issuance sequence`, `Recovery token.committed issue time`, `Recovery token.expiry` and `Recovery token.disposition`.
 

@@ -19,6 +19,7 @@ const problemTypes = {
   FORBIDDEN: [403, 'Forbidden'],
   REQUEST_TOO_LARGE: [413, 'Content Too Large'],
   UNSUPPORTED_MEDIA_TYPE: [415, 'Unsupported Media Type'],
+  RECOVERY_LINK_UNUSABLE: [410, 'Gone'],
   RATE_LIMITED: [429, 'Too Many Requests'],
   VALIDATION_FAILED: [422, 'Unprocessable Content'],
   SERVICE_UNAVAILABLE: [503, 'Service Unavailable'],
@@ -119,6 +120,33 @@ async function readRecovery(request) {
   return body;
 }
 
+// Verification shares the request gates (media, size, exact shape), but any
+// string token reaches the scenario, where unusable values map to 410 instead
+// of a field-validation 422.
+async function readRecoveryVerification(request) {
+  const mediaType = request.headers.get('Content-Type')?.split(';')[0].trim();
+  if (mediaType?.toLowerCase() !== 'application/json') {
+    return mockAuthProblem('UNSUPPORTED_MEDIA_TYPE');
+  }
+
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > recoveryBodyLimit)
+    return mockAuthProblem('REQUEST_TOO_LARGE');
+
+  let body;
+  try {
+    body = JSON.parse(
+      new globalThis.TextDecoder('utf-8', { fatal: true }).decode(bytes),
+    );
+  } catch {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+  if (typeof body?.token !== 'string' || Object.keys(body).length !== 1) {
+    return mockAuthProblem('BAD_REQUEST');
+  }
+  return body;
+}
+
 // Override callbacks are scoped to one handler set. They may await a test-controlled
 // gate, return an HTTP or network response, or return undefined for normal handling.
 export function createAuthHandlers(
@@ -159,7 +187,7 @@ export function createAuthHandlers(
       const body = await readRecovery(info.request);
       if (body instanceof globalThis.Response) return body;
 
-      const result = scenario.requestRecovery(body.email);
+      const result = await scenario.requestRecovery(body.email);
       if (result === null) {
         return mockAuthProblem('VALIDATION_FAILED', {
           fieldErrors: { email: ['INVALID_FORMAT'] },
@@ -177,14 +205,23 @@ export function createAuthHandlers(
         { status: 202, headers: jsonHeaders },
       );
     }),
-    ...(recovery.verify
-      ? [
-          route('post', '/api/auth/recovery/verify', 'verify', (info) => {
-            if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
-            return recovery.verify(info);
-          }),
-        ]
-      : []),
+    route('post', '/api/auth/recovery/verify', 'verify', async (info) => {
+      if (!csrfValid(info)) return mockAuthProblem('CSRF_REJECTED');
+      if (recovery.verify) return recovery.verify(info);
+      const body = await readRecoveryVerification(info.request);
+      if (body instanceof globalThis.Response) return body;
+
+      const verification = scenario.verifyRecoveryToken(body.token);
+      if (!verification) {
+        return mockAuthProblem('RECOVERY_LINK_UNUSABLE', {
+          detail: 'The token is invalid, expired, used or superseded.',
+        });
+      }
+      return HttpResponse.json(
+        { accountHint: verification.accountHint },
+        { status: 200, headers: jsonHeaders },
+      );
+    }),
   ];
 
   return [

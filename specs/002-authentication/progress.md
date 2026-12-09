@@ -292,3 +292,18 @@ Evidence: `.sdd/logs/002-authentication/runs/c0bda66580e0440cb6f5384fbb421a34/T0
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/c0bda66580e0440cb6f5384fbb421a34/T017/attempt-1/run-5
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/c0bda66580e0440cb6f5384fbb421a34/T017/attempt-1/run-6
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/c0bda66580e0440cb6f5384fbb421a34/T017/attempt-1/run-7
+
+## T018 — 2026-12-09T02:38:18+00:00
+
+Developer: T018 implemented in the 3 scoped files: deterministic canonical 43-char base64url tokens (32 bytes), digest-only storage, per-account issuance sequence reserved before the provider handoff, commit only on durable provider acceptance with committedAt + 60-min expiry and atomic supersession, stale-sequence discard, preservation after provider rejection/refusal/throttling, and a nonconsuming verify returning only the strict masked accountHint via maskRecoveryEmail; every unusable string maps to the same 410 RECOVERY_LINK_UNUSABLE while malformed bodies → 400 and CSRF/media/size gates → 403/415/413 (no 422). Tests went 21/25 → 25/25 after fixing: a wrong outbox/delivered variable, throttle-window aging in the provider-failure test (16-min advance), stale cached CSRF proofs after long clock advances (fresh client contexts), and a missing cooldown advance before the deferred supersession request. tasks.md/progress.md untouched; no commits made.
+
+Reviewer: T018 acceptance verified: deterministic canonical 43-char base64url tokens stored digest-only with per-account sequence reserved before provider delivery, committed only on durable acceptance with atomic supersession, committedAt+60m expiry, stale pending discarded, preservation after provider reject/refuse and throttling, concurrency ordering covered; verify is nonconsuming, returns strict masked accountHint only for valid active links, malformed/missing/mistyped body 400 vs unusable string uniform 410, CSRF/media/size gates 403/415/413; controller log shows lint/format/528 unit (25 authRecoveryMocks)/build/107 e2e/2 visual passed; scope limited to the 3 task files, no skipped/weakened tests or baseline writes.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1` (local logs)
+
+- .sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1/pre-run-03/test-results
+- .sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1/pre-run-03/playwright-report
+- .sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1/pre-run-04/test-results
+- .sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1/pre-run-04/playwright-report

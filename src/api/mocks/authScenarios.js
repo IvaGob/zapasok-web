@@ -1,5 +1,6 @@
 import unicodeData from '../../../scripts/auth-contract/unicode-15.1.0.tsv?raw';
 import {
+  maskRecoveryEmail,
   validateRecoveryEmail,
   validateUsername,
 } from '../../auth/validation.js';
@@ -13,6 +14,15 @@ const recoveryCooldown = 60 * 1000;
 // throttle key inside the window; later attempts wait out the window.
 const recoveryWindowLimit = 3;
 const recoveryWindow = 15 * 60 * 1000;
+// Recovery token.expiry: sixty minutes from committed activation.
+const recoveryTokenLifetime = 60 * 60 * 1000;
+const recoveryTokenBytes = 32;
+const recoveryTokenAlphabet =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+// Canonical encoding: 32 bytes unpadded-base64url-encode to 43 characters and
+// the final sextet carries only four meaningful bits, so its alphabet index
+// must be a multiple of four.
+const canonicalRecoveryToken = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
 
 const caseFold = new Map(
   unicodeData
@@ -58,12 +68,48 @@ function recoveryKey(input) {
   return validated === null ? null : validated.toLowerCase();
 }
 
+function encodeRecoveryToken(bytes) {
+  let token = '';
+  for (let index = 0; index < bytes.length; index += 3) {
+    const first = bytes[index];
+    const second = bytes[index + 1];
+    const third = bytes[index + 2];
+    token += recoveryTokenAlphabet[first >> 2];
+    token += recoveryTokenAlphabet[((first & 3) << 4) | (second >> 4)];
+    if (third === undefined) {
+      token += recoveryTokenAlphabet[(second & 15) << 2];
+      break;
+    }
+    token += recoveryTokenAlphabet[((second & 15) << 2) | (third >> 6)];
+    token += recoveryTokenAlphabet[third & 63];
+  }
+  return token;
+}
+
+// Recovery token.server-side digest: the mock store keys tokens by this
+// digest and never retains the random secret itself.
+function recoveryTokenDigest(token) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < token.length; index += 1) {
+    hash ^= token.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `fnv1a-${hash.toString(16).padStart(8, '0')}`;
+}
+
+function isCanonicalRecoveryToken(token) {
+  return typeof token === 'string' && canonicalRecoveryToken.test(token);
+}
+
 // specs/002-authentication/data-model.md describes the mock authority modeled here.
 // Account.backend account ID and Account.credential version are private to this store.
 export function createAuthScenario({
   accounts = syntheticAccounts,
   now = Date.now,
   nextId = () => globalThis.crypto.randomUUID(),
+  randomBytes = () =>
+    globalThis.crypto.getRandomValues(new Uint8Array(recoveryTokenBytes)),
+  deliverRecoveryToken,
 } = {}) {
   const accountsById = new Map();
   const accountIdsByKey = new Map();
@@ -86,7 +132,14 @@ export function createAuthScenario({
       }
     }
     const id = nextId();
-    accountsById.set(id, { username, role, password, credentialVersion: 1 });
+    accountsById.set(id, {
+      username,
+      role,
+      password,
+      // Canonical recovery address enables the masked verification hint.
+      email: emailKey,
+      credentialVersion: 1,
+    });
     accountIdsByKey.set(key, id);
     if (emailKey !== null) accountIdsByEmailKey.set(emailKey, id);
   }
@@ -133,6 +186,62 @@ export function createAuthScenario({
   }
 
   const recovery = { cooldowns: new Map(), tokens: new Map() };
+  // Fixture delivery capture (account, sequence, raw token). This models the
+  // provider handoff for tests; token records below hold only the digest.
+  recovery.outbox = [];
+  const issuanceSequences = new Map();
+  const committedSequences = new Map();
+  const deliverToken =
+    deliverRecoveryToken ??
+    (({ token, accountId, sequence }) => {
+      recovery.outbox.push({ accountId, sequence, token });
+      return true;
+    });
+
+  // Recovery token.random secret issuance: the per-account issuance sequence
+  // is reserved first, durable provider acceptance must succeed, and only
+  // then does activation commit Recovery token.committed issue time and
+  // Recovery token.expiry while atomically superseding predecessors. A
+  // provider failure, or a sequence already overtaken by a newer committed
+  // issuance, leaves the current token untouched.
+  async function issueRecoveryToken(accountId) {
+    const sequence = (issuanceSequences.get(accountId) ?? 0) + 1;
+    issuanceSequences.set(accountId, sequence);
+    const secret = randomBytes();
+    if (
+      !(secret instanceof Uint8Array) ||
+      secret.length !== recoveryTokenBytes
+    ) {
+      throw new Error('Expected 32 random bytes for a recovery token');
+    }
+    const token = encodeRecoveryToken(secret);
+    let accepted;
+    try {
+      accepted = await deliverToken({ token, accountId, sequence });
+    } catch {
+      return false;
+    }
+    if (accepted === false) return false;
+    if (sequence <= (committedSequences.get(accountId) ?? 0)) return false;
+
+    const committedAt = now();
+    for (const record of recovery.tokens.values()) {
+      if (record.accountId === accountId && record.disposition === 'active') {
+        record.disposition = 'superseded';
+      }
+    }
+    const tokenDigest = recoveryTokenDigest(token);
+    recovery.tokens.set(tokenDigest, {
+      tokenDigest,
+      accountId,
+      sequence,
+      committedAt,
+      expiresAt: committedAt + recoveryTokenLifetime,
+      disposition: 'active',
+    });
+    committedSequences.set(accountId, sequence);
+    return true;
+  }
 
   return {
     recovery,
@@ -190,9 +299,11 @@ export function createAuthScenario({
     // resends. Acceptance records Recovery admission.backend receipt (the
     // admission timestamps and retry interval below) in the scenario store, so
     // the deadline survives reloads and new browser contexts sharing this
-    // scenario. Admission never issues a token or changes credentials, and the
-    // observable result does not depend on whether an account matches.
-    requestRecovery(email) {
+    // scenario. Throttled admission issues nothing and preserves any current
+    // token; an accepted admission for a known account then attempts issuance
+    // (issueRecoveryToken), and the observable result does not depend on
+    // whether an account matches.
+    async requestRecovery(email) {
       const key = recoveryKey(email);
       if (key === null) return null;
       const at = now();
@@ -217,10 +328,32 @@ export function createAuthScenario({
       admissions.push(at);
       receipt.retryAt = at + recoveryCooldown;
       recovery.cooldowns.set(key, receipt);
+      const accountId = accountIdsByEmailKey.get(key);
+      if (accountId !== undefined) await issueRecoveryToken(accountId);
       return {
         outcome: 'accepted',
         retryAfterSeconds: recoveryCooldown / 1000,
       };
+    },
+    // Recovery token verification reads validity only: it never consumes or
+    // extends the token, issues a replacement, or touches session state.
+    verifyRecoveryToken(token) {
+      if (!isCanonicalRecoveryToken(token)) return null;
+      const tokenDigest = recoveryTokenDigest(token);
+      const record = recovery.tokens.get(tokenDigest);
+      if (
+        !record ||
+        record.tokenDigest !== tokenDigest ||
+        record.disposition !== 'active' ||
+        now() >= record.expiresAt
+      ) {
+        return null;
+      }
+      const account = accountsById.get(record.accountId);
+      const accountHint = account?.email
+        ? maskRecoveryEmail(account.email)
+        : null;
+      return accountHint ? { accountHint } : null;
     },
     allowsCsrf(sessionId, contextId, token) {
       const context = inspectCsrf(contextId, sessionId, now());

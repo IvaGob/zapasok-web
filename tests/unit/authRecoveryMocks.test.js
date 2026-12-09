@@ -12,20 +12,28 @@ const origin = 'https://session-fixture.test';
 const start = Date.UTC(2027, 0, 1);
 const second = 1_000;
 const knownEmail = 'employee.fixture@example.test';
+const ownerEmail = 'owner.fixture@example.test';
 const unknownEmail = 'unknown.fixture@example.test';
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-function setup({ overrides } = {}) {
+function setup({
+  overrides,
+  randomBytes,
+  deliverRecoveryToken,
+  recovery,
+} = {}) {
   let time = start;
   let id = 0;
   const scenario = createAuthScenario({
     now: () => time,
     nextId: () => `opaque-fixture-${++id}`,
+    randomBytes,
+    deliverRecoveryToken,
   });
-  server.use(...createAuthHandlers(scenario, { origin, overrides }));
+  server.use(...createAuthHandlers(scenario, { origin, overrides, recovery }));
 
   function client() {
     const browser = createMockBrowser(origin);
@@ -48,10 +56,37 @@ function setup({ overrides } = {}) {
     });
   }
 
+  async function sendVerify(browser, token) {
+    const { token: csrfToken } = await browser.acquireCsrfToken();
+    return browser.send('/api/auth/recovery/verify', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': csrfToken,
+      },
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  async function sendVerifyRaw(browser, body, headers = {}) {
+    const { token } = await browser.acquireCsrfToken();
+    return browser.send('/api/auth/recovery/verify', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': token,
+        ...headers,
+      },
+      body,
+    });
+  }
+
   return {
     scenario,
     client,
     sendRecovery,
+    sendVerify,
+    sendVerifyRaw,
     advance(milliseconds) {
       time += milliseconds;
     },
@@ -269,13 +304,14 @@ it('leaves the cooldown untouched after controlled service and network failures'
   expect(requests).toHaveBeenCalledTimes(3);
 });
 
-it('never issues a token or changes the existing password on admission or throttling', async () => {
+it('issues one active token on admission and preserves the existing password', async () => {
   const { client, scenario, sendRecovery } = setup();
   const browser = client();
 
   await expectAccepted(await sendRecovery(browser, knownEmail));
   await expectThrottled(await sendRecovery(browser, knownEmail), 60);
-  expect(scenario.recovery.tokens.size).toBe(0);
+  expect(activeRecords(scenario)).toHaveLength(1);
+  expect(scenario.recovery.outbox).toHaveLength(1);
   await expect(
     browser.signIn({
       username: 'employee.fixture',
@@ -284,4 +320,454 @@ it('never issues a token or changes the existing password on admission or thrott
   ).resolves.toMatchObject({
     account: { username: 'employee.fixture', role: 'Employee' },
   });
+});
+
+// Recovery token.random secret: issuance sources 32 random bytes and stores
+// only a server-side digest. The canonical 43-character encoding leaves four
+// meaningful bits in the final sextet, restricting its alphabet index to a
+// multiple of four.
+const canonicalTokenPattern = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
+const rangeBytes32 = Uint8Array.from({ length: 32 }, (_, index) => index);
+const rangeToken = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+const unknownCanonicalToken = 'A'.repeat(43);
+const expectedHint = 'e•••@example.test';
+const unusableDetail = 'The token is invalid, expired, used or superseded.';
+
+// Deterministic provider: every issuance gets a distinct fixed byte string.
+function sequentialBytes() {
+  let issued = 0;
+  return () => {
+    issued += 1;
+    return Uint8Array.from(rangeBytes32, (byte) => byte ^ issued);
+  };
+}
+
+function decodeRecoveryToken(token) {
+  const alphabet =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const bytes = [];
+  for (let index = 0; index < token.length; index += 4) {
+    const chunk = token.slice(index, index + 4);
+    const values = [...chunk].map((character) => alphabet.indexOf(character));
+    const packed =
+      (values[0] << 18) |
+      (values[1] << 12) |
+      ((values[2] ?? 0) << 6) |
+      (values[3] ?? 0);
+    bytes.push((packed >> 16) & 255);
+    if (chunk.length > 2) bytes.push((packed >> 8) & 255);
+    if (chunk.length > 3) bytes.push(packed & 255);
+  }
+  return Uint8Array.from(bytes);
+}
+
+function activeRecords(scenario) {
+  return [...scenario.recovery.tokens.values()].filter(
+    (record) => record.disposition === 'active',
+  );
+}
+
+async function expectHint(response, hint = expectedHint) {
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(response.headers.get('Content-Type')).toBe('application/json');
+  const text = await response.text();
+  expect(text).not.toContain(hint === expectedHint ? knownEmail : ownerEmail);
+  expect(JSON.parse(text)).toEqual({ accountHint: hint });
+}
+
+async function expectUnusable(response) {
+  expect(response.status).toBe(410);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(response.headers.get('Content-Type')).toBe('application/problem+json');
+  const body = await response.json();
+  expect(body).toEqual({
+    type: 'about:blank',
+    status: 410,
+    title: 'Gone',
+    code: 'RECOVERY_LINK_UNUSABLE',
+    detail: unusableDetail,
+  });
+  expect(JSON.stringify(body)).not.toContain(knownEmail);
+  return body;
+}
+
+it('derives a canonical token only from the injected random bytes', async () => {
+  const { client, scenario, sendRecovery, sendVerify } = setup({
+    randomBytes: () => Uint8Array.from(rangeBytes32),
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  expect(scenario.recovery.outbox).toHaveLength(1);
+  const { token, sequence } = scenario.recovery.outbox[0];
+  expect(token).toBe(rangeToken);
+  expect(token).toMatch(canonicalTokenPattern);
+  expect(decodeRecoveryToken(token)).toEqual(rangeBytes32);
+  expect(sequence).toBe(1);
+
+  // Recovery token.server-side digest: the raw secret is never a store key,
+  // and stored records expose neither it nor the full account address.
+  expect(scenario.recovery.tokens.has(token)).toBe(false);
+  const records = [...scenario.recovery.tokens.values()];
+  expect(records).toHaveLength(1);
+  const [record] = records;
+  expect(scenario.recovery.tokens.has(record.tokenDigest)).toBe(true);
+  expect(record.tokenDigest).not.toBe(token);
+  expect(record).toMatchObject({
+    sequence: 1,
+    disposition: 'active',
+    committedAt: start,
+    expiresAt: start + 60 * 60 * second,
+  });
+  expect(JSON.stringify(record)).not.toContain(token);
+  expect(JSON.stringify(record)).not.toContain(knownEmail);
+  await expectHint(await sendVerify(browser, token));
+});
+
+it('returns the strict masked hint only for a valid link', async () => {
+  const { client, scenario, sendRecovery, sendVerify } = setup();
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  expect(token).toMatch(canonicalTokenPattern);
+
+  const response = await sendVerify(browser, token);
+  const text = await response.clone().text();
+  expect(text).not.toContain(token);
+  expect(text).not.toContain(knownEmail);
+  await expectHint(response);
+  await expect(browser.verifyRecoveryLink({ token })).resolves.toEqual({
+    accountHint: expectedHint,
+  });
+});
+
+it('masks the owner address when the owner token verifies', async () => {
+  const { client, scenario, sendRecovery, sendVerify } = setup();
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, ownerEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  await expectHint(await sendVerify(browser, token), 'o•••@example.test');
+  await expect(browser.verifyRecoveryLink({ token })).resolves.toEqual({
+    accountHint: 'o•••@example.test',
+  });
+});
+
+it('verifies repeatedly without consuming, extending, or touching the session', async () => {
+  const { client, scenario, sendRecovery, sendVerify, advance } = setup();
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  const [record] = activeRecords(scenario);
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { disposition, expiresAt } = record;
+    await expectHint(await sendVerify(browser, token));
+    expect(record).toMatchObject({ disposition, expiresAt });
+    expect(activeRecords(scenario)).toEqual([record]);
+  }
+
+  await expect(
+    browser.signIn({
+      username: 'employee.fixture',
+      password: ' Employee fixture ',
+    }),
+  ).resolves.toMatchObject({
+    account: { username: 'employee.fixture', role: 'Employee' },
+  });
+  advance(29 * 60 * second);
+  await expectHint(await sendVerify(browser, token));
+  advance(60 * second);
+  await expect(browser.getCurrentSession()).rejects.toMatchObject({
+    code: 'SESSION_REQUIRED',
+  });
+});
+
+it('rejects malformed verification bodies and gates before token lookup', async () => {
+  const { client, scenario, sendRecovery, sendVerifyRaw, sendVerify } = setup();
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+
+  await expectProblem(
+    await sendVerifyRaw(browser, '{not json'),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(
+    await sendVerifyRaw(browser, JSON.stringify({})),
+    400,
+    'BAD_REQUEST',
+  );
+  for (const malformed of [42, null, true, [], {}]) {
+    await expectProblem(
+      await sendVerifyRaw(browser, JSON.stringify({ token: malformed })),
+      400,
+      'BAD_REQUEST',
+    );
+  }
+  await expectProblem(
+    await sendVerifyRaw(browser, JSON.stringify({ token, extra: true })),
+    400,
+    'BAD_REQUEST',
+  );
+  await expectProblem(
+    await sendVerifyRaw(browser, JSON.stringify({ token }), {
+      'Content-Type': 'text/plain',
+    }),
+    415,
+    'UNSUPPORTED_MEDIA_TYPE',
+  );
+  await expectProblem(
+    await sendVerifyRaw(
+      browser,
+      JSON.stringify({ token: 'x'.repeat(70 * 1024) }),
+    ),
+    413,
+    'REQUEST_TOO_LARGE',
+  );
+
+  const missingCsrf = await browser.send('/api/auth/recovery/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  await expectProblem(missingCsrf, 403, 'CSRF_REJECTED');
+
+  await expectHint(await sendVerify(browser, token));
+});
+
+it('maps every unusable token string to the same 410 problem', async () => {
+  const { client, scenario, sendRecovery, sendVerify, advance } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const first = scenario.recovery.outbox.at(-1).token;
+  advance(60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const secondToken = scenario.recovery.outbox.at(-1).token;
+  expect(secondToken).not.toBe(first);
+
+  const unusable = [
+    '',
+    'short-token',
+    `${secondToken}AAAA`,
+    `${secondToken}=`,
+    secondToken.replace('A', '+'),
+    secondToken.replace('A', '/'),
+    secondToken.replace('A', ' '),
+    `${secondToken.slice(0, -1)}B`,
+    unknownCanonicalToken,
+    first,
+  ];
+  for (const candidate of unusable) {
+    const response = await sendVerify(browser, candidate);
+    const body = await expectUnusable(response);
+    expect(JSON.stringify(body)).not.toContain(candidate || 'unused');
+    await expect(
+      browser.verifyRecoveryLink({ token: candidate }),
+    ).rejects.toMatchObject({ code: 'RECOVERY_LINK_UNUSABLE' });
+  }
+  await expectHint(await sendVerify(browser, secondToken));
+
+  advance(60 * 60 * second);
+  await expectUnusable(await sendVerify(client(), secondToken));
+});
+
+it('expires sixty minutes after activation, not after request admission', async () => {
+  let releaseDelivery;
+  const captured = [];
+  const deliverRecoveryToken = vi.fn(({ token }) => {
+    captured.push(token);
+    return new Promise((resolve) => {
+      releaseDelivery = () => resolve(true);
+    });
+  });
+  const { client, scenario, sendVerify, advance } = setup({
+    randomBytes: sequentialBytes(),
+    deliverRecoveryToken,
+  });
+  const browser = client();
+
+  const pending = browser.requestPasswordRecovery({ email: knownEmail });
+  await vi.waitFor(() => expect(deliverRecoveryToken).toHaveBeenCalledTimes(1));
+  const token = captured.at(-1);
+  expect(token).toMatch(canonicalTokenPattern);
+  expect(scenario.recovery.tokens.size).toBe(0);
+
+  advance(30 * 60 * second);
+  releaseDelivery();
+  await expect(pending).resolves.toEqual({ retryAfterSeconds: 60 });
+  const [record] = activeRecords(scenario);
+  expect(record).toMatchObject({
+    committedAt: start + 30 * 60 * second,
+    expiresAt: start + 90 * 60 * second,
+  });
+
+  advance(59 * 60 * second + 59 * second);
+  await expectHint(await sendVerify(client(), token));
+  advance(second);
+  await expectUnusable(await sendVerify(client(), token));
+});
+
+it('preserves throttling and acceptance parity for unknown addresses', async () => {
+  const delivered = [];
+  const deliverRecoveryToken = vi.fn((delivery) => {
+    delivered.push(delivery);
+    return true;
+  });
+  const { client, scenario, sendRecovery } = setup({
+    deliverRecoveryToken,
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, unknownEmail));
+  expect(deliverRecoveryToken).not.toHaveBeenCalled();
+  expect(delivered).toEqual([]);
+  expect(scenario.recovery.outbox).toEqual([]);
+  expect(scenario.recovery.tokens.size).toBe(0);
+  await expectThrottled(await sendRecovery(browser, unknownEmail), 60);
+  expect(deliverRecoveryToken).not.toHaveBeenCalled();
+  expect(delivered).toEqual([]);
+});
+
+it('supersedes the previous token when a newer issuance activates', async () => {
+  let deferNext = false;
+  let releaseDelivery;
+  const deliverRecoveryToken = vi.fn(({ token, sequence, accountId }) => {
+    scenario.recovery.outbox.push({ token, sequence, accountId });
+    if (!deferNext) return true;
+    return new Promise((resolve) => {
+      releaseDelivery = () => resolve(true);
+    });
+  });
+  const { client, scenario, sendRecovery, sendVerify, advance } = setup({
+    randomBytes: sequentialBytes(),
+    deliverRecoveryToken,
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const first = scenario.recovery.outbox.at(-1);
+  expect(first.sequence).toBe(1);
+  await expectHint(await sendVerify(browser, first.token));
+
+  deferNext = true;
+  advance(60 * second);
+  const pending = browser.requestPasswordRecovery({ email: knownEmail });
+  await vi.waitFor(() => expect(deliverRecoveryToken).toHaveBeenCalledTimes(2));
+  await expectHint(await sendVerify(browser, first.token));
+
+  releaseDelivery();
+  await expect(pending).resolves.toEqual({ retryAfterSeconds: 60 });
+
+  const records = [...scenario.recovery.tokens.values()];
+  expect(records).toHaveLength(2);
+  expect(records.find((record) => record.sequence === 1)?.disposition).toBe(
+    'superseded',
+  );
+  expect(records.find((record) => record.sequence === 2)?.disposition).toBe(
+    'active',
+  );
+  await expectUnusable(await sendVerify(browser, first.token));
+});
+
+it('preserves the current token after throttling', async () => {
+  const { client, scenario, sendRecovery, sendVerify } = setup({
+    randomBytes: sequentialBytes(),
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const { token } = scenario.recovery.outbox.at(-1);
+  await expectHint(await sendVerify(browser, token));
+
+  await expectThrottled(await sendRecovery(browser, knownEmail), 60);
+  expect(activeRecords(scenario)).toHaveLength(1);
+  await expectHint(await sendVerify(browser, token));
+});
+
+it('preserves the current token after unsuccessful provider issuance', async () => {
+  let providerOutcome = 'accept';
+  const delivered = [];
+  const deliverRecoveryToken = vi.fn(({ token, sequence, accountId }) => {
+    delivered.push({ token, sequence, accountId });
+    if (providerOutcome === 'reject') {
+      return Promise.reject(new Error('provider unavailable'));
+    }
+    if (providerOutcome === 'refuse') return false;
+    return true;
+  });
+  const { client, scenario, sendRecovery, sendVerify, advance } = setup({
+    randomBytes: sequentialBytes(),
+    deliverRecoveryToken,
+  });
+  const browser = client();
+
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const first = delivered.at(-1);
+  await expectHint(await sendVerify(browser, first.token));
+
+  providerOutcome = 'reject';
+  advance(60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  expect(activeRecords(scenario)).toHaveLength(1);
+  await expectHint(await sendVerify(browser, first.token));
+
+  providerOutcome = 'refuse';
+  advance(60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  expect(activeRecords(scenario)).toHaveLength(1);
+  await expectHint(await sendVerify(browser, first.token));
+
+  providerOutcome = 'accept';
+  advance(16 * 60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  expect(activeRecords(scenario)).toHaveLength(1);
+  await expectUnusable(await sendVerify(browser, first.token));
+});
+
+it('discards a stale issuance when a newer sequence commits first', async () => {
+  let releaseFirst;
+  let calls = 0;
+  const delivered = [];
+  const deliverRecoveryToken = vi.fn(({ token, sequence, accountId }) => {
+    calls += 1;
+    delivered.push({ token, sequence, accountId });
+    if (calls === 1) {
+      return new Promise((resolve) => {
+        releaseFirst = () => resolve(true);
+      });
+    }
+    return true;
+  });
+  const { client, scenario, sendRecovery, sendVerify, advance } = setup({
+    randomBytes: sequentialBytes(),
+    deliverRecoveryToken,
+  });
+  const browser = client();
+
+  const firstRequest = browser.requestPasswordRecovery({
+    email: knownEmail,
+  });
+  await vi.waitFor(() => expect(deliverRecoveryToken).toHaveBeenCalledTimes(1));
+  const firstToken = delivered.at(-1).token;
+
+  advance(60 * second);
+  await expectAccepted(await sendRecovery(browser, knownEmail));
+  const secondToken = delivered.at(-1).token;
+  expect(secondToken).not.toBe(firstToken);
+  await expectHint(await sendVerify(browser, secondToken));
+
+  releaseFirst();
+  await expect(firstRequest).resolves.toEqual({ retryAfterSeconds: 60 });
+  expect(activeRecords(scenario)).toHaveLength(1);
+  await expectUnusable(await sendVerify(browser, firstToken));
+  await expectHint(await sendVerify(browser, secondToken));
 });
