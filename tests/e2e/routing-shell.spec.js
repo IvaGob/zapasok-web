@@ -103,8 +103,13 @@ for (const [name, viewport] of Object.entries(viewports)) {
     const { employeeUrl, ownerUrl } = testInfo.project.metadata;
     const resetPath = '/reset-password?token=fixture';
     await page.goto(ownerUrl + resetPath);
+    // 'fixture' is not a canonical recovery token, so the locally verified
+    // query fails closed to the invalid-link state without any request;
+    // the approved query is still preserved and never rendered.
     await expect(
-      page.getByRole('main').getByRole('heading', { name: 'Новий пароль' }),
+      page
+        .getByRole('main')
+        .getByRole('heading', { name: 'Посилання недійсне' }),
     ).toBeVisible();
     await expect(page).toHaveURL(
       (url) => url.pathname + url.search === resetPath,

@@ -165,9 +165,10 @@ test('repeated public 401s keep the current route usable and preserve the sessio
   // T016 replaced the '/forgot-password' placeholder with the real page,
   // whose own form drives requests through the bound auth endpoints rather
   // than the fixture probe. Exercise the same repeated-public-401 invariant
-  // on the still-placeholder public route '/reset-password', whose probe
-  // button remains available.
-  const fetchImpl = await renderRoute('/reset-password', 401);
+  // on the still-placeholder public route '/reset-password/done', whose
+  // probe button remains available. T019 replaced '/reset-password' with
+  // the real verification boundary, which owns its own requests.
+  const fetchImpl = await renderRoute('/reset-password/done', 401);
   sendRequest();
   await screen.findByText('401');
   sendRequest();
@@ -175,7 +176,9 @@ test('repeated public 401s keep the current route usable and preserve the sessio
   // Flush the second response before checking route and session state.
   await act(async () => {});
 
-  expect(screen.getByLabelText('Route').textContent).toBe('/reset-password');
+  expect(screen.getByLabelText('Route').textContent).toBe(
+    '/reset-password/done',
+  );
   expect(screen.getByLabelText('Session').textContent).toBe('Owner');
   fireEvent.click(screen.getByRole('link', { name: 'Open protected route' }));
   await screen.findByRole('heading', { name: 'Склад' });

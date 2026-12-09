@@ -4,6 +4,7 @@ import AppLayout from '../layouts/AppLayout.jsx';
 import PublicLayout from '../layouts/PublicLayout.jsx';
 import ForgotPassword from '../pages/auth/ForgotPassword.jsx';
 import RecoveryEmailSent from '../pages/auth/RecoveryEmailSent.jsx';
+import ResetPasswordRoute from '../pages/auth/ResetPasswordRoute.jsx';
 import Login from '../pages/auth/Login.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import RoutePlaceholder from '../pages/RoutePlaceholder.jsx';
@@ -50,6 +51,14 @@ export default function AppRouter() {
         }
       />
       <Route
+        path="/reset-password"
+        element={
+          <PublicLayout branded>
+            <ResetPasswordRoute />
+          </PublicLayout>
+        }
+      />
+      <Route
         element={
           <PublicLayout>
             <Outlet />
@@ -61,7 +70,8 @@ export default function AppRouter() {
             ({ path }) =>
               path !== '/login' &&
               path !== '/forgot-password' &&
-              path !== '/forgot-password/sent',
+              path !== '/forgot-password/sent' &&
+              path !== '/reset-password',
           )
           .map(placeholderRoute)}
       </Route>

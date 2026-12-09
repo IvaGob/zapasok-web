@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { discoveryResponse } from '../fixtures/discovery.js';
 import { viewports } from './fixtures/viewports.js';
 
 // Expectations come from the route contract, independently of AppRouter.
@@ -7,7 +8,9 @@ const routeGroups = {
     ['/login', 'Вхід'],
     ['/forgot-password', 'Відновлення пароля'],
     ['/forgot-password/sent', 'Перевірте пошту'],
-    ['/reset-password', 'Новий пароль'],
+    // No token in the query is malformed locally and renders the
+    // invalid-link state without any network request.
+    ['/reset-password', 'Посилання недійсне'],
     ['/reset-password/done', 'Пароль змінено'],
   ],
   authenticated: [
@@ -78,13 +81,44 @@ for (const role of ['anonymous', 'employee', 'owner']) {
 
     test('preserves the reset query and keeps it out of the rendered page', async ({
       page,
-      baseURL,
     }, testInfo) => {
-      const origin = testInfo.project.metadata[`${role}Url`] ?? baseURL;
-      const path = '/reset-password?token=fixture';
+      // The controlling mock worker never reaches page.route, so the
+      // network-bound verification runs on the mock-disabled dev origin
+      // (VITE_USE_MOCKS=false), like the recovery stub in
+      // auth-recovery.spec.js. A canonical synthetic token that the stub
+      // accepts proves a valid token is verified and never rendered.
+      const origin = testInfo.project.metadata.mockDisabledOrigins.false;
+      const token = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+      let verifyPayload;
+      await page.route('**/api/auth/me', (route) =>
+        route.fulfill(
+          discoveryResponse(role === 'anonymous' ? undefined : role),
+        ),
+      );
+      await page.route('**/api/auth/csrf', (route) =>
+        route.fulfill({
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+          json: { token: 'auth-recovery-spec-token' },
+        }),
+      );
+      await page.route('**/api/auth/recovery/verify', async (route) => {
+        verifyPayload = route.request().postDataJSON();
+        return route.fulfill({
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+          },
+          json: { accountHint: 'e•••@example.test' },
+        });
+      });
+      const path = `/reset-password?token=${token}`;
       await page.goto(origin + path);
       await expectRoute(page, origin, path, 'Новий пароль', false);
-      await expect(page.locator('body')).not.toContainText('fixture');
+      await expect(page.getByText('e•••@example.test')).toBeVisible();
+      expect(verifyPayload).toEqual({ token });
+      await expect(page.locator('body')).not.toContainText(token);
       await expectEmptyCredentialStorage(page);
     });
 

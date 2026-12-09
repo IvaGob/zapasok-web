@@ -307,3 +307,18 @@ Evidence: `.sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T0
 - .sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1/pre-run-03/playwright-report
 - .sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1/pre-run-04/test-results
 - .sdd/logs/002-authentication/runs/4339b6e8e4464c1ab661c81d7a00ff5a/T018/attempt-1/pre-run-04/playwright-report
+
+## T019 — 2026-12-09T02:49:32+00:00
+
+Developer: T019 implemented in working tree (uncommitted). New ResetPasswordRoute verification boundary + reusable InvalidRecoveryLink page/CSS, branded /reset-password route in AppRouter. Local canonical-shape check (43 base64url, final sextet mult. of 4, exactly one token param) fails closed to the invalid-link state with zero HTTP; only ApiError RECOVERY_LINK_UNUSABLE/410 maps to invalid-link, other errors (400/5xx/transport) show generic failure with retry; pending withholds the form; superseded attempts are aborted/ignored; tokens never rendered. Verified token shows «Новий пароль» + masked account hint (citation to data-model.md above isUnusableLink). Updated 4 pre-existing test files (incl. routing-shell.spec.js — outside listed files, minimal heading-expectation fix only, no baseline touched) and added 11 component tests. Existing browser evidence preserved to attempt-1/pre-run-1-* before the Playwright run; post-run evidence in run-1-*. No servers left running; tasks.md/progress.md untouched; no commits/pushes.
+
+Reviewer: Verification boundary and Invalid Recovery Link match FR-005/FR-008/FR-011-FR-013 and d09/m12: canonical-shape local check with zero HTTP, 410-only invalid mapping, distinct retryable failures, pending form withheld, superseded results ignored, token never rendered; component/E2E/lint/format/build/visual-shell evidence passes; no baselines or progress files touched.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/9c898c9d23cb4216b930a041fd215906/T019/attempt-1` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/9c898c9d23cb4216b930a041fd215906/T019/attempt-1/pre-run-1-test-results
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/9c898c9d23cb4216b930a041fd215906/T019/attempt-1/pre-run-1-playwright-report
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/9c898c9d23cb4216b930a041fd215906/T019/attempt-1/run-1-test-results
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/9c898c9d23cb4216b930a041fd215906/T019/attempt-1/run-1-playwright-report
