@@ -138,6 +138,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(adminButton).toHaveCount(0);
     if (name === 'mobile') await expectSingleRow(nav);
     await capture(page, testInfo, `${name}-authenticated`);
+    if (name === 'mobile') await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     const home = nav.getByRole('link', { name: 'Сьогодні' });
     await expect(home).toBeFocused();
@@ -177,6 +178,15 @@ for (const [name, viewport] of Object.entries(viewports)) {
       await page.keyboard.press('Tab');
       await expect(adminButton).toBeFocused();
       await expect(adminButton).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Tab');
+      await expect(
+        page.getByRole('button', { name: /Вийти|Виходимо/ }),
+      ).toBeFocused();
+      await expect(
+        page.getByRole('button', { name: /Вийти|Виходимо/ }),
+      ).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Shift+Tab');
+      await expect(adminButton).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(adminButton).toHaveAttribute('aria-expanded', 'true');
       await expect(admin.getByRole('link')).toHaveText(
@@ -195,6 +205,12 @@ for (const [name, viewport] of Object.entries(viewports)) {
         nav.getByRole('region', { name: 'Адмінка' }).getByRole('link'),
       ).toHaveText(adminDestinations.map(([label]) => label));
     }
+    if (name === 'mobile') {
+      await page.keyboard.press('Tab');
+      await expect(
+        page.getByRole('button', { name: /Вийти|Виходимо/ }),
+      ).toBeFocused();
+    }
     for (const [label, path] of destinations) {
       await page.keyboard.press('Tab');
       const link = nav.getByRole('link', { name: label });
@@ -206,7 +222,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/purchase$/);
       await page.keyboard.press('Shift+Tab');
-      for (let step = 0; step < 4; step += 1) {
+      for (let step = 0; step < 5; step += 1) {
         await page.keyboard.press('Shift+Tab');
       }
       await expect(adminButton).toBeFocused();

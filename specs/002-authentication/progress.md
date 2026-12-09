@@ -221,3 +221,21 @@ Evidence: `.sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T0
 - .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/before-candidates-run2/
 - .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/before-visual-readonly/
 - .sdd/logs/002-authentication/runs/83170c6545264ff19ef9e94528e4e40d/T013/attempt-1/after-visual-readonly/
+
+
+## T014 — Sign-out integration and shell baseline adoption
+
+- Date: 2026-12-09T01:25:56.195646+00:00
+- Status: PASS
+- Figma review: desktop and mobile shell candidates reviewed and approved.
+- Reference environment: configured Ubuntu/Playwright/Chromium reference environment; candidate integrity and reproducibility checks passed.
+- Maintainer decision: approved exact desktop and mobile candidate bytes.
+- Adopted SHA-256:
+  - `shell-desktop.png`: `3a52d7faa319e2c369ba55d105ba7935787ac5bf4a8bdfc0fdb845acb6e5b93f`
+  - `shell-mobile.png`: `58e30079e85473a0abcc352e1f48f76fdafedc37d39d1d243f17f746ac45aa1e`
+- Preliminary verification: PASS.
+- Preliminary review: PASS (attempt 6).
+- Full `npm run verify`: PASS (attempt 7).
+- Final independent review: PASS (attempt 7).
+- Evidence: `.sdd/logs/002-authentication/runs/a66989691038455f89fe560d24b78027/T014/attempt-7/check-01.log`
+- Review: `.sdd/logs/002-authentication/runs/a66989691038455f89fe560d24b78027/T014/attempt-7/review.json`
