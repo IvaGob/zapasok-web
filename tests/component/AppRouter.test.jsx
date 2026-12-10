@@ -27,7 +27,9 @@ const publicRoutes = [
   // A malformed local token never reaches the network and renders the
   // invalid-link state instead of the pending reset form.
   ['/reset-password?token=fixture', 'Посилання недійсне'],
-  ['/reset-password/done', 'Пароль змінено'],
+  // Direct entry has no confirmed reset outcome, so the done route
+  // shows the neutral login fallback instead of the success claim.
+  ['/reset-password/done', 'Вхід'],
 ];
 const employeeRoutes = [
   ['/', 'Сьогодні'],

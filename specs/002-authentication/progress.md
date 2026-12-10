@@ -357,3 +357,27 @@ Evidence: `.sdd/logs/002-authentication/runs/5b4e210539464eceb11d0aa48d069705/T0
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/5b4e210539464eceb11d0aa48d069705/T021/attempt-1/post-targeted-1 (copied after run 1)
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/5b4e210539464eceb11d0aa48d069705/T021/attempt-1/pre-targeted-4 (copied before run 2)
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/5b4e210539464eceb11d0aa48d069705/T021/attempt-1/post-targeted-2 (copied after run 2); each holds test-results/playwright-report only if present at copy time (none existed for these jsdom runs)
+
+## T022 — 2026-12-10T22:54:48+00:00
+
+Developer: T022 preserved from attempts 1-3 and re-verified in attempt-4 (no code changes needed; prior failure was INVALID_OUTPUT formatting only): PasswordChanged page shows ephemeral success-flag confirmation ('Пароль змінено' + success icon only when location state passwordChanged===true, per data-model.md Password change.ephemeral success flag), neutral login fallback on direct/reload entry, keyboard-operable 'Увійти' Link to /login, no password/token/account data carried or stored; /reset-password/done route added in AppRouter under branded PublicLayout.
+Maintainer normalization: the following original observations require independent reviewer assessment and are not silently waived:
+- Neutral fallback wording (heading 'Вхід', text 'Увійдіть, щоб продовжити роботу.') is agent-chosen: spec/plan/data-model prescribe only a neutral login fallback without exact wording; reviewer should confirm or amend.
+- tests/e2e/routes.spec.js is outside the files listed in T022 but its stale direct-entry expectation ('Пароль змінено') conflicted with the neutral-fallback requirement; it was minimally updated to 'Вхід' (T019 precedent).
+- T023 navigation wiring (success to /reset-password/done after password reset) intentionally not implemented; out of T022 scope.
+
+Reviewer: T022 accepted: PasswordChanged implements strict ephemeral-flag confirmation with design-matched success presentation, claim-free neutral direct/reload fallback (agent wording assessed as consistent with approved login copy; no success claim or icon), secret-free rendering, and keyboard-operable «Увійти»; test expectation updates correct stale placeholder behavior without weakening confirmed-path coverage; controller verification fully green (568 unit, 107 e2e, 2 visual).
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/ee5958069936486fa0f72cf6ad905a2e/T022/attempt-7` (local logs)
+
+- Previous attempt 3 was INVALID_OUTPUT (structured output), not code failure: its implementation was preserved and re-verified in attempt-4 with no code changes required. Pre-existing browser artifacts copied before any new Playwright run to .sdd/logs/002-authentication/runs/ee5958069936486fa0f72cf6ad905a2e/T022/attempt-4/pre-run-1-test-results/ and pre-run-1-playwright-report/ (pre-run test-results/.last-run.json status=passed).
+- npx vitest run tests/component/PasswordChanged.test.jsx tests/component/AppRouter.test.jsx tests/component/UnauthorizedRouting.test.jsx -> Test Files 3 passed (3), Tests 62 passed (62), exit 0. Covers confirmed presentation via ephemeral fixture (data-model.md Password change.ephemeral success flag, ===true only), secret injection absent from DOM/storage, history-state clearing on confirm, neutral direct/reload entry, 401 handling, keyboard-operable 'Увійти' link.
+- npx eslint --max-warnings 0 on all 6 JS/JSX changed files -> ESLINT_EXIT:0; npx prettier --check on all 7 changed files including CSS module -> All matched files use Prettier code style, PRETTIER_EXIT:0.
+- npm run build -> exit 0, built in 170ms.
+- Ephemeral Playwright probe tests/e2e/t022-probe.spec.js (created for verification, removed after run; git status confirms absent): npx playwright test tests/e2e/t022-probe.spec.js --project=dev -> 2 passed (6.1s), test-results/.last-run.json status=passed. Probe asserted on real route: direct /reset-password/done shows heading 'Вхід' with no 'Пароль змінено' text, reload stays neutral, focus+Enter on 'Увійти' navigates to /login heading 'Вхід', mobile 390x844 neutral. Artifacts preserved to attempt-4/run-1-test-results/ and attempt-4/run-1-playwright-report/.
+- Screenshots saved and visually inspected: attempt-4/t022-done-direct-desktop.png (branded layout, neutral 'Вхід' + 'Увійдіть, щоб продовжити роботу.' + full-width primary 'Увійти', no success icon/text) and attempt-4/t022-done-direct-mobile.png (same neutral state, matching m11 layout). Confirmed success presentation (d08/m11: success icon, 'Пароль змінено') is covered by controlled component fixture, as direct browser entry must remain neutral.
+- npx playwright test tests/e2e/routes.spec.js --project=dev -> test-results/.last-run.json status=passed, failedTests=[]; artifacts preserved to attempt-4/run-2-test-results/ and attempt-4/run-2-playwright-report/.
+- git status --short shows only the 7 T022 files (4 modified, 3 untracked); git diff on specs/002-authentication/tasks.md and progress.md is empty (controller-owned files untouched); ss shows no listeners on 5173/5174/4173 (servers stopped).
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/ee5958069936486fa0f72cf6ad905a2e/T022/attempt-4/implement.json

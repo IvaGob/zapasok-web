@@ -30,6 +30,21 @@ vi.mock('../../src/pages/RoutePlaceholder.jsx', async (importOriginal) => {
   };
 });
 
+vi.mock('../../src/pages/auth/PasswordChanged.jsx', async (importOriginal) => {
+  const { default: PasswordChanged } = await importOriginal();
+
+  return {
+    default: function FixturePasswordChanged() {
+      return (
+        <>
+          <PasswordChanged />
+          <RequestProbe />
+        </>
+      );
+    },
+  };
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -165,9 +180,9 @@ test('repeated public 401s keep the current route usable and preserve the sessio
   // T016 replaced the '/forgot-password' placeholder with the real page,
   // whose own form drives requests through the bound auth endpoints rather
   // than the fixture probe. Exercise the same repeated-public-401 invariant
-  // on the still-placeholder public route '/reset-password/done', whose
-  // probe button remains available. T019 replaced '/reset-password' with
-  // the real verification boundary, which owns its own requests.
+  // on '/reset-password/done', whose mocked page keeps the probe button
+  // available. T019 replaced '/reset-password' with the real verification
+  // boundary, which owns its own requests.
   const fetchImpl = await renderRoute('/reset-password/done', 401);
   sendRequest();
   await screen.findByText('401');

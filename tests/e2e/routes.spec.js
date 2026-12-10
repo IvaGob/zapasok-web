@@ -11,7 +11,9 @@ const routeGroups = {
     // No token in the query is malformed locally and renders the
     // invalid-link state without any network request.
     ['/reset-password', 'Посилання недійсне'],
-    ['/reset-password/done', 'Пароль змінено'],
+    // Direct entry has no confirmed reset outcome, so the done route
+    // shows the neutral login fallback instead of the success claim.
+    ['/reset-password/done', 'Вхід'],
   ],
   authenticated: [
     ['/', 'Сьогодні'],

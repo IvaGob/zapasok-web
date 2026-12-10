@@ -132,7 +132,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T001, T010, T011, T020. **FR-007–FR-009, FR-011, SC-005**
   - Acceptance and verify — Use the same mutation lock as sign-in/out. On confirmed reset immediately advance generation, clear protected access and retire CSRF before navigation, even after form detachment. Test stale discovery/401, late mutation ordering, ambiguous reset response followed by an unusable-token retry without auto replay or unconfirmed success, subsequent authoritative discovery for an unrelated account and Back/bfcache after reset. Cite [data-model.md](data-model.md) for `Frontend identity.monotonically advancing generation` and `Frontend identity.one active session-changing operation`.
 
-- [ ] T022 [US3] Implement Password Changed in `src/pages/auth/PasswordChanged.jsx`, CSS Module, `src/routing/AppRouter.jsx` and `tests/component/`.
+- [x] T022 [US3] Implement Password Changed in `src/pages/auth/PasswordChanged.jsx`, CSS Module, `src/routing/AppRouter.jsx` and `tests/component/`.
   - Prerequisites — T012, T019. **FR-007, FR-011, FR-012, SC-003**
   - Design — `d08_parol_zmineno 1.png`, `m11_parol_zmineno 1.png`.
   - Acceptance and verify — Test the confirmed presentation using an ephemeral outcome in a controlled component fixture and neutral direct/reload entry on the real route. Provide a keyboard-operable «Увійти» action. No password, token or account data accompanies the outcome. Cite [data-model.md](data-model.md) for `Password change.ephemeral success flag`.
