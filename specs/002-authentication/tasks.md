@@ -144,7 +144,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 ## Phase 9 — Authentication visual evidence and adoption
 
-- [ ] T024 Implement deterministic capture fixtures in `tests/visual/authCapture.js`, with a helper smoke test under `tests/visual/` and shared manifest validation support and an opt-in Playwright project in `playwright.config.js`.
+- [x] T024 Implement deterministic capture fixtures in `tests/visual/authCapture.js`, with a helper smoke test under `tests/visual/` and shared manifest validation support and an opt-in Playwright project in `playwright.config.js`.
   - Prerequisites — T012, T014, T017, T019, T023. **US1–US5, FR-012, FR-013, SC-003**
   - Acceptance and verify — Use a test selector in the opt-in project to exercise semantic readiness, role/session partitioning, mocked responses and a fixed or stepped clock for every view in this increment. Freeze the confirmation countdown at a documented example (0:45 is illustrative), use synthetic addresses, and await local Cyrillic Inter. Reuse the approved shell environment. Capture helper supports both viewports without writing approved baselines.
 

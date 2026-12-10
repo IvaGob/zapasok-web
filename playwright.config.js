@@ -1,6 +1,7 @@
 import { env } from 'node:process';
 import { defineConfig } from '@playwright/test';
 import { shellContext, shellServer } from './tests/visual/shellCapture.js';
+import { authContext, authServer } from './tests/visual/authCapture.js';
 
 const devUrl = 'http://127.0.0.1:5173';
 const ownerUrl = shellServer.url;
@@ -8,6 +9,10 @@ const captureCandidates =
   env.PLAYWRIGHT_CAPTURE_CANDIDATES === '1' ||
   env.PLAYWRIGHT_CAPTURE_REPEAT === '1';
 const employeeUrl = 'http://127.0.0.1:5177';
+// Opt-in auth capture smoke project (T024). Off by default so the
+// default project list is unchanged; the candidate-capture spread
+// below still wins when both flags are set.
+const authCaptureSmoke = env.PLAYWRIGHT_AUTH_CAPTURE_SMOKE === '1';
 const previewUrl = 'http://127.0.0.1:4173';
 const overridePreviewUrl = 'http://127.0.0.1:4174';
 const previewOutDir = 'node_modules/.cache/production-isolation/normal';
@@ -136,4 +141,17 @@ export default defineConfig({
     ],
     webServer: [shellServer],
   }),
+  ...(!captureCandidates &&
+    authCaptureSmoke && {
+      projects: [
+        {
+          name: 'visual-auth-smoke',
+          testDir: './tests/visual',
+          testMatch: '**/authCapture.spec.js',
+          snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
+          use: authContext,
+        },
+      ],
+      webServer: [authServer],
+    }),
 });
