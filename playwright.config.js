@@ -13,6 +13,10 @@ const employeeUrl = 'http://127.0.0.1:5177';
 // default project list is unchanged; the candidate-capture spread
 // below still wins when both flags are set.
 const authCaptureSmoke = env.PLAYWRIGHT_AUTH_CAPTURE_SMOKE === '1';
+// Opt-in auth candidate capture project (T025). Off by default so
+// the default project list is unchanged; selecting it captures
+// twelve PNGs under .sdd/artifacts/auth/ via auth-candidates.spec.js.
+const authCaptureCandidates = env.PLAYWRIGHT_AUTH_CAPTURE_CANDIDATES === '1';
 const previewUrl = 'http://127.0.0.1:4173';
 const overridePreviewUrl = 'http://127.0.0.1:4174';
 const previewOutDir = 'node_modules/.cache/production-isolation/normal';
@@ -130,6 +134,17 @@ export default defineConfig({
       4174,
     ),
   ],
+  ...(authCaptureCandidates && {
+    projects: [
+      {
+        name: 'visual-auth-candidates',
+        testDir: './tests/visual',
+        testMatch: '**/auth-candidates.spec.js',
+        use: authContext,
+      },
+    ],
+    webServer: [authServer],
+  }),
   ...(captureCandidates && {
     projects: [
       {
@@ -142,6 +157,7 @@ export default defineConfig({
     webServer: [shellServer],
   }),
   ...(!captureCandidates &&
+    !authCaptureCandidates &&
     authCaptureSmoke && {
       projects: [
         {

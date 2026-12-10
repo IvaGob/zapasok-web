@@ -148,7 +148,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T012, T014, T017, T019, T023. **US1–US5, FR-012, FR-013, SC-003**
   - Acceptance and verify — Use a test selector in the opt-in project to exercise semantic readiness, role/session partitioning, mocked responses and a fixed or stepped clock for every view in this increment. Freeze the confirmation countdown at a documented example (0:45 is illustrative), use synthetic addresses, and await local Cyrillic Inter. Reuse the approved shell environment. Capture helper supports both viewports without writing approved baselines.
 
-- [ ] T025 Generate twelve opt-in candidates using `tests/visual/auth-candidates.spec.js`, `playwright.config.js` and `package.json`.
+- [x] T025 Generate twelve opt-in candidates using `tests/visual/auth-candidates.spec.js`, `playwright.config.js` and `package.json`.
   - Prerequisites — T024. **US1–US4, FR-012, SC-003**
   - Acceptance and verify — Add `npm run test:visual:auth:candidates` selecting only candidate tests. Capture each of the six named states at 1440×900 and 390×844 under `.sdd/artifacts/auth/`, using the manifest below. Provide the exact candidate manifest and read-only integrity checks for twelve PNGs with correct dimensions and meaningful ready-state assertions. Capture evidence stays out of normal verification and contains no token-bearing URLs or plaintext credentials.
 

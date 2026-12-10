@@ -417,3 +417,17 @@ Evidence: `.sdd/logs/002-authentication/runs/b2c1ca1189da4883a3a8412ab05e637d/T0
 - npx playwright test --list => 115 tests, 0 visual-auth-smoke entries (opt-in off by default); PLAYWRIGHT_AUTH_CAPTURE_SMOKE=1 npx playwright test --list --project=visual-auth-smoke => 14 tests in 1 file
 - sha256sum tests/visual/baselines/*.png => shell-desktop.png 3a52d7faa319e2c369ba55d105ba7935787ac5bf4a8bdfc0fdb845acb6e5b93f, shell-mobile.png 58e30079e85473a0abcc352e1f48f76fdafedc37d39d1d243f17f746ac45aa1e (unchanged before/after; also asserted in-spec via beforeAll/afterAll)
 - git status --short => M playwright.config.js, ?? tests/visual/authCapture.js, ?? tests/visual/authCapture.spec.js, ?? tests/visual/captureManifest.js; playwright.config.js diff +18 lines only (guarded PLAYWRIGHT_AUTH_CAPTURE_SMOKE=1 opt-in project, global updateSnapshots:'none' retained, reuseExistingServer:false strictPort webServer)
+
+## T025 — 2026-12-10T23:33:42+00:00
+
+Developer: T025 complete: opt-in visual-auth-candidates project captures 12 PNGs (6 states x 1440x900/390x844) under .sdd/artifacts/auth/ with exact capture-manifest.json; read-only integrity validator passes; baselines untouched (hashes unchanged before/after); no token/credential literals in manifest; T026 repeat capture not implemented.
+
+Reviewer: T025 satisfied: opt-in visual-auth-candidates project captures exactly the six named auth states at 1440x900 and 390x844 under .sdd/artifacts/auth/ with an exact manifest; dimensions/SHA-256 independently verified for all 12 PNGs, read-only integrity validator passes, baselines untouched, verify script excludes candidates, and no token-bearing URLs or plaintext synthetic credentials in the manifest. T026 repeat-capture work correctly absent (repeatCapture=false).
+
+Independent checks: 2 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/58a67f25ad2844a1931d7313cd24ae2e/T025/attempt-1` (local logs)
+
+- .sdd/logs/002-authentication/runs/58a67f25ad2844a1931d7313cd24ae2e/T025/attempt-1/pre-run-1/{test-results,playwright-report}
+- .sdd/logs/002-authentication/runs/58a67f25ad2844a1931d7313cd24ae2e/T025/attempt-1/run-1/{test-results,playwright-report,capture.log}
+- .sdd/artifacts/auth/capture-manifest.json
