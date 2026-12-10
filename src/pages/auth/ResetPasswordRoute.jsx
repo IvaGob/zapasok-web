@@ -4,9 +4,14 @@ import { createAuthEndpoints } from '../../api/authEndpoints.js';
 import { ApiError } from '../../api/client.js';
 import { useAuth } from '../../auth/useAuth.js';
 import InvalidRecoveryLink from './InvalidRecoveryLink.jsx';
+import NewPassword from './NewPassword.jsx';
 import styles from './ResetPasswordRoute.module.css';
 
 const canonicalRecoveryToken = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
+
+// See specs/002-authentication/data-model.md, Recovery verification.masked account hint.
+const maskedAccountHint =
+  /^(?:[a-z0-9])?•••@(?=.{1,252}$)(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?![\s\S])/u;
 
 function readToken(search) {
   const tokens = new globalThis.URLSearchParams(search).getAll('token');
@@ -45,6 +50,17 @@ export default function ResetPasswordRoute() {
           { signal: attempt.signal },
         );
         if (cancelled || attempt.signal.aborted) return;
+        if (
+          typeof accountHint !== 'string' ||
+          !maskedAccountHint.test(accountHint)
+        ) {
+          setResult({
+            token,
+            status: 'failed',
+            message: 'Не вдалося перевірити посилання. Спробуйте ще раз.',
+          });
+          return;
+        }
         setResult({ token, status: 'verified', accountHint });
       } catch (error) {
         if (cancelled || attempt.signal.aborted) return;
@@ -84,12 +100,15 @@ export default function ResetPasswordRoute() {
 
   if (current?.status === 'verified') {
     return (
-      <section aria-labelledby="reset-password-heading">
-        <header className={styles.heading}>
-          <h1 id="reset-password-heading">Новий пароль</h1>
-        </header>
-        <p className={styles.address}>{current.accountHint}</p>
-      </section>
+      <NewPassword
+        token={token}
+        accountHint={current.accountHint}
+        onLinkUnusable={() => {
+          setResult((previous) =>
+            previous?.token === token ? { token, status: 'invalid' } : previous,
+          );
+        }}
+      />
     );
   }
 

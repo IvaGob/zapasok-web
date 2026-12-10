@@ -381,3 +381,20 @@ Evidence: `.sdd/logs/002-authentication/runs/ee5958069936486fa0f72cf6ad905a2e/T0
 - npx playwright test tests/e2e/routes.spec.js --project=dev -> test-results/.last-run.json status=passed, failedTests=[]; artifacts preserved to attempt-4/run-2-test-results/ and attempt-4/run-2-playwright-report/.
 - git status --short shows only the 7 T022 files (4 modified, 3 untracked); git diff on specs/002-authentication/tasks.md and progress.md is empty (controller-owned files untouched); ss shows no listeners on 5173/5174/4173 (servers stopped).
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/002-authentication/runs/ee5958069936486fa0f72cf6ad905a2e/T022/attempt-4/implement.json
+
+## T023 — 2026-12-10T23:12:12+00:00
+
+Developer: T023 implemented and verified; task checkbox left to controller. NewPassword.jsx+CSS: two masked fields with independent toggles, Ukrainian live rules (length, all-digits, all-whitespace, match), exact-string submit via resetPassword, duplicate guard, detach abort, server 422 field-error mapping with retained values/manual retry, 410 clears passwords and switches to invalid-link view, success navigates replace to /reset-password/done with ephemeral {passwordChanged:true}. ResetPasswordRoute binds display to the approved wire mask regex (verbatim from authEndpoints, 3x U+2022) and rejects a full address before rendering. Deviations noted: Figma 3 rule rows vs FR whitespace rule shown as 4th row (spec wins); Figma full address replaced by approved masked hint. Not run: visual project/baselines untouched.
+
+Reviewer: T023 accepted: NewPassword + ResetPasswordRoute wiring satisfies FR-005–FR-009, FR-011–FR-013, SC-001–SC-003, SC-005. Masked fields, independent toggles, Ukrainian live rules, mapped server errors, exact confirmation, duplicate prevention, retry, validated-mask-only hint (full address rejected), 410-during-save clearing to same-route invalid view, detach abort, and ephemeral replace navigation to done are implemented and evidenced by 27 component tests and 6 passing Playwright tests with preserved failed-run evidence. Minor non-blocking notes: live-rule hint for CR/LF-only input can differ from the submit gate (gate is authoritative), submit uses aria-disabled with ref guard (tested), and field errors persist while typing until next submit.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/f0272d0fe04947b994686a30c73d9fe2/T023/attempt-1` (local logs)
+
+- npx vitest run tests/component/ResetPasswordRoute.test.jsx -> 27 passed (27), exit 0 (post-Prettier)
+- npm run lint -> exit 0; npm run format:check -> All matched files use Prettier code style!, exit 0
+- npm run build -> vite build succeeded, exit 0
+- npx playwright test tests/e2e/auth-reset.spec.js --project=dev (run 1): 4 failed / 2 passed - strict mode violation getByLabel('Новий пароль') matched section region + input; fixed spec locators to #new-password / #new-password-confirmation (spec-only change, rerun-1 evidence preserved before rerun)
+- npx playwright test tests/e2e/auth-reset.spec.js --project=dev (run 2): 6 passed (6), exit 0 - desktop+mobile: save+ephemeral done+replace/Back no token, 422 mapped error with retained values and manual retry, client mismatch sends no request, independent toggles, live rules, 410 during save clears fields on same route, 410 at verify shows invalid view
+- Evidence preserved at .sdd/logs/002-authentication/runs/f0272d0fe04947b994686a30c73d9fe2/T023/attempt-1/pre-e2e/ (pre-run test-results+playwright-report), rerun-1/ (failed run 1), final/ (passing run 2)
