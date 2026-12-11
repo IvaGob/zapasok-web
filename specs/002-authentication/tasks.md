@@ -167,7 +167,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
 
 ## Phase 10 — Final integration and evidence
 
-- [ ] T029 Complete route-matrix and cross-browser-context lifecycle evidence in `tests/e2e/routes.spec.js`, `tests/e2e/routing-shell.spec.js` and `tests/e2e/auth-*.spec.js`.
+- [x] T029 Complete route-matrix and cross-browser-context lifecycle evidence in `tests/e2e/routes.spec.js`, `tests/e2e/routing-shell.spec.js` and `tests/e2e/auth-*.spec.js`.
   - Prerequisites — T014, T017, T023, T028. **US1–US5, FR-001–FR-010, FR-012, FR-013, SC-001–SC-005**
   - Acceptance and verify — Count all 39 combinations of thirteen documented route patterns and three session states, plus Ukrainian 404 for all three. Preserve pending/failure, exact reset query and no-disclosure coverage. Exercise each role and viewport, protected reload/expiry and sign-out success/failure, related 401/403, bfcache and Back, neutral admission/resend, accepted/failed supersession, successful reset, old/new login and revocation of all pre-reset sessions on next authoritative request. Use isolated contexts and deterministic clocks. Keep precise race and accessibility assertions at component/HTTP level where browser engines cannot reliably order responses.
 

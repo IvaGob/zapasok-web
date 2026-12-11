@@ -240,3 +240,151 @@ for (const [size, viewport] of Object.entries(viewports)) {
     expect(state.resetCalls).toHaveLength(0);
   });
 }
+
+// A successful reset changes the shared account credential, so every
+// pre-reset session in other isolated contexts must stop being
+// authoritative on its next request. The stub keeps one shared account
+// (password plus credential version); each context records the version it
+// authenticated with, and only an exact version match stays valid.
+async function stubSharedAccount(context, sharedAccount) {
+  const session = { credentialVersion: null };
+  await context.route('**/api/auth/csrf', async (route) =>
+    route.fulfill({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      },
+      json: { token: 'auth-reset-revocation-token' },
+    }),
+  );
+  await context.route('**/api/auth/login', async (route) => {
+    const body = route.request().postDataJSON();
+    if (
+      body.username === 'ira.fixture' &&
+      body.password === sharedAccount.password
+    ) {
+      session.credentialVersion = sharedAccount.credentialVersion;
+      return route.fulfill(discoveryResponse('Employee'));
+    }
+    return route.fulfill({
+      status: 401,
+      headers: { 'Content-Type': 'application/problem+json' },
+      json: {
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        code: 'INVALID_CREDENTIALS',
+      },
+    });
+  });
+  await context.route('**/api/auth/me', async (route) =>
+    route.fulfill(
+      session.credentialVersion === sharedAccount.credentialVersion
+        ? discoveryResponse('Employee')
+        : discoveryResponse(),
+    ),
+  );
+  await context.route('**/api/auth/recovery/verify', async (route) =>
+    route.fulfill({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      },
+      json: { accountHint: hint },
+    }),
+  );
+  await context.route('**/api/auth/recovery/reset', async (route) => {
+    const body = route.request().postDataJSON();
+    sharedAccount.password = body.password;
+    sharedAccount.credentialVersion += 1;
+    return route.fulfill({
+      status: 204,
+      headers: { 'Content-Length': '0', 'Cache-Control': 'no-store' },
+    });
+  });
+}
+
+async function loginWithPassword(page, origin, password) {
+  await page.goto(`${origin}/login`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('textbox', { name: 'Логін' }).fill('ira.fixture');
+  await page.getByLabel('Пароль', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Увійти' }).click();
+}
+
+test('successful reset revokes all pre-reset sessions @dev-only', async ({
+  browser,
+}, testInfo) => {
+  const origin = testInfo.project.metadata.mockDisabledOrigins.false;
+  const oldPassword = 'Stariy123!';
+  const sharedAccount = { password: oldPassword, credentialVersion: 1 };
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  const contextC = await browser.newContext();
+  try {
+    await stubSharedAccount(contextA, sharedAccount);
+    await stubSharedAccount(contextB, sharedAccount);
+    await stubSharedAccount(contextC, sharedAccount);
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+    const pageC = await contextC.newPage();
+
+    await loginWithPassword(pageA, origin, oldPassword);
+    await expect(pageA).toHaveURL(`${origin}/`);
+    await expect(
+      pageA.getByRole('heading', { name: 'Сьогодні' }),
+    ).toBeVisible();
+    await pageA.goto(`${origin}/stock`, { waitUntil: 'domcontentloaded' });
+    await expect(pageA.getByRole('heading', { name: 'Склад' })).toBeVisible();
+
+    await loginWithPassword(pageB, origin, oldPassword);
+    await expect(pageB).toHaveURL(`${origin}/`);
+    await expect(
+      pageB.getByRole('heading', { name: 'Сьогодні' }),
+    ).toBeVisible();
+
+    await openResetForm(pageC, origin);
+    const resetFields = form(pageC);
+    await resetFields.password.fill(acceptedPassword);
+    await resetFields.confirmation.fill(acceptedPassword);
+    await resetFields.submit.click();
+    await expect(pageC).toHaveURL(`${origin}/reset-password/done`);
+    await expect(
+      pageC.getByRole('heading', { name: 'Пароль змінено' }),
+    ).toBeVisible();
+
+    for (const page of [pageA, pageB]) {
+      const status = await page.evaluate(async () => {
+        const response = await globalThis.fetch('/api/auth/me', {
+          credentials: 'include',
+        });
+        return response.status;
+      });
+      expect(status).toBe(401);
+    }
+
+    await pageA.goto(`${origin}/stock`, { waitUntil: 'domcontentloaded' });
+    await expect(pageA).toHaveURL(`${origin}/login`);
+    await expect(pageA.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    await expect(pageA.getByRole('heading', { name: 'Склад' })).toHaveCount(0);
+
+    await loginWithPassword(pageA, origin, oldPassword);
+    await expect(
+      pageA.getByRole('alert').filter({
+        hasText: 'Неправильне ім’я користувача або пароль.',
+      }),
+    ).toBeVisible();
+    await expect(pageA).toHaveURL(`${origin}/login`);
+
+    await loginWithPassword(pageA, origin, acceptedPassword);
+    await expect(pageA).toHaveURL(`${origin}/`);
+    await expect(
+      pageA.getByRole('heading', { name: 'Сьогодні' }),
+    ).toBeVisible();
+  } finally {
+    await contextA.close();
+    await contextB.close();
+    await contextC.close();
+  }
+});

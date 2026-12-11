@@ -541,3 +541,23 @@ Evidence: `.sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T0
 - .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/repro/run1.log
 - .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/verify-report/index.html
 - .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/verify-test-results
+
+## T029 — 2026-12-11T02:30:31+00:00
+
+Developer: T029 completed. Changed only the 4 allowed spec files (git status confirms no tasks.md/progress.md/docs/app changes; no commit/push; no lingering servers). routes.spec.js: full 13-pattern × 3-session-state matrix on desktop+mobile plus Ukrainian 404 per state, exact reset-query/no-disclosure coverage preserved, anonymous & authenticated reload, mock-expiry redirect per role×viewport, authoritative-401 session end with deterministic Back assertion (passed both roles/viewports — Back evidence actually observed via page.goBack after expiry landing back on /login with no protected heading), and 403 CSRF sign-out preserving session. routing-shell.spec.js: per-viewport failed-sign-out (503 SERVICE_UNAVAILABLE) keeps shell/H1 with exact alert and button re-enabled, retry succeeds to /login with exactly 2 logout attempts. auth-recovery.spec.js: stateful per-email stub issuing successive deterministic tokens; neutral admission equivalence for two addresses masking alike in isolated contexts (identical status/pathname/heading/hint/guidance/countdown/storage), deterministic resend after stub+clock cooldown, accepted-admission supersession (old token 410, new valid) and failed-admission non-supersession (429, current token still valid); final fix gates 429 on cooldown expiry. auth-reset.spec.js: shared-account stub across isolated contexts — two pre-reset sessions log in with old password, reset succeeds, both sessions get authoritative 401 on next /me and redirect to /login, old password rejected with exact alert, new password logs in. Verification (all --project=dev, executed): auth-recovery 13 passed; routing-shell 4 passed; routes 104 passed; auth-reset 7 passed; combined 4-file run 128 passed (44.4s) and post-Prettier rerun 128 passed (44.9s); eslint --max-warnings 0 exit 0 on all 4 files; prettier --check clean after --write on 2 files. Evidence snapshotted before each run into run-9..run-15 under the supplied evidence directory (run-1..run-8 preserved from the prior attempt).
+
+Reviewer: T029 satisfied. Route matrix counts all 39 combinations plus Ukrainian 404 in all three session states across roles and viewports; protected reload/expiry, sign-out success (per role, pre-existing sign-out.spec.js) and failure (Owner per viewport in routing-shell.spec.js, exact 503 alert, session retained, successful retry), related 401/403, Back/bfcache (precise persisted-pageshow assertions at component level per task allowance), neutral admission/resend, accepted/failed supersession, successful reset with old/new password checks and revocation of all pre-reset sessions on next authoritative request are all covered with isolated contexts and deterministic clocks. No skipped/weakened tests or baseline writes. Minor notes, not blockers: neutral-admission test uses two pages in one context (equivalence tuple including storage lengths still asserted equal) and failed sign-out is exercised for Owner only while success covers all roles.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/a6a8d7afbe2948ab88949b9f2dec48a1/T029/attempt-1` (local logs)
+
+- run-9/test-results + run-9/playwright-report (pre-state snapshot before recovery rerun)
+- run-10/test-results + run-10/playwright-report (recovery 13 passed)
+- run-11/test-results + run-11/playwright-report (routing-shell 4 passed)
+- run-12/test-results + run-12/playwright-report (routes 104 passed)
+- run-13/test-results + run-13/playwright-report (combined 128 passed, pre-format)
+- run-14/test-results + run-14/playwright-report (pre-state before post-format combined rerun)
+- run-15/test-results + run-15/playwright-report (combined post-format 128 passed)
+- run-3 + run-4..run-8 preserved from prior attempt (earlier reset/recovery iterations)
+- /tmp/t029-recovery2.log (13 passed), /tmp/t029-shell.log (4 passed), /tmp/t029-routes-full.log (104 passed), /tmp/t029-combined.log + /tmp/t029-combined2.log (128 passed each), /tmp/t029-reset-full.log (7 passed)

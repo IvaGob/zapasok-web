@@ -275,6 +275,74 @@ for (const [name, viewport] of Object.entries(viewports)) {
   });
 }
 
+for (const [size, viewport] of Object.entries(viewports)) {
+  test(`failed sign-out keeps the shell and retries on ${size} @dev-only`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    const origin = testInfo.project.metadata.mockDisabledOrigins.false;
+    let logoutAttempts = 0;
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill(discoveryResponse('Owner')),
+    );
+    await page.route('**/api/auth/csrf', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        },
+        json: { token: 'routing-shell-signout-token' },
+      }),
+    );
+    await page.route('**/api/auth/logout', async (route) => {
+      logoutAttempts += 1;
+      if (logoutAttempts === 1) {
+        return route.fulfill({
+          status: 503,
+          headers: {
+            'Cache-Control': 'no-store',
+            'Content-Type': 'application/problem+json',
+          },
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Fixture',
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+          }),
+        });
+      }
+      return route.fulfill({
+        status: 204,
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    });
+    const scope =
+      size === 'desktop'
+        ? page.getByRole('complementary', { name: 'Бічна панель' })
+        : page.locator('header');
+    const signOut = scope.getByRole('button', { name: /Вийти|Виходимо/ });
+    await page.goto(origin + '/');
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    ).toBeVisible();
+    await signOut.click();
+    await expect(scope.getByRole('alert')).toHaveText(
+      'Сервіс тимчасово недоступний. Спробуйте пізніше.',
+    );
+    await expect(page).toHaveURL(origin + '/');
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    ).toBeVisible();
+    await expect(signOut).toBeEnabled();
+    await expect(signOut).toContainText('Вийти');
+    await signOut.click();
+    await expect(page).toHaveURL(origin + '/login');
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    expect(logoutAttempts).toBe(2);
+  });
+}
+
 test('built bootstrap ignores a role query and redirects protected access @preview-only', async ({
   page,
 }) => {
