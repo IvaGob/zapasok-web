@@ -1,6 +1,74 @@
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { URL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { discoveryResponse } from '../fixtures/discovery.js';
 import { viewports } from './fixtures/viewports.js';
+
+// T030 synthetic-marker helpers (duplicated by design in the auth specs so
+// the scans stay local to each covered flow).
+const t030Canary = 'T030-RESET-CANARY-4b7d';
+const t030Password = 'SyntheticReset1!';
+async function listEvidenceFiles(dir, base = dir, out = []) {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) await listEvidenceFiles(full, base, out);
+    else if (entry.isFile()) out.push(full.slice(base.length + 1));
+  }
+  return out;
+}
+async function scanOutputDir(testInfo, markers) {
+  const hits = [];
+  for (const rel of await listEvidenceFiles(testInfo.outputDir)) {
+    const buf = await readFile(join(testInfo.outputDir, rel)).catch(() => null);
+    if (!buf) continue;
+    const text = buf.toString('utf8');
+    for (const marker of markers)
+      if (marker && text.includes(marker)) hits.push(rel);
+  }
+  return hits;
+}
+async function persistenceSnapshot(page) {
+  return page.evaluate(async () => {
+    const entries = (storage) =>
+      Array.from({ length: storage.length }, (_, i) => {
+        const key = storage.key(i);
+        return `${key}=${storage.getItem(key)}`;
+      });
+    let dbs;
+    try {
+      dbs = (await globalThis.indexedDB.databases()).map((d) => d.name);
+    } catch {
+      dbs = ['<unavailable>'];
+    }
+    let cacheKeys;
+    try {
+      cacheKeys = await globalThis.caches.keys();
+    } catch {
+      cacheKeys = ['<unavailable>'];
+    }
+    const { serviceWorker } = globalThis.navigator;
+    return {
+      local: entries(globalThis.localStorage),
+      session: entries(globalThis.sessionStorage),
+      indexedDB: dbs,
+      caches: cacheKeys,
+      controlled: serviceWorker.controller !== null,
+      registrations: (await serviceWorker.getRegistrations()).length,
+      historyState: JSON.stringify(globalThis.history.state ?? null),
+      referrer: document.referrer,
+    };
+  });
+}
+function expectMarkersAbsent(label, haystacks, markers) {
+  const joined = haystacks
+    .flat()
+    .map((h) => String(h))
+    .join('\n');
+  for (const marker of markers)
+    expect(joined.includes(marker), `${label} leaked ${marker}`).toBe(false);
+}
 
 const token = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
 const hint = 'i•••@example.com';
@@ -386,5 +454,159 @@ test('successful reset revokes all pre-reset sessions @dev-only', async ({
     await contextA.close();
     await contextB.close();
     await contextC.close();
+  }
+});
+
+test('T030 token and password markers stay out of storage, logs, DOM and evidence after controlled exits @dev-only', async ({
+  page,
+}, testInfo) => {
+  const state = await stubResetEndpoints(page);
+  const origin = testInfo.project.metadata.mockDisabledOrigins.false;
+  const markers = [token, t030Password, 'auth-recovery-spec-token', t030Canary];
+  const requests = [];
+  const logs = [];
+  const onRequest = (req) =>
+    requests.push({
+      url: req.url(),
+      method: req.method(),
+      headers: req.headers(),
+      postData: req.postData() ?? '',
+    });
+  const onConsole = (msg) =>
+    logs.push(`${msg.type()}:${msg.text()} @ ${msg.location().url}`);
+  const onPageError = (err) => logs.push(`pageerror:${err.message}`);
+  page.on('request', onRequest);
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  const assertCleanAfterExit = async (label) => {
+    const snap = await persistenceSnapshot(page);
+    expect(
+      snap.controlled,
+      `${label}: page must not be controlled by a service worker`,
+    ).toBe(false);
+    expect(snap.registrations, `${label}: service worker registrations`).toBe(
+      0,
+    );
+    expectMarkersAbsent(
+      `${label} persistence`,
+      [
+        snap.local,
+        snap.session,
+        snap.indexedDB,
+        snap.caches,
+        snap.historyState,
+      ],
+      markers,
+    );
+    expectMarkersAbsent(`${label} referrer`, [snap.referrer], markers);
+    expectMarkersAbsent(
+      `${label} DOM`,
+      [
+        await page.evaluate(() => document.body?.innerText ?? ''),
+        await page.content(),
+      ],
+      markers,
+    );
+    expectMarkersAbsent(`${label} logs`, logs, markers);
+    expect(page.url()).not.toContain(token);
+    expect(page.url()).not.toContain(t030Password);
+    const cookies = await page.context().cookies();
+    expectMarkersAbsent(
+      `${label} cookies`,
+      cookies.map((c) => `${c.name}=${c.value}`),
+      markers,
+    );
+  };
+  try {
+    // Token lifetime: present only while the reset form is legitimately open.
+    await openResetForm(page, origin);
+    expect(page.url()).toContain(`token=${token}`);
+    const fields = form(page);
+    await fields.password.fill(t030Password);
+    await fields.confirmation.fill(t030Password);
+    await fields.submit.click();
+    await expect(page).toHaveURL(`${origin}/reset-password/done`);
+    await expect(
+      page.getByRole('heading', { name: 'Пароль змінено' }),
+    ).toBeVisible();
+    await assertCleanAfterExit('done');
+    // Controlled exit: done -> sign in, then Back must not re-expose the token.
+    await page.getByRole('link', { name: 'Увійти' }).click();
+    await expect(page).toHaveURL(`${origin}/login`);
+    await assertCleanAfterExit('login-after-done');
+    await page.goBack();
+    expect(page.url()).not.toContain(token);
+    expect(
+      await page.evaluate(() => document.body?.innerText ?? ''),
+    ).not.toContain(token);
+    await page.goForward().catch(() => {});
+    expect(page.url()).not.toContain(token);
+    // Positive control: scanner detects a planted canary, then passes clean.
+    await page.evaluate(
+      (m) => globalThis.localStorage.setItem('t030-canary', m),
+      t030Canary,
+    );
+    const planted = await persistenceSnapshot(page);
+    expect(
+      [...planted.local, ...planted.session].join('\n').includes(t030Canary),
+    ).toBe(true);
+    await page.evaluate(() =>
+      globalThis.localStorage.removeItem('t030-canary'),
+    );
+    expectMarkersAbsent(
+      'persistence after clean',
+      [(await persistenceSnapshot(page)).local],
+      [t030Canary],
+    );
+    // Invalid-exit path: unusable verify -> controlled exit to /forgot-password.
+    state.verifyMode = 'unusable';
+    await page.goto(`${origin}/reset-password?token=${token}`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(
+      page.getByRole('heading', { name: 'Посилання недійсне' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Надіслати нове посилання' }).click();
+    await expect(page).toHaveURL(`${origin}/forgot-password`);
+    await assertCleanAfterExit('forgot-after-invalid');
+    // Request inventory: same-origin only; token/password only in intended bodies.
+    expect(requests.length).toBeGreaterThan(0);
+    for (const r of requests) {
+      expect(new URL(r.url).origin, `external request ${r.url}`).toBe(origin);
+      expect(r.url).not.toContain(t030Password);
+      if (r.url.includes('token=')) {
+        // Navigation to the reset page itself is the legitimate token carrier.
+        expect(r.url).toContain('/reset-password');
+      }
+      if (r.postData.includes(token))
+        expect(r.url).toContain('/api/auth/recovery/');
+      if (r.postData.includes(t030Password))
+        expect(r.url).toContain('/api/auth/recovery/reset');
+      const referer = r.headers.referer ?? '';
+      if (referer && new URL(referer).origin === origin) {
+        // Same-origin referer to the reset page may carry the token; it must
+        // never leave the origin (checked by the origin assertion above for
+        // every request URL, and external requests are forbidden outright).
+        expect(new URL(r.url).origin).toBe(origin);
+      }
+    }
+    const hrefs = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('a[href]')).map((a) => a.href),
+    );
+    for (const href of hrefs) {
+      const u = new URL(href);
+      if (u.protocol === 'mailto:') continue;
+      expect(
+        ['http:', 'https:', 'blob:', 'data:'].includes(u.protocol),
+        `unexpected link scheme ${href}`,
+      ).toBe(true);
+      expect(u.origin, `external link ${href}`).toBe(origin);
+    }
+    expect(state.resetCalls.length).toBeGreaterThan(0);
+    expect(await scanOutputDir(testInfo, markers)).toEqual([]);
+  } finally {
+    page.off('request', onRequest);
+    page.off('console', onConsole);
+    page.off('pageerror', onPageError);
   }
 });

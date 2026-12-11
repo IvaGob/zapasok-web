@@ -1,6 +1,73 @@
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { URL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { discoveryResponse } from '../fixtures/discovery.js';
 import { viewports } from './fixtures/viewports.js';
+
+// T030 synthetic-marker helpers (duplicated by design in the auth specs so
+// the scans stay local to each covered flow).
+const t030Canary = 'T030-RECOVERY-CANARY-9c1e';
+async function listEvidenceFiles(dir, base = dir, out = []) {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) await listEvidenceFiles(full, base, out);
+    else if (entry.isFile()) out.push(full.slice(base.length + 1));
+  }
+  return out;
+}
+async function scanOutputDir(testInfo, markers) {
+  const hits = [];
+  for (const rel of await listEvidenceFiles(testInfo.outputDir)) {
+    const buf = await readFile(join(testInfo.outputDir, rel)).catch(() => null);
+    if (!buf) continue;
+    const text = buf.toString('utf8');
+    for (const marker of markers)
+      if (marker && text.includes(marker)) hits.push(rel);
+  }
+  return hits;
+}
+async function persistenceSnapshot(page) {
+  return page.evaluate(async () => {
+    const entries = (storage) =>
+      Array.from({ length: storage.length }, (_, i) => {
+        const key = storage.key(i);
+        return `${key}=${storage.getItem(key)}`;
+      });
+    let dbs;
+    try {
+      dbs = (await globalThis.indexedDB.databases()).map((d) => d.name);
+    } catch {
+      dbs = ['<unavailable>'];
+    }
+    let cacheKeys;
+    try {
+      cacheKeys = await globalThis.caches.keys();
+    } catch {
+      cacheKeys = ['<unavailable>'];
+    }
+    const { serviceWorker } = globalThis.navigator;
+    return {
+      local: entries(globalThis.localStorage),
+      session: entries(globalThis.sessionStorage),
+      indexedDB: dbs,
+      caches: cacheKeys,
+      controlled: serviceWorker.controller !== null,
+      registrations: (await serviceWorker.getRegistrations()).length,
+      historyState: JSON.stringify(globalThis.history.state ?? null),
+      referrer: document.referrer,
+    };
+  });
+}
+function expectMarkersAbsent(label, haystacks, markers) {
+  const joined = haystacks
+    .flat()
+    .map((h) => String(h))
+    .join('\n');
+  for (const marker of markers)
+    expect(joined.includes(marker), `${label} leaked ${marker}`).toBe(false);
+}
 
 let sequence = 0;
 
@@ -383,5 +450,135 @@ test('accepted admission supersedes the previous token; failed one does not @dev
     ).toBeVisible();
   } finally {
     await context.close();
+  }
+});
+
+test('T030 synthetic markers stay out of storage, logs, DOM, requests and evidence @dev-only', async ({
+  page,
+}, testInfo) => {
+  const state = await stubRecoveryEndpoint(page);
+  const origin = testInfo.project.metadata.mockDisabledOrigins.false;
+  const email = uniqueEmail('t030canary');
+  const markers = [
+    email,
+    'auth-recovery-spec-token',
+    issuedTokens[0],
+    t030Canary,
+  ];
+  const requests = [];
+  const logs = [];
+  const onRequest = (req) =>
+    requests.push({
+      url: req.url(),
+      method: req.method(),
+      headers: req.headers(),
+      postData: req.postData() ?? '',
+    });
+  const onConsole = (msg) =>
+    logs.push(`${msg.type()}:${msg.text()} @ ${msg.location().url}`);
+  const onPageError = (err) => logs.push(`pageerror:${err.message}`);
+  page.on('request', onRequest);
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  try {
+    const response = await submitRecovery(page, email, origin);
+    expect((await response).status()).toBe(202);
+    await expect(page).toHaveURL(`${origin}/forgot-password/sent`);
+    const issued = state.currentTokenByEmail.get(email.toLowerCase());
+    expect(issued).toBe(issuedTokens[0]);
+    // Controlled exit: sent -> login.
+    await page.getByText('Повернутися до входу').click();
+    await expect(page).toHaveURL(`${origin}/login`);
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    const snap = await persistenceSnapshot(page);
+    expect(
+      snap.controlled,
+      'page must not be controlled by a service worker',
+    ).toBe(false);
+    expect(snap.registrations, 'service worker registrations').toBe(0);
+    expectMarkersAbsent(
+      'persistence',
+      [
+        snap.local,
+        snap.session,
+        snap.indexedDB,
+        snap.caches,
+        snap.historyState,
+      ],
+      markers,
+    );
+    expectMarkersAbsent('document.referrer', [snap.referrer], markers);
+    expectMarkersAbsent(
+      'rendered DOM',
+      [
+        await page.evaluate(() => document.body?.innerText ?? ''),
+        await page.content(),
+      ],
+      markers,
+    );
+    expect(page.url()).not.toContain(email);
+    expectMarkersAbsent('logs', logs, markers);
+    const cookies = await page.context().cookies();
+    expectMarkersAbsent(
+      'cookies',
+      cookies.map((c) => `${c.name}=${c.value}`),
+      markers,
+    );
+    // Positive control: scanner must detect a planted canary, then pass clean.
+    await page.evaluate(
+      (m) => globalThis.localStorage.setItem('t030-canary', m),
+      t030Canary,
+    );
+    const planted = await persistenceSnapshot(page);
+    expect(
+      [...planted.local, ...planted.session].join('\n').includes(t030Canary),
+    ).toBe(true);
+    await page.evaluate(() =>
+      globalThis.localStorage.removeItem('t030-canary'),
+    );
+    expectMarkersAbsent(
+      'persistence after clean',
+      [(await persistenceSnapshot(page)).local],
+      [t030Canary],
+    );
+    // Request inventory: same-origin only; markers only in intended bodies.
+    expect(requests.length).toBeGreaterThan(0);
+    for (const r of requests) {
+      expect(new URL(r.url).origin, `external request ${r.url}`).toBe(origin);
+      const referer = r.headers.referer ?? '';
+      if (referer) {
+        expect(new URL(referer).origin).toBe(origin);
+        expectMarkersAbsent(
+          'referer',
+          [referer],
+          markers.filter((m) => m !== t030Canary),
+        );
+      }
+      if (r.postData.includes(email))
+        expect(r.url).toContain('/api/auth/recovery/requests');
+      if (r.postData.includes(issued))
+        expect(r.url).toContain('/api/auth/recovery/');
+      // CSRF marker may appear only as a same-origin API header value.
+      const headerText = Object.values(r.headers).join(' ');
+      if (headerText.includes('auth-recovery-spec-token'))
+        expect(new URL(r.url).origin).toBe(origin);
+    }
+    const hrefs = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('a[href]')).map((a) => a.href),
+    );
+    for (const href of hrefs) {
+      const u = new URL(href);
+      if (u.protocol === 'mailto:') continue;
+      expect(
+        ['http:', 'https:', 'blob:', 'data:'].includes(u.protocol),
+        `unexpected link scheme ${href}`,
+      ).toBe(true);
+      expect(u.origin, `external link ${href}`).toBe(origin);
+    }
+    expect(await scanOutputDir(testInfo, markers)).toEqual([]);
+  } finally {
+    page.off('request', onRequest);
+    page.off('console', onConsole);
+    page.off('pageerror', onPageError);
   }
 });
