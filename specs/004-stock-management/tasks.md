@@ -21,7 +21,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contract 
 
 ## Phase 3 · US1 · Check stock at a glance (P1)
 
-- [ ] T002 [US1] Replace the shared `/stock` placeholder in `src/routing/AppRouter.jsx` with `src/pages/StockPage.jsx` and `src/pages/StockPage.module.css`. Follow d02 and m03 for counts, desktop table and shown/total, mobile rows, accessible detail links and desktop «Надходження». Reuse the shell, guards and tokens.
+- [x] T002 [US1] Replace the shared `/stock` placeholder in `src/routing/AppRouter.jsx` with `src/pages/StockPage.jsx` and `src/pages/StockPage.module.css`. Follow d02 and m03 for counts, desktop table and shown/total, mobile rows, accessible detail links and desktop «Надходження». Reuse the shell, guards and tokens.
   - Prerequisites — T001.
   - In `tests/component/StockPage.test.jsx` verify both roles, Ukrainian measures, all five named statuses, zero and unavailable values, loading, empty inventory, denial and retry. Check against [data-model.md](data-model.md) for `ProductListRs.totalCount`, `ProductListRs.attentionCount` and `ProductListRs.items`.
 

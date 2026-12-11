@@ -9,6 +9,7 @@ import ResetPasswordRoute from '../pages/auth/ResetPasswordRoute.jsx';
 import Login from '../pages/auth/Login.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import RoutePlaceholder from '../pages/RoutePlaceholder.jsx';
+import StockPage from '../pages/StockPage.jsx';
 import TodayPage from '../pages/TodayPage.jsx';
 import RequireAuth from './RequireAuth.jsx';
 import RequireOwner from './RequireOwner.jsx';
@@ -89,8 +90,9 @@ export default function AppRouter() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout items={navigationFor(role)} />}>
           <Route path="/" element={<TodayPage />} />
+          <Route path="/stock" element={<StockPage />} />
           {routes.authenticated
-            .filter(({ path }) => path !== '/')
+            .filter(({ path }) => path !== '/' && path !== '/stock')
             .map(placeholderRoute)}
           <Route element={<RequireOwner />}>
             {routes.owner.map(placeholderRoute)}
