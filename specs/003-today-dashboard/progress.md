@@ -44,3 +44,20 @@ Independent checks: 4 commands passed (including any expected-negative probes); 
 Evidence: `.sdd/logs/003-today-dashboard/runs/5fb672662e2e43aab48bc50e9cf43fb3/T003/attempt-1` (local logs)
 
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/003-today-dashboard/runs/5fb672662e2e43aab48bc50e9cf43fb3/T003/attempt-1/verification.log
+
+## T004 — 2026-12-11T19:51:53+00:00
+
+Developer: Added tests/e2e/today-dashboard.spec.js covering the signed-in Owner journey on the real / route via the MSW flow at desktop 1440x900 and mobile 390x844 (@dev-only). Both focused Playwright tests passed in one run, verifying the populated dashboard (heading, bell badge, summary cards, alert groups, purchase banner, chart, size-aware 'дані оновлено о 08:30' subtitle) and the 'Відкрити список' workflow link to /purchase. Captured viewport screenshots from that same run into ordinary Playwright test output and compared them with d01_sohodni 1.png / m02_sohodni 1.png: structure, layout, and design tokens match; differences are intentional mock-fixture data (use-first 1 vs 2, bell 5 vs 6, product names, banner 2 suppliers/5 items, flour chart avg 2 kg/day) plus noted shell details, mobile mid-word label wraps in summary cards, and red urgent banner text; observations recorded in the evidence directory. No baseline paths touched.
+
+Reviewer: Read-only review confirms T004 acceptance: new @dev-only E2E signs in via MSW as Owner on the real / route at desktop 1440x900 and mobile 390x844, asserts populated dashboard content and the Відкрити список workflow link to /purchase (click verified), captures screenshots from the same run to ordinary Playwright output (sizes match the Figma exports, no baseline paths touched), and records a Figma comparison noting fixture-data differences, mobile mid-word card wraps, red urgent banner text, and shell differences as non-blocking observations for later baseline work.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/003-today-dashboard/runs/26f4b71d004e47f789b704efd5102466/T004/attempt-1` (local logs)
+
+- tests/e2e/today-dashboard.spec.js — new @dev-only E2E: MSW Owner sign-in, populated Today dashboard assertions on /, desktop/mobile viewports, workflow link to /purchase, viewport screenshot + measurements attachments
+- npx playwright test tests/e2e/today-dashboard.spec.js --project=dev → 2 passed (desktop 661ms, mobile 610ms), exit 0; test-results/.last-run.json status passed
+- test-results/today-dashboard-signed-in--2864f-shboard-on-desktop-dev-only-dev/today-dashboard-desktop.png — 1440x900 capture from the passing run
+- test-results/today-dashboard-signed-in--27dba-ashboard-on-mobile-dev-only-dev/today-dashboard-mobile.png — 390x844 capture from the passing run
+- .sdd/logs/003-today-dashboard/runs/26f4b71d004e47f789b704efd5102466/T004/attempt-1/observations.md — Figma comparison notes; .sdd/logs/003-today-dashboard/runs/26f4b71d004e47f789b704efd5102466/T004/attempt-1/today-dashboard-desktop.png and today-dashboard-mobile.png — copies of the captures
+- npx prettier --write and npx eslint on tests/e2e/today-dashboard.spec.js — clean; git status shows only the new spec file

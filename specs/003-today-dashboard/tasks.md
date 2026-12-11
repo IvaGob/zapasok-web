@@ -32,7 +32,7 @@ description: 'Implementation tasks for the Today dashboard MVP'
 
 ## Integration and final verification
 
-- [ ] T004 [US1] Cover the main signed-in journey on the real index route in `tests/e2e/today-dashboard.spec.js`.
+- [x] T004 [US1] Cover the main signed-in journey on the real index route in `tests/e2e/today-dashboard.spec.js`.
   - Prerequisites — T003.
   - Acceptance — Sign in through the existing MSW flow and verify the populated dashboard and a workflow link. Cover desktop and mobile at the Today reference sizes. Capture screenshots from the same Playwright run into temporary test output, compare them with the two Figma exports, and record observations. Use `@dev-only` for mock-dependent scenarios. Keep captures out of approved baseline paths and use ordinary Playwright test output.
 
