@@ -28,3 +28,16 @@ TOKEN EFFICIENCY
 - Stop when the selected task satisfies its acceptance criteria.
 - Do not implement unrelated improvements.
 - Keep summaries and recovery feedback concise.
+
+## STRUCTURED OUTPUT CONTRACT
+
+- Return only the required structured JSON result.
+- Use the exact selected task ID in task_id.
+- Never include descriptions or explanations in task_id.
+- PASS requires empty blockers and non-empty evidence.
+- For manual_baseline tasks, return PASS when the preliminary
+  requirements are satisfied.
+- Expected human baseline adoption is handled by the controller.
+  It is not a blocker or a reason to return NEEDS_APPROVAL.
+- Report genuine unresolved blockers normally.
+- Keep the summary concise.

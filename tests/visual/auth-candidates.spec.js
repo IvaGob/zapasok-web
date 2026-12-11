@@ -32,6 +32,9 @@ import {
 
 const authCandidateDir = new URL('../../.sdd/artifacts/auth/', import.meta.url);
 const isRepeatCapture = env.PLAYWRIGHT_AUTH_CAPTURE_REPEAT === '1';
+const captureOutputDir = isRepeatCapture
+  ? new URL('repeat/', authCandidateDir)
+  : authCandidateDir;
 const captureManifestName = isRepeatCapture
   ? 'repeat-manifest.json'
   : 'capture-manifest.json';
@@ -113,8 +116,8 @@ for (const capture of authCaptures) {
       width: capture.viewport.width,
       height: capture.viewport.height,
     });
-    const path = fileURLToPath(new URL(capture.name, authCandidateDir));
-    await mkdir(fileURLToPath(authCandidateDir), { recursive: true });
+    const path = fileURLToPath(new URL(capture.name, captureOutputDir));
+    await mkdir(fileURLToPath(captureOutputDir), { recursive: true });
     await writeFile(path, image);
     await testInfo.attach(capture.name, {
       body: await readFile(path),

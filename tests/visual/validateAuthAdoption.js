@@ -5,20 +5,18 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { authCaptures } from './authCapture.js';
 import { pngDimensions, sha256Hex } from './captureManifest.js';
+import { validateAuthCandidates } from './validateAuthCandidates.js';
 
 // Read-only check for adopted auth baselines (prepared in T026,
 // used by T027 human-approved adoption). Compares each adopted PNG
 // under tests/visual/baselines/auth/ against the reviewed candidate
-// hashes recorded in both capture and repeat manifests. Never
+// hashes recorded in the first manifest, after validating both captures. Never
 // writes baselines; directory arguments allow isolated exercise.
 
 const authConsole = new Console({
   stdout: process.stdout,
   stderr: process.stderr,
 });
-const captureManifestName = 'capture-manifest.json';
-const repeatManifestName = 'repeat-manifest.json';
-
 function fail(errors, message) {
   errors.push(message);
 }
@@ -46,32 +44,14 @@ export function validateAuthAdoption(adoptedDir, candidateDir) {
       `exact adopted set mismatch: expected [${expectedNames.join(', ')}], got [${actualNames.join(', ')}]`,
     );
   }
-  const candidateHashes = new Map();
-  for (const manifestName of [captureManifestName, repeatManifestName]) {
-    const manifestPath = resolve(candidates, manifestName);
-    if (!existsSync(manifestPath)) {
-      fail(errors, `candidate manifest missing: ${manifestName}`);
-      continue;
-    }
-    let manifest;
-    try {
-      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    } catch (error) {
-      fail(
-        errors,
-        `candidate manifest not valid JSON (${manifestName}): ${error.message}`,
-      );
-      continue;
-    }
-    for (const entry of manifest.captures ?? []) {
-      if (!entry?.name || typeof entry.sha256 !== 'string') continue;
-      const previous = candidateHashes.get(entry.name);
-      if (previous && previous !== entry.sha256) {
-        fail(errors, `${entry.name}: candidate manifests disagree on sha256`);
-      }
-      candidateHashes.set(entry.name, entry.sha256);
-    }
+  const validated = validateAuthCandidates(candidates);
+  if (!validated.ok) {
+    return {
+      ok: false,
+      errors: validated.errors.map((error) => `candidate integrity: ${error}`),
+    };
   }
+
   const hashes = {};
   for (const capture of authCaptures) {
     const pngPath = resolve(adopted, capture.name);
@@ -93,7 +73,7 @@ export function validateAuthAdoption(adoptedDir, candidateDir) {
     }
     const digest = sha256Hex(buffer);
     hashes[capture.name] = digest;
-    const expected = candidateHashes.get(capture.name);
+    const expected = validated.hashes[capture.name];
     if (!expected) {
       fail(errors, `${capture.name}: no candidate hash in manifests`);
     } else if (expected !== digest) {

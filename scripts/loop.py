@@ -246,7 +246,19 @@ def codex(role, task, feature, directory, timeout, args, env, images, context=''
     }
     schema_path = directory / 'schema.json'; schema_path.write_text(json.dumps(schema))
     result = directory / f'{role}.json'
-    prompt = (SDD / 'prompts' / f'{role}.md').read_text() + f'\nActive feature: specs/{feature}\nSelected task:\n{task.text}\nEvidence directory: {directory}\n{context}\n'
+    prompt = (
+    (SDD / 'prompts' / f'{role}.md').read_text()
+    + f'\nActive feature: specs/{feature}\n'
+    + f'Selected task ID: {task.id}\n'
+    + f'Selected task:\n{task.text}\n'
+    + f'Evidence directory: {directory}\n'
+    + f'{context}\n'
+    + '\nSTRUCTURED OUTPUT REQUIREMENTS:\n'
+    + f'- Return task_id exactly as "{task.id}".\n'
+    + '- Never include the task description in task_id.\n'
+    + '- Put explanations and test results in summary.\n'
+    + '- PASS requires empty blockers and non-empty evidence.\n'
+    )
     command = ['codex', '--ask-for-approval', 'never', 'exec', '--sandbox', 'workspace-write' if role != 'review' else 'read-only',
                '--json', '--output-schema', str(schema_path), '--output-last-message', str(result)]
     if role != 'review' and args.allow_network:
@@ -764,9 +776,29 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
                 reviewed = guard(checkout, head, baselines, roots, feature, adoption)
                 if reviewed != implemented:
                     raise Stop('Worktree changed during independent verification.')
-                if manual and (ralph_human.candidates(checkout, checkpoint) != candidate_hashes
-                               or adoption and candidate_hashes != scope['candidate_hashes']):
-                    raise Stop('Checkpoint candidate hashes changed during verification.')
+                if manual:
+                    verified_candidate_hashes = ralph_human.candidates(
+                        checkout, checkpoint
+                    )
+
+                    if adoption:
+                        if (
+                            verified_candidate_hashes != candidate_hashes
+                            or candidate_hashes != scope['candidate_hashes']
+                        ):
+                            raise Stop(
+                                'Checkpoint candidate hashes changed during verification.'
+                            )
+
+                    elif checkpoint.get('candidate_checks'):
+                        # Preliminary verification may regenerate candidates.
+                        # Freeze the successfully verified set before review.
+                        candidate_hashes = verified_candidate_hashes
+
+                    elif verified_candidate_hashes != candidate_hashes:
+                        raise Stop(
+                            'Checkpoint candidate hashes changed during verification.'
+                        )
                 active['phase'] = 'review'
                 write_state(statefile, active)
                 implementation_result = base / f'attempt-{source_attempt}' / f'{source_role}.json'

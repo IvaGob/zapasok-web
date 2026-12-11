@@ -451,3 +451,21 @@ Evidence: `.sdd/logs/002-authentication/runs/afb786f67f8b45a8bc7e8d93dfd22722/T0
 - npm run test:visual exit 0: attempt-2/shell-gate.log (2 passed, normal shell comparisons preserved)
 - npx eslint on 5 touched JS files exit 0: attempt-2/lint-touched.log; npx prettier --check exit 0: attempt-2/format-touched.log
 - Baseline hashes pre/post identical and unchanged: attempt-2/baseline-sha256-pre.txt and baseline-sha256-post.txt (shell-desktop 3a52d7fa..., shell-mobile 58e30079...); browser output archived under attempt-2/archive/ pre-rerun, after-candidates-pair, after-pair2, after-4cyc-pair1, after-4cyc-pair2, after-shell-gate
+### T027 — Visual reproducibility amendment
+
+During T027 verification, independent Chromium captures
+repeatedly produced a 3-pixel rasterization difference
+in forgot-password-mobile.png (0.000911% of the image).
+
+Maintainer decision:
+- Preserve the first and repeat capture sets independently.
+- Validate each PNG against its own SHA-256 manifest.
+- Require identical image dimensions.
+- Allow a maximum differing-pixel ratio of 0.0001 (0.01%)
+  between independent renders.
+- Require adopted baselines to remain byte-identical
+  to the human-reviewed candidates.
+- Preserve all environment, scenario, integrity and
+  human approval requirements.
+
+Human baseline approval remains pending.

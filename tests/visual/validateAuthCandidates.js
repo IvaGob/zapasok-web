@@ -17,10 +17,11 @@ import {
   sha256Hex,
   validateCaptureManifest,
 } from './captureManifest.js';
+import { compareAuthPngs } from './authPixels.js';
 
 // Read-only integrity check for the auth candidate set (T025/T026).
 // Verifies both isolated captures: exact file set, dimensions,
-// SHA-256 against both manifests, repeat stability, environment
+// SHA-256 against each capture's own manifest, pixel stability, environment
 // drift, and scenario mapping via validateCaptureManifest.
 
 const authConsole = new Console({
@@ -46,15 +47,24 @@ export function validateAuthCandidates(candidateDir) {
     ...authCaptures.map((capture) => capture.name),
     captureManifestName,
     repeatManifestName,
+    'repeat',
   ].sort();
-  const actualNames = readdirSync(dir)
-    .filter((name) => statSync(resolve(dir, name)).isFile())
-    .sort();
+  const actualNames = readdirSync(dir).sort();
   if (JSON.stringify(actualNames) !== JSON.stringify(expectedNames)) {
     fail(
       errors,
       `exact output set mismatch: expected [${expectedNames.join(', ')}], got [${actualNames.join(', ')}]`,
     );
+  }
+
+  const repeatDir = resolve(dir, 'repeat');
+  const pngNames = authCaptures.map((capture) => capture.name).sort();
+  if (!existsSync(repeatDir) || !statSync(repeatDir).isDirectory()) {
+    fail(errors, 'repeat directory missing or invalid');
+  } else if (
+    JSON.stringify(readdirSync(repeatDir).sort()) !== JSON.stringify(pngNames)
+  ) {
+    fail(errors, 'exact repeat PNG set mismatch');
   }
 
   const manifests = new Map();
@@ -63,7 +73,7 @@ export function validateAuthCandidates(candidateDir) {
     [repeatManifestName, true],
   ]) {
     const manifestPath = resolve(dir, manifestName);
-    if (!existsSync(manifestPath)) {
+    if (!existsSync(manifestPath) || !statSync(manifestPath).isFile()) {
       fail(errors, `manifest missing: ${manifestName}`);
       continue;
     }
@@ -75,6 +85,10 @@ export function validateAuthCandidates(candidateDir) {
         errors,
         `manifest is not valid JSON (${manifestName}): ${error.message}`,
       );
+      continue;
+    }
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+      fail(errors, `${manifestName}: manifest must be an object`);
       continue;
     }
     manifests.set(manifestName, manifest);
@@ -118,40 +132,45 @@ export function validateAuthCandidates(candidateDir) {
   }
 
   const hashesByName = new Map();
+  const differences = {};
   for (const capture of authCaptures) {
-    const pngPath = resolve(dir, capture.name);
-    if (!existsSync(pngPath)) {
-      fail(errors, `PNG missing: ${capture.name}`);
-      continue;
-    }
-    const buffer = readFileSync(pngPath);
-    const dimensions = pngDimensions(buffer);
-    if (
-      !dimensions ||
-      dimensions.width !== capture.viewport.width ||
-      dimensions.height !== capture.viewport.height
-    ) {
-      fail(
-        errors,
-        `${capture.name}: dimensions must be ${capture.viewport.width}x${capture.viewport.height}, got ${dimensions ? `${dimensions.width}x${dimensions.height}` : 'invalid PNG'}`,
-      );
-    }
-    const digest = sha256Hex(buffer);
-    hashesByName.set(capture.name, digest);
-    for (const manifestName of manifests.keys()) {
-      const manifest = manifests.get(manifestName);
-      const entry = manifest.captures?.find(
-        (item) => item?.name === capture.name,
-      );
-      if (entry && entry.sha256 !== digest) {
+    const buffers = [];
+    for (const [manifestName, imageDir] of [
+      [captureManifestName, dir],
+      [repeatManifestName, repeatDir],
+    ]) {
+      const pngPath = resolve(imageDir, capture.name);
+      if (!existsSync(pngPath) || !statSync(pngPath).isFile()) {
+        fail(errors, `${manifestName}: PNG missing: ${capture.name}`);
+        continue;
+      }
+      const buffer = readFileSync(pngPath);
+      buffers.push(buffer);
+      const dimensions = pngDimensions(buffer);
+      if (
+        !dimensions ||
+        dimensions.width !== capture.viewport.width ||
+        dimensions.height !== capture.viewport.height
+      ) {
+        fail(errors, `${manifestName}:${capture.name}: invalid PNG dimensions`);
+        continue;
+      }
+      const digest = sha256Hex(buffer);
+      if (manifestName === captureManifestName) {
+        hashesByName.set(capture.name, digest);
+      }
+      const entries = manifests.get(manifestName)?.captures;
+      const entry = Array.isArray(entries)
+        ? entries.find((item) => item?.name === capture.name)
+        : undefined;
+      if (!entry || entry.sha256 !== digest) {
         fail(
           errors,
-          `${manifestName}:${capture.name}: sha256 mismatch: manifest ${entry.sha256}, file ${digest}`,
+          `${manifestName}:${capture.name}: sha256 mismatch: manifest ${entry?.sha256}, file ${digest}`,
         );
       }
       if (
         entry &&
-        dimensions &&
         (entry.width !== dimensions.width || entry.height !== dimensions.height)
       ) {
         fail(
@@ -160,25 +179,28 @@ export function validateAuthCandidates(candidateDir) {
         );
       }
     }
+    if (buffers.length === 2) {
+      try {
+        const comparison = compareAuthPngs(...buffers);
+        differences[capture.name] = comparison;
+        if (!comparison.ok) {
+          fail(
+            errors,
+            `${capture.name}: repeat stability mismatch: ${comparison.changed} differing pixels, maximum ${comparison.maximum}`,
+          );
+        }
+      } catch (error) {
+        fail(
+          errors,
+          `${capture.name}: PNG comparison failed: ${error.message}`,
+        );
+      }
+    }
   }
 
   const first = manifests.get(captureManifestName);
   const repeat = manifests.get(repeatManifestName);
   if (first && repeat) {
-    for (const capture of authCaptures) {
-      const firstEntry = first.captures?.find(
-        (item) => item?.name === capture.name,
-      );
-      const repeatEntry = repeat.captures?.find(
-        (item) => item?.name === capture.name,
-      );
-      if (firstEntry?.sha256 !== repeatEntry?.sha256) {
-        fail(
-          errors,
-          `${capture.name}: repeat stability mismatch: capture ${firstEntry?.sha256}, repeat ${repeatEntry?.sha256}`,
-        );
-      }
-    }
     for (const key of Object.keys(REFERENCE_ENVIRONMENT)) {
       if (first.environment?.[key] !== repeat.environment?.[key]) {
         fail(errors, `environment drift on ${key} between captures`);
@@ -194,6 +216,7 @@ export function validateAuthCandidates(candidateDir) {
     errors,
     dir,
     hashes: Object.fromEntries(hashesByName),
+    differences,
   };
 }
 
@@ -215,5 +238,6 @@ if (isMain) {
   }
   authConsole.log(`Auth candidate integrity OK: ${result.dir}`);
   authConsole.log(JSON.stringify(result.hashes, null, 2));
+  authConsole.log(JSON.stringify(result.differences, null, 2));
   authConsole.log(`validated file: ${basename(result.dir)}`);
 }
