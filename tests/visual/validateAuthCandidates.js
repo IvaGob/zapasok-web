@@ -12,14 +12,16 @@ import {
 } from './authCapture.js';
 import {
   AUTH_CAPTURE_KIND,
+  REFERENCE_ENVIRONMENT,
   pngDimensions,
   sha256Hex,
   validateCaptureManifest,
 } from './captureManifest.js';
 
-// Read-only integrity check for the single-capture auth candidate set
-// (T025). T026 extends this to the repeat capture and stability
-// comparison; this validator deliberately stays single-capture scoped.
+// Read-only integrity check for the auth candidate set (T025/T026).
+// Verifies both isolated captures: exact file set, dimensions,
+// SHA-256 against both manifests, repeat stability, environment
+// drift, and scenario mapping via validateCaptureManifest.
 
 const authConsole = new Console({
   stdout: process.stdout,
@@ -27,6 +29,7 @@ const authConsole = new Console({
 });
 
 const captureManifestName = 'capture-manifest.json';
+const repeatManifestName = 'repeat-manifest.json';
 
 function fail(errors, message) {
   errors.push(message);
@@ -42,6 +45,7 @@ export function validateAuthCandidates(candidateDir) {
   const expectedNames = [
     ...authCaptures.map((capture) => capture.name),
     captureManifestName,
+    repeatManifestName,
   ].sort();
   const actualNames = readdirSync(dir)
     .filter((name) => statSync(resolve(dir, name)).isFile())
@@ -53,36 +57,41 @@ export function validateAuthCandidates(candidateDir) {
     );
   }
 
-  const manifestPath = resolve(dir, captureManifestName);
-  let manifest = null;
-  if (!existsSync(manifestPath)) {
-    fail(errors, `manifest missing: ${captureManifestName}`);
-  } else {
+  const manifests = new Map();
+  for (const [manifestName, repeatCapture] of [
+    [captureManifestName, false],
+    [repeatManifestName, true],
+  ]) {
+    const manifestPath = resolve(dir, manifestName);
+    if (!existsSync(manifestPath)) {
+      fail(errors, `manifest missing: ${manifestName}`);
+      continue;
+    }
+    let manifest;
     try {
       manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     } catch (error) {
       fail(
         errors,
-        `manifest is not valid JSON (${captureManifestName}): ${error.message}`,
+        `manifest is not valid JSON (${manifestName}): ${error.message}`,
       );
+      continue;
     }
-  }
-
-  let entryByName = new Map();
-  if (manifest) {
+    manifests.set(manifestName, manifest);
     if (manifest.kind !== AUTH_CAPTURE_KIND) {
-      fail(errors, `${captureManifestName}: kind must be ${AUTH_CAPTURE_KIND}`);
+      fail(errors, `${manifestName}: kind must be ${AUTH_CAPTURE_KIND}`);
     }
-    if (manifest.repeatCapture !== false) {
+    if (manifest.repeatCapture !== repeatCapture) {
       fail(
         errors,
-        `${captureManifestName}: repeatCapture must be false, got ${manifest.repeatCapture}`,
+        `${manifestName}: repeatCapture must be ${repeatCapture}, got ${manifest.repeatCapture}`,
       );
     }
-    if (manifest.captureIndex !== 1) {
+    const expectedIndex = repeatCapture ? 2 : 1;
+    if (manifest.captureIndex !== expectedIndex) {
       fail(
         errors,
-        `${captureManifestName}: captureIndex must be 1, got ${manifest.captureIndex}`,
+        `${manifestName}: captureIndex must be ${expectedIndex}, got ${manifest.captureIndex}`,
       );
     }
     for (const error of validateCaptureManifest(manifest, {
@@ -94,12 +103,17 @@ export function validateAuthCandidates(candidateDir) {
         AUTH_SYNTHETIC_PASSWORD,
       ],
     })) {
-      fail(errors, `${captureManifestName}: ${error}`);
+      fail(errors, `${manifestName}: ${error}`);
     }
     if (Array.isArray(manifest.captures)) {
-      entryByName = new Map(
-        manifest.captures.map((entry) => [entry?.name, entry]),
-      );
+      for (const entry of manifest.captures) {
+        if (entry?.repeat !== repeatCapture) {
+          fail(
+            errors,
+            `${manifestName}:${entry?.name}: repeat must be ${repeatCapture}, got ${entry?.repeat}`,
+          );
+        }
+      }
     }
   }
 
@@ -124,22 +138,54 @@ export function validateAuthCandidates(candidateDir) {
     }
     const digest = sha256Hex(buffer);
     hashesByName.set(capture.name, digest);
-    const entry = entryByName.get(capture.name);
-    if (entry && entry.sha256 !== digest) {
-      fail(
-        errors,
-        `${captureManifestName}:${capture.name}: sha256 mismatch: manifest ${entry.sha256}, file ${digest}`,
+    for (const manifestName of manifests.keys()) {
+      const manifest = manifests.get(manifestName);
+      const entry = manifest.captures?.find(
+        (item) => item?.name === capture.name,
       );
+      if (entry && entry.sha256 !== digest) {
+        fail(
+          errors,
+          `${manifestName}:${capture.name}: sha256 mismatch: manifest ${entry.sha256}, file ${digest}`,
+        );
+      }
+      if (
+        entry &&
+        dimensions &&
+        (entry.width !== dimensions.width || entry.height !== dimensions.height)
+      ) {
+        fail(
+          errors,
+          `${manifestName}:${capture.name}: manifest dimensions mismatch`,
+        );
+      }
     }
-    if (
-      entry &&
-      dimensions &&
-      (entry.width !== dimensions.width || entry.height !== dimensions.height)
-    ) {
-      fail(
-        errors,
-        `${captureManifestName}:${capture.name}: manifest dimensions mismatch`,
+  }
+
+  const first = manifests.get(captureManifestName);
+  const repeat = manifests.get(repeatManifestName);
+  if (first && repeat) {
+    for (const capture of authCaptures) {
+      const firstEntry = first.captures?.find(
+        (item) => item?.name === capture.name,
       );
+      const repeatEntry = repeat.captures?.find(
+        (item) => item?.name === capture.name,
+      );
+      if (firstEntry?.sha256 !== repeatEntry?.sha256) {
+        fail(
+          errors,
+          `${capture.name}: repeat stability mismatch: capture ${firstEntry?.sha256}, repeat ${repeatEntry?.sha256}`,
+        );
+      }
+    }
+    for (const key of Object.keys(REFERENCE_ENVIRONMENT)) {
+      if (first.environment?.[key] !== repeat.environment?.[key]) {
+        fail(errors, `environment drift on ${key} between captures`);
+      }
+    }
+    if (first.environment?.chromium !== repeat.environment?.chromium) {
+      fail(errors, 'environment drift on chromium between captures');
     }
   }
 

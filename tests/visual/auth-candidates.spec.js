@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import { stdout } from 'node:process';
+import { env, stdout } from 'node:process';
 import { expect, test } from '@playwright/test';
 import {
   AUTH_SYNTHETIC_EMAIL,
@@ -23,15 +23,18 @@ import {
   validateCaptureManifest,
 } from './captureManifest.js';
 
-// Opt-in auth candidate capture (T025). Writes only ignored evidence
-// under .sdd/artifacts/auth/; approved baselines are never written
-// (asserted by the before/after hash snapshot below) and the run is
-// reachable solely through the visual-auth-candidates project, so
-// normal verification never sees these tests. T026 adds the repeat
-// capture on top of this single-capture manifest.
+// Opt-in auth candidate capture (T025/T026). Writes only ignored
+// evidence under .sdd/artifacts/auth/; approved baselines are never
+// written (asserted by the before/after hash snapshot below) and the
+// run is reachable solely through the visual-auth-candidates project,
+// so normal verification never sees these tests. Two isolated
+// scenarios produce capture-manifest.json and repeat-manifest.json.
 
 const authCandidateDir = new URL('../../.sdd/artifacts/auth/', import.meta.url);
-const captureManifestName = 'capture-manifest.json';
+const isRepeatCapture = env.PLAYWRIGHT_AUTH_CAPTURE_REPEAT === '1';
+const captureManifestName = isRepeatCapture
+  ? 'repeat-manifest.json'
+  : 'capture-manifest.json';
 const baselinesDir = fileURLToPath(new URL('./baselines/', import.meta.url));
 const manifestEntries = [];
 
@@ -60,6 +63,8 @@ test.afterAll(async ({ browser }, testInfo) => {
     kind: AUTH_CAPTURE_KIND,
     environment: { ...REFERENCE_ENVIRONMENT, chromium: browser.version() },
     captures: manifestEntries,
+    repeatCapture: isRepeatCapture,
+    captureIndex: isRepeatCapture ? 2 : 1,
   });
   const errors = validateCaptureManifest(manifest, {
     expectedCaptures: authCaptures,
@@ -115,6 +120,8 @@ for (const capture of authCaptures) {
       body: await readFile(path),
       contentType: 'image/png',
     });
-    manifestEntries.push(buildAuthCaptureEntry(capture, image));
+    manifestEntries.push(
+      buildAuthCaptureEntry(capture, image, isRepeatCapture),
+    );
   });
 }

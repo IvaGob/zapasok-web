@@ -147,7 +147,7 @@ export const authCaptures = viewDefinitions.flatMap((definition) =>
   })),
 );
 
-export function buildAuthCaptureEntry(capture, image) {
+export function buildAuthCaptureEntry(capture, image, repeatCapture = false) {
   return {
     name: capture.name,
     width: capture.viewport.width,
@@ -155,6 +155,7 @@ export function buildAuthCaptureEntry(capture, image) {
     viewport: capture.viewport,
     view: capture.view,
     heading: capture.heading,
+    repeat: repeatCapture,
     url: capture.path,
     role: 'anonymous',
     clock: capture.clock,
@@ -372,6 +373,33 @@ export async function captureAuth(page, capture) {
   await seeder(page);
   await expectEmptyStorage(page);
   await expectInterLoaded(page);
+  // Force full repaints before capture. Fresh pages can rasterize
+  // fractional-edge borders (e.g. new-password-desktop input corners,
+  // new-password-mobile bottom corners) differently per page load even
+  // at identical layout geometry; a transient zoom change invalidates
+  // the cached raster so the restored frame repaints deterministically.
+  // Two cycles are required: a single cycle still left
+  // new-password-mobile split between two rasters (T026 probe).
+  // Four cycles: forgot-password-mobile showed a 3-pixel
+  // fractional-edge flip at x=282, rows 774-776 across runs (T026
+  // attempt-2 raster diff); extra cycles keep it stable.
+  for (let cycle = 0; cycle < 4; cycle += 1) {
+    await page.evaluate(async () => {
+      document.documentElement.style.zoom = '1.001';
+      await document.fonts.ready;
+    });
+    await page.evaluate(async () => {
+      document.documentElement.style.zoom = '';
+      await document.fonts.ready;
+      await new Promise((resolve) => {
+        globalThis.requestAnimationFrame(() =>
+          globalThis.requestAnimationFrame(() =>
+            globalThis.requestAnimationFrame(resolve),
+          ),
+        );
+      });
+    });
+  }
   return page.screenshot({
     type: 'png',
     fullPage: false,

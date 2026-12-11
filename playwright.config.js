@@ -16,7 +16,9 @@ const authCaptureSmoke = env.PLAYWRIGHT_AUTH_CAPTURE_SMOKE === '1';
 // Opt-in auth candidate capture project (T025). Off by default so
 // the default project list is unchanged; selecting it captures
 // twelve PNGs under .sdd/artifacts/auth/ via auth-candidates.spec.js.
-const authCaptureCandidates = env.PLAYWRIGHT_AUTH_CAPTURE_CANDIDATES === '1';
+const authCaptureCandidates =
+  env.PLAYWRIGHT_AUTH_CAPTURE_CANDIDATES === '1' ||
+  env.PLAYWRIGHT_AUTH_CAPTURE_REPEAT === '1';
 const previewUrl = 'http://127.0.0.1:4173';
 const overridePreviewUrl = 'http://127.0.0.1:4174';
 const previewOutDir = 'node_modules/.cache/production-isolation/normal';

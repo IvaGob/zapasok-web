@@ -152,7 +152,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T024. **US1–US4, FR-012, SC-003**
   - Acceptance and verify — Add `npm run test:visual:auth:candidates` selecting only candidate tests. Capture each of the six named states at 1440×900 and 390×844 under `.sdd/artifacts/auth/`, using the manifest below. Provide the exact candidate manifest and read-only integrity checks for twelve PNGs with correct dimensions and meaningful ready-state assertions. Capture evidence stays out of normal verification and contains no token-bearing URLs or plaintext credentials.
 
-- [ ] T026 Verify candidate reproducibility in `tests/visual/auth-candidates.spec.js` and the capture metadata under `.sdd/artifacts/auth/`.
+- [x] T026 Verify candidate reproducibility in `tests/visual/auth-candidates.spec.js` and the capture metadata under `.sdd/artifacts/auth/`.
   - Prerequisites — T025. **US1–US4, FR-012, SC-003**
   - Acceptance and verify — Finish and exercise the standalone read-only candidate and adopted-file validators before T027. Repeat from fresh isolated scenarios in the reference environment. Verify per-file SHA-256 stability, exact count/dimensions, browser revision, OS/architecture, locale/time zone/theme, motion, font readiness, fixed clock and scenario mapping. Mismatches or missing evidence fail the candidate check. Preserve normal comparisons against the shell.
 

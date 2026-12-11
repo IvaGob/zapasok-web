@@ -431,3 +431,23 @@ Evidence: `.sdd/logs/002-authentication/runs/58a67f25ad2844a1931d7313cd24ae2e/T0
 - .sdd/logs/002-authentication/runs/58a67f25ad2844a1931d7313cd24ae2e/T025/attempt-1/pre-run-1/{test-results,playwright-report}
 - .sdd/logs/002-authentication/runs/58a67f25ad2844a1931d7313cd24ae2e/T025/attempt-1/run-1/{test-results,playwright-report,capture.log}
 - .sdd/artifacts/auth/capture-manifest.json
+
+## T026 — 2026-12-11T00:12:13+00:00
+
+Developer: T026 candidate reproducibility verified and repaired: standalone read-only validators exercise candidates and adopted-file checks, fresh isolated pairs are byte-stable after 4-cycle repaint fix, integrity/adoption/lint/prettier/shell gates pass, all negative probes correctly fail, baselines untouched. No tasks.md/progress.md edits, commits, or baseline adoption.
+
+Reviewer: T026 reproducibility verified. Candidate validator enforces exact 14-file set, PNG dimensions (1440x900/390x844), per-file SHA-256 against both manifests, repeat stability, and via captureManifest.js REFERENCE_ENVIRONMENT (Ubuntu 26.04.1 LTS, linux/x86_64, Playwright 1.65.1, Chromium rev 1255, uk-UA, UTC, light, reduced motion, DPR 1) plus fixed clock 2026-11-29T12:00:00.000Z and view/heading/url/role scenario mapping; font readiness enforced at capture (expectInterLoaded + fonts.ready). Adoption validator is read-only and byte-compares adopted PNGs to candidate hashes/dimensions. The 4-cycle zoom repaint in authCapture.js is justified by raster-diff evidence (1-3px fractional-edge flips), restores zoom before screenshot, and produced two identical isolated capture pairs. No baselines written, no tasks/progress edits, no skipped/weakened tests. T027 human adoption approval remains outstanding and is not granted by this review.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/afb786f67f8b45a8bc7e8d93dfd22722/T026/attempt-2` (local logs)
+
+- npm run test:visual:auth:candidates exit 0 twice post-patch: .sdd/logs/002-authentication/runs/afb786f67f8b45a8bc7e8d93dfd22722/T026/attempt-2/candidates-pair-4cyc-1.log and candidates-pair-4cyc-2.log (12+12 captures each, all-PNG SHA-256 identical across pairs: pair-4cyc-1-sha256.txt vs pair-4cyc-2-sha256.txt, diff empty)
+- npm run test:visual:auth:integrity exit 0: attempt-2/integrity-final.log (Auth candidate integrity OK, exact 14-file set incl. 12 PNGs, dimensions, per-file SHA-256 both manifests, environment: Ubuntu 26.04.1 LTS/linux/x86_64, Playwright 1.65.1, chromiumRevision 1255/159.0.8154.6, locale uk-UA, timezone UTC, light theme, reducedMotion reduce, fixed clock 2026-11-29T12:00:00.000Z, font readiness, scenario-mapping)
+- node tests/visual/validateAuthAdoption.js /tmp/t026-adopted-ok .sdd/artifacts/auth exit 0: attempt-2/adoption-positive-final.log
+- Expected-negative candidate probes all exit 1 with specific errors in attempt-2/: t026-neg-sha.log, t026-neg-png.log, t026-neg-env.log, t026-neg-clock.log, t026-neg-map.log, t026-neg-missingpng.log, t026-neg-missingrepeat.log, t026-neg-extra.log
+- Expected-negative adoption probes exit 1: attempt-2/adoption-missing.log, adoption-missingdir.log, adoption-tampered2.log; note adoption-tampered.log exit 0 was a flawed probe using same tampered dir for both sides, superseded by adoption-tampered2.log
+- Drift repair evidence: attempt-2/raster-diff-forgot-mobile.txt (3-pixel fractional-edge difference) and drift-probe-hashes.txt; authCapture.js repaint cycles increased 2->4
+- npm run test:visual exit 0: attempt-2/shell-gate.log (2 passed, normal shell comparisons preserved)
+- npx eslint on 5 touched JS files exit 0: attempt-2/lint-touched.log; npx prettier --check exit 0: attempt-2/format-touched.log
+- Baseline hashes pre/post identical and unchanged: attempt-2/baseline-sha256-pre.txt and baseline-sha256-post.txt (shell-desktop 3a52d7fa..., shell-mobile 58e30079...); browser output archived under attempt-2/archive/ pre-rerun, after-candidates-pair, after-pair2, after-4cyc-pair1, after-4cyc-pair2, after-shell-gate
