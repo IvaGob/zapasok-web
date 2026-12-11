@@ -1,0 +1,93 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": ["lint", "format"],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": ["npm", "run", "lint"]
+      },
+      "format": {
+        "argv": ["npm", "run", "format:check"]
+      },
+      "build": {
+        "argv": ["npm", "run", "build"]
+      },
+      "stock-api": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/stockEndpoints.test.js"
+        ],
+        "required_files": ["tests/unit/stockEndpoints.test.js"]
+      },
+      "stock-page": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/StockPage.test.jsx"
+        ],
+        "required_files": ["tests/component/StockPage.test.jsx"]
+      },
+      "stock-search": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/StockSearch.test.jsx"
+        ],
+        "required_files": ["tests/component/StockSearch.test.jsx"]
+      },
+      "stock-detail": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ]
+      }
+    },
+    "task_checks": {
+      "T001": ["stock-api"],
+      "T002": ["stock-page"],
+      "T003": ["stock-search"],
+      "T004": ["stock-detail", "build"]
+    }
+  },
+  "images": {
+    "tasks": {
+      "T002": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d02_sklad 1.png",
+        "docs/design/screens/m03_sklad 1.png"
+      ],
+      "T003": [
+        "docs/design/screens/d02_sklad 1.png",
+        "docs/design/screens/m03_sklad 1.png"
+      ],
+      "T004": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/m04_produkt 1.png"
+      ],
+      "T005": [
+        "docs/design/screens/d02_sklad 1.png",
+        "docs/design/screens/m03_sklad 1.png",
+        "docs/design/screens/m04_produkt 1.png"
+      ]
+    }
+  }
+}

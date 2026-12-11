@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  title: zapasOk Stock reads
+  version: 0.1.0
+  description:
+    Provisional for MSW. Backend agreement pending. Both operations require an Employee
+    or Owner session. No body or field validation. Invalid parameter types use 400.
+security:
+  - SessionCookie: []
+paths:
+  /api/products:
+    get:
+      operationId: listProducts
+      summary: List all active products on stock
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Category'
+      responses:
+        '200':
+          description: Product stock list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListRs'
+          headers:
+            Cache-Control:
+              $ref: ./authentication.openapi.yaml#/components/headers/NoStore
+        '400':
+          $ref: ./authentication.openapi.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ./authentication.openapi.yaml#/components/responses/MissingSession
+        '403':
+          $ref: ./authentication.openapi.yaml#/components/responses/Forbidden
+        '500':
+          $ref: ./authentication.openapi.yaml#/components/responses/Unexpected
+      description:
+        Employee or Owner, scoped by session. No request body or CSRF proof. Optional
+        name search and category combine. Omit category for all. Invalid category returns 400. Empty
+        matches return 200 with items [].
+  /api/products/{id}:
+    get:
+      operationId: getProduct
+      summary: Get product details, FEFO batches and recent movements
+      responses:
+        '200':
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailRs'
+          headers:
+            Cache-Control:
+              $ref: ./authentication.openapi.yaml#/components/headers/NoStore
+        '400':
+          $ref: ./authentication.openapi.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ./authentication.openapi.yaml#/components/responses/MissingSession
+        '403':
+          $ref: ./authentication.openapi.yaml#/components/responses/Forbidden
+        '500':
+          $ref: ./authentication.openapi.yaml#/components/responses/Unexpected
+        '404':
+          description: Product unavailable. Current backend uses BAD_REQUEST even for HTTP 404.
+          headers:
+            Cache-Control:
+              $ref: ./authentication.openapi.yaml#/components/headers/NoStore
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: ./authentication.openapi.yaml#/components/schemas/ApiError
+                  - properties:
+                      status:
+                        const: 404
+                      code:
+                        const: BAD_REQUEST
+      description:
+        Employee or Owner, scoped by session. No request body or CSRF proof. Malformed
+        id returns 400. Missing or archived product returns 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: -9007199254740991
+            maximum: 9007199254740991
+components:
+  securitySchemes:
+    SessionCookie:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/SessionCookie
+  schemas:
+    Unit:
+      type: string
+      enum:
+        - KG
+        - L
+        - PCS
+    Category:
+      type: string
+      enum:
+        - DAIRY
+        - COFFEE
+        - BAKERY
+        - SYRUPS
+        - PACKAGING
+        - GROCERY
+    StockStatus:
+      type: string
+      enum:
+        - OK
+        - LOW
+        - EXPIRING
+        - CRITICAL
+        - EXPIRED
+    MovementType:
+      type: string
+      enum:
+        - RECEIVED
+        - USED
+        - SPOILED
+    ProductSummaryRs:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - unit
+        - supplierId
+        - supplierName
+        - packageSize
+        - currentStock
+        - dailyConsumption
+        - daysRemaining
+        - status
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/Category'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        supplierId:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        supplierName:
+          type: string
+        defaultShelfLifeDays:
+          type:
+            - integer
+            - 'null'
+        packageSize:
+          type: number
+        currentStock:
+          type: number
+        dailyConsumption:
+          type: number
+        daysRemaining:
+          type:
+            - number
+            - 'null'
+        nearestExpiryDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        status:
+          $ref: '#/components/schemas/StockStatus'
+    ProductListRs:
+      type: object
+      required:
+        - totalCount
+        - attentionCount
+        - items
+      properties:
+        totalCount:
+          type: integer
+          minimum: 0
+          description: Across all active products before filtering.
+        attentionCount:
+          type: integer
+          minimum: 0
+          description: Across all active products before filtering.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSummaryRs'
+          description: All matching active products in service order.
+    ProductSupplierInfo:
+      type: object
+      required:
+        - id
+        - name
+        - deliveryDays
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        name:
+          type: string
+        deliveryDays:
+          type: integer
+    BatchItemRs:
+      type: object
+      required:
+        - id
+        - receivedDate
+        - remainingQuantity
+        - initialQuantity
+        - status
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        receivedDate:
+          type: string
+          format: date
+        expiryDate:
+          type:
+            - string
+            - 'null'
+          format: date
+        remainingQuantity:
+          type: number
+        initialQuantity:
+          type: number
+        status:
+          $ref: '#/components/schemas/StockStatus'
+    StockMovementItemRs:
+      type: object
+      required:
+        - id
+        - type
+        - quantity
+        - createdAt
+        - performedBy
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        type:
+          $ref: '#/components/schemas/MovementType'
+        quantity:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        performedBy:
+          type: string
+    ProductDetailRs:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - unit
+        - packageSize
+        - supplier
+        - currentStock
+        - dailyConsumption
+        - daysRemaining
+        - status
+        - batches
+        - recentMovements
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/Category'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        defaultShelfLifeDays:
+          type:
+            - integer
+            - 'null'
+        packageSize:
+          type: number
+        supplier:
+          $ref: '#/components/schemas/ProductSupplierInfo'
+        currentStock:
+          type: number
+        dailyConsumption:
+          type: number
+        daysRemaining:
+          type:
+            - number
+            - 'null'
+        status:
+          $ref: '#/components/schemas/StockStatus'
+        batches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchItemRs'
+          description: Active batches in service FEFO order.
+        recentMovements:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovementItemRs'
+          description: Newest first.
