@@ -469,3 +469,54 @@ Maintainer decision:
   human approval requirements.
 
 Human baseline approval remains pending.
+## T027 — Human baseline approval
+
+**Figma review:** All twelve desktop and mobile authentication candidates were reviewed against their corresponding Figma references and accepted by the maintainer.
+
+**Reference environment:**
+
+```json
+{
+  "osRelease": "Ubuntu 26.04.1 LTS",
+  "platform": "linux",
+  "architecture": "x86_64",
+  "playwright": "1.65.1",
+  "chromiumRevision": "1255",
+  "browserName": "chromium",
+  "headless": true,
+  "deviceScaleFactor": 1,
+  "locale": "uk-UA",
+  "timezoneId": "UTC",
+  "colorScheme": "light",
+  "reducedMotion": "reduce",
+  "chromium": "159.0.8154.6"
+}
+```
+
+**Adopted SHA-256:**
+
+- `forgot-password-desktop.png`: `7cee60094d40e1ffafaecfb1a7d0dcac2132bd9a85885d70ad4cc621c07fd00b`
+- `forgot-password-mobile.png`: `1f13d471dad779d1b94d8bdb28f1526be0ab82f21bd18912a6dff72cb03a4233`
+- `invalid-recovery-link-desktop.png`: `9e947ded708f89d30611f4914b22a4b370b1038f72671f43985605abd4e18126`
+- `invalid-recovery-link-mobile.png`: `1a57260f79f1b65adc6f45ca0ec1e4869ee79311210486f725902e3116753bc5`
+- `login-desktop.png`: `841c420ccfde93ec75e3462370761b16d3e11237b8eb2aa77d0f80d006116df3`
+- `login-mobile.png`: `fd43f827e97580bc1d3749717c973030fbc871f3031235938a9f6012237b8d32`
+- `new-password-desktop.png`: `d6b4cd04412939584182ea7efe57ee19f0e9eab337d1845965d544abb4fc94f5`
+- `new-password-mobile.png`: `fd65e5d16b2ae7c4a6399749031313b88a8feaefc8be51ebb757471027996cf3`
+- `password-changed-desktop.png`: `7c88e510a33335642f05358c712c448350c31926b39af6b53ce850f7bda7ea45`
+- `password-changed-mobile.png`: `a5b984506bc323c99b4d59f3131ec3d0899500861a953711c478331c5ee5ae18`
+- `recovery-email-sent-desktop.png`: `0e95d4f36f3e3a1519a6ac4e9dc52963b1503e20d201f6e26ad747ae7e8f1ec2`
+- `recovery-email-sent-mobile.png`: `4cc794f01439cbb750ca3dac0cb37ef7a34282964a10f2c43912c4377d75eb18`
+
+**Maintainer decision:** Approved all twelve authentication baselines and personally copied the exact reviewed candidate bytes.
+
+**Independent verification:**
+- Candidate capture and integrity: PASS.
+- Adoption integrity: PASS.
+- Full npm run verify: PASS.
+- Preliminary and final adoption Reviewer: PASS.
+
+**Evidence:**
+- `.sdd/logs/002-authentication/runs/145c575e7390492eae85beacae7a6c5c/T027/attempt-3/`
+- `.sdd/logs/002-authentication/runs/145c575e7390492eae85beacae7a6c5c/T027/attempt-4/`
+

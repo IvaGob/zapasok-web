@@ -156,7 +156,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Prerequisites — T025. **US1–US4, FR-012, SC-003**
   - Acceptance and verify — Finish and exercise the standalone read-only candidate and adopted-file validators before T027. Repeat from fresh isolated scenarios in the reference environment. Verify per-file SHA-256 stability, exact count/dimensions, browser revision, OS/architecture, locale/time zone/theme, motion, font readiness, fixed clock and scenario mapping. Mismatches or missing evidence fail the candidate check. Preserve normal comparisons against the shell.
 
-- [ ] T027 Human approval required — Adopt twelve reviewed authentication baselines under `tests/visual/baselines/auth/` through `manual_baseline`.
+- [x] T027 Human approval required — Adopt twelve reviewed authentication baselines under `tests/visual/baselines/auth/` through `manual_baseline`.
   - Prerequisites — T025, T026. **US1–US4, FR-012, SC-003**
   - Design — All six export pairs below.
   - Acceptance and verify — Reproduce and archive stable candidates for the controller's preliminary review, alongside passing `npm run verify` on the existing shell gate. Human compares all twelve against references, resolves deviations, personally copies exact reviewed bytes and follows both checkpoint stops. Full normal verification still runs at adoption. Require all twelve adopted files and evidence, including PNG hashes and environment, using the adoption-only independent required-files and manifest checks. Keep mandatory auth comparisons pending until integration.
