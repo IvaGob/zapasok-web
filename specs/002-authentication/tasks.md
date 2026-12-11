@@ -161,7 +161,7 @@ For every view, check named controls, associated errors, visible focus, minimum 
   - Design — All six export pairs below.
   - Acceptance and verify — Reproduce and archive stable candidates for the controller's preliminary review, alongside passing `npm run verify` on the existing shell gate. Human compares all twelve against references, resolves deviations, personally copies exact reviewed bytes and follows both checkpoint stops. Full normal verification still runs at adoption. Require all twelve adopted files and evidence, including PNG hashes and environment, using the adoption-only independent required-files and manifest checks. Keep mandatory auth comparisons pending until integration.
 
-- [ ] T028 Add read-only authentication comparisons in `tests/visual/auth.spec.js` and integrate them into the existing `visual` project in `playwright.config.js`.
+- [x] T028 Add read-only authentication comparisons in `tests/visual/auth.spec.js` and integrate them into the existing `visual` project in `playwright.config.js`.
   - Prerequisites — T014, T027. **US1–US5, FR-012, FR-013, SC-003**
   - Acceptance and verify — Include all twelve authentication comparisons and both shell comparisons in `npm run test:visual` via unchanged `npm run verify`. Use approved paths, strict read-only pixel expectations and existing snapshot mode. In isolated test-owned fixtures, demonstrate missing and mismatched expected data fail without writing baseline bytes. Verify real baseline hashes before and after the normal command.
 

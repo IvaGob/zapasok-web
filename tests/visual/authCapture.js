@@ -373,6 +373,19 @@ export async function captureAuth(page, capture) {
   await seeder(page);
   await expectEmptyStorage(page);
   await expectInterLoaded(page);
+  // Warm-up screenshot before the zoom cycles (T028 repair): without
+  // it, forgot-password-mobile flips 3 anti-aliased pixels at x=282,
+  // rows 774-776 in ~25% of fresh-page captures (interleaved probe:
+  // captureAuth as-is 15/30 vs warm-up 20/20 matched the baseline;
+  // geometry identical in both variants). The warm-up locks the
+  // fractional-edge raster to the baseline variant before repaints.
+  await page.screenshot({
+    type: 'png',
+    fullPage: false,
+    animations: 'disabled',
+    caret: 'hide',
+    scale: 'css',
+  });
   // Force full repaints before capture. Fresh pages can rasterize
   // fractional-edge borders (e.g. new-password-desktop input corners,
   // new-password-mobile bottom corners) differently per page load even

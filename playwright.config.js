@@ -77,7 +77,7 @@ export default defineConfig({
     {
       name: 'visual',
       testDir: './tests/visual',
-      testMatch: '**/shell.spec.js',
+      testMatch: ['**/shell.spec.js', '**/auth.spec.js'],
       snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
       use: shellContext,
     },
@@ -115,6 +115,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     shellServer,
+    authServer,
     {
       command:
         'npm run dev -- --host 127.0.0.1 --port 5177 --strictPort --bypass-lock',

@@ -520,3 +520,24 @@ Human baseline approval remains pending.
 - `.sdd/logs/002-authentication/runs/145c575e7390492eae85beacae7a6c5c/T027/attempt-3/`
 - `.sdd/logs/002-authentication/runs/145c575e7390492eae85beacae7a6c5c/T027/attempt-4/`
 
+
+## T028 — 2026-12-11T02:03:36+00:00
+
+Developer: T028 complete. Preserved attempt-1 implementation (read-only auth comparisons in tests/visual/auth.spec.js, visual project in playwright.config.js, warm-up screenshot determinism fix in tests/visual/authCapture.js) and completed remaining acceptance verification in attempt-2. Commands/outcomes: (1) sorted baseline-hash diff before vs after probes: exit 0, identical (baseline-hashes-sorted-diff.txt empty). (2) npx eslint on the 3 changed files: exit 0; npx prettier --check on the 3 changed files: exit 0. (3) Full unchanged 'npm run verify' (lint, format:check, unit, build, e2e, visual): VERIFY_EXIT=0 — unit 589 passed, e2e 113 passed, visual 14 passed (12 auth + 2 shell comparisons, maxDiffPixels:0/threshold:0, updateSnapshots=none). (4) Real baseline hashes re-verified after verify: all 14 unchanged (baseline-hashes-after-verify.txt). (5) Isolated-fixture probes from attempt-2: missing expected data fails ('A snapshot doesn't exist') with no bytes written; mismatched expected data fails on pixel comparison with fixture and real baseline hashes unchanged. (6) Determinism repro: 10/10 consecutive visual runs passed 14/14. Evidence (test-results/playwright-report) preserved under attempt-2 subdirs before/after runs; ports clear; no tasks.md/progress.md edits, no commit/push, baselines untouched.
+
+Reviewer: PASS: visual project now includes auth.spec.js alongside shell.spec.js with authServer enabled; auth.spec.js iterates all 12 auth captures (6 views x desktop/mobile) plus 2 shell baselines, asserts updateSnapshots=none, and uses strict toMatchSnapshot maxDiffPixels:0/threshold:0 via approved baselines/{arg} template. Unchanged npm run verify passed (unit 589, e2e 113, visual 14/14) and lint/format on changed files passed. Isolated probes with updateSnapshots=none correctly failed for missing snapshot and for mismatched fixture (551556 pixels) in test-owned fixtures without writing baseline bytes. Independent recomputation confirms all 14 real baseline hashes still match baseline-hashes-after-verify-sorted.txt and git status shows only playwright.config.js, tests/visual/authCapture.js modified and tests/visual/auth.spec.js untracked, with no tasks.md/progress.md or baseline changes. Warm-up screenshot in authCapture.js is a documented determinism repair preserving strict comparison, supported by 10/10 repro runs.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2` (local logs)
+
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/verify.log
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/baseline-hashes-sorted-diff.txt
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/baseline-hashes-after-verify.txt
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/probe/probe-missing.log
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/probe/probe-mismatch2.log
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/lint-changed-files.log
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/format-changed-files.log
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/repro/run1.log
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/verify-report/index.html
+- .sdd/logs/002-authentication/runs/6acd7a61147c44c58ce265505545a9f2/T028/attempt-2/verify-test-results
