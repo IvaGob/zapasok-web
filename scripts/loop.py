@@ -570,8 +570,16 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
             raise Stop('Legacy dirty execution state requires reconciliation with the v1 controller.')
         raise Stop('Dirty worktree or active state. Inspect the run and use --resume where applicable.')
     decision = None
+    blocked_feedback = (args.feedback == task.id and state is not None and not scope
+                        and state.get('phase') == 'implement' and state.get('outcome') == 'BLOCKED'
+                        and task.id not in checkpoints)
+    if blocked_feedback:
+        budget = state.get('recovery')
+        used = budget['normal'] if budget else state['attempt'] - 1
+        if used >= args.max_retries or (budget and budget['stage'] != 'normal'):
+            raise Stop('Normal Developer retry budget exhausted.')
     if decision_task:
-        if decision_task != task.id or not scope:
+        if decision_task != task.id or not (scope or blocked_feedback):
             raise Stop('Human decision requires matching active task and checkpoint.')
         if args.approve and scope['mode'] == 'manual_baseline' and not adoption:
             raise Stop('Manual adoption requires at least one changed baseline.')
@@ -629,7 +637,8 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
     env.update({'CI': 'true', 'NPM_CONFIG_CACHE': str(SDD / 'artifacts/npm-cache'),
                 'PLAYWRIGHT_BROWSERS_PATH': str(SDD / 'artifacts/browsers')})
     if decision_task:
-        stats.stop(state['run'], task.id, scope['id'], scope['attempt'] or None)
+        if scope:
+            stats.stop(state['run'], task.id, scope['id'], scope['attempt'] or None)
         decision = ralph_human.record(decisions_path, state, 'approval' if args.approve else 'feedback',
                                       args.reason, stamp)
     limit = min(len(tasks), global_cfg['execution'].get('max_iterations', 30)) if args.all else args.iterations
@@ -649,7 +658,7 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
         run_id = prior.get('run') or uuid.uuid4().hex
         active = {'identity': identity, 'run': run_id, 'snapshot': None, 'baselines': baselines,
                   'decision': task_decision}
-        autonomous = args.autopilot and not adoption
+        autonomous = (args.autopilot or blocked_feedback) and not adoption
         if prior.get('recovery'):
             active['recovery'] = prior['recovery']
         elif autonomous:
@@ -673,6 +682,8 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
                                                     recovery['failures'][-1], args)
                 elif code in ralph_recovery.INFRASTRUCTURE or code.value in ralph_recovery.TERMINAL and args.resume:
                     step = 'infrastructure' if recovery['infrastructure'] < 3 else None
+            if blocked_feedback:
+                step = 'normal'
             if not step:
                 raise Stop('Autopilot has no safe retries remaining for the recorded failure.')
         original = taskfile.read_text()
@@ -886,7 +897,7 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
                         # An actual Recovery Agent session consumes its invocation even if interrupted.
                         step = 'followup'
                     delay = retry_delay(error, recovery['infrastructure'], global_cfg['execution'])
-                    if delay is None:
+                    if delay is None or not args.autopilot:
                         step = None
                     recovery['next'] = step
                     replay = None
