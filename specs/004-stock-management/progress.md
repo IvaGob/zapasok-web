@@ -32,3 +32,19 @@ Evidence: `.sdd/logs/004-stock-management/runs/cc834108baa242d680559596039ce35b/
 - npm run build → ✓ built in 298ms (vite, dist assets emitted)
 - git status --porcelain → only M src/routing/AppRouter.jsx, M tests/component/UnauthorizedRouting.test.jsx, ?? src/pages/StockPage.jsx, ?? src/pages/StockPage.module.css, ?? tests/component/StockPage.test.jsx
 - Files: src/pages/StockPage.jsx, src/pages/StockPage.module.css, src/routing/AppRouter.jsx, tests/component/StockPage.test.jsx, tests/component/UnauthorizedRouting.test.jsx
+
+## T003 — 2026-12-11T22:17:30+00:00
+
+Developer: Repaired review defect: handleCategoryChange now early-returns when re-clicking the active category, preventing permanent loading state with no request. Preserved attempt-1 search/category, combined-filter, abort/stale and no-matches implementation; added two reclick tests (initial «Усі» and active «Молочка») verifying no extra request, no loading text, retained data/order and aria-pressed.
+
+Reviewer: T003 accepted: StockPage implements accessible combined search/category filtering with blank-search and «Усі» omission via endpoints, preserves global server counts, displays returned order directly, and aborts/ignores stale responses including errors; attempt-2 reclick regression is fixed and tested. Scoped StockPage test change correctly scopes the category label assertion to the table.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/004-stock-management/runs/77a02763bfc144098b0ec70b2683eb04/T003/attempt-2` (local logs)
+
+- npx vitest run tests/component/StockSearch.test.jsx tests/component/StockPage.test.jsx — Test Files 2 passed (2), Tests 20 passed (20), exit 0 (includes 2 new reclick-active-category tests)
+- npx eslint --max-warnings 0 src/pages/StockPage.jsx tests/component/StockSearch.test.jsx tests/component/StockPage.test.jsx — exit 0
+- npx prettier --check src/pages/StockPage.jsx tests/component/StockSearch.test.jsx — pass
+- git diff confirms early return `if (nextCategory === category) return;` in handleCategoryChange
+- .sdd/logs/004-stock-management/runs/77a02763bfc144098b0ec70b2683eb04/T003/attempt-2/focused-check.txt

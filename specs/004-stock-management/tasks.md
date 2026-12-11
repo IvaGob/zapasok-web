@@ -27,7 +27,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contract 
 
 ## Phase 4 · US2 · Find a product (P1)
 
-- [ ] T003 [US2] Add accessible name search and all category choices to `src/pages/StockPage.jsx` and `src/pages/StockPage.module.css`. Request combined filters, omit blank search and «Усі», preserve global counts and display returned rows in order. Abort obsolete reads and ignore stale successes and errors.
+- [x] T003 [US2] Add accessible name search and all category choices to `src/pages/StockPage.jsx` and `src/pages/StockPage.module.css`. Request combined filters, omit blank search and «Усі», preserve global counts and display returned rows in order. Abort obsolete reads and ignore stale successes and errors.
   - Prerequisites — T002.
   - In `tests/component/StockSearch.test.jsx` verify combined requests, «Усі» retaining search, no matches, clearing, retry with the same filters and rapid changes. Use service results directly without client matching.
 

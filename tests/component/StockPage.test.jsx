@@ -54,7 +54,8 @@ test('renders counts, table facts and named statuses for an owner', async () => 
   expect(screen.getByText('Спливає')).toBeTruthy();
   expect(screen.getByText('Прострочено')).toBeTruthy();
 
-  expect(screen.getAllByText('Молочка')).toHaveLength(3);
+  const table = screen.getByRole('table', { name: 'Продукти на складі' });
+  expect(within(table).getAllByText('Молочка')).toHaveLength(3);
   expect(screen.getByText('2,5 кг')).toBeTruthy();
   expect(screen.getByText('0,5 кг')).toBeTruthy();
   expect(screen.getByText('18 л')).toBeTruthy();

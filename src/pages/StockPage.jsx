@@ -13,6 +13,10 @@ const categoryLabels = {
   PACKAGING: 'Упаковка',
   GROCERY: 'Бакалія',
 };
+const categoryChoices = [
+  { value: null, label: 'Усі' },
+  ...Object.entries(categoryLabels).map(([value, label]) => ({ value, label })),
+];
 const statusLabels = {
   OK: 'Норма',
   LOW: 'Мало',
@@ -126,12 +130,18 @@ export default function StockPage() {
     error: null,
   });
   const [attempt, setAttempt] = useState(0);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState(null);
 
   useEffect(() => {
     const controller = new globalThis.AbortController();
     let active = true;
     endpoints
-      .listProducts({ signal: controller.signal })
+      .listProducts({
+        search,
+        category: category ?? undefined,
+        signal: controller.signal,
+      })
       .then((data) => {
         if (!active) return;
         setState({ status: 'ready', data, error: null });
@@ -146,12 +156,23 @@ export default function StockPage() {
       active = false;
       controller.abort();
     };
-  }, [attempt, endpoints]);
+  }, [attempt, category, endpoints, search]);
 
   const denied =
     state.status === 'error' &&
     state.error &&
     (state.error.status === 403 || state.error.code === 'FORBIDDEN');
+
+  function handleSearchChange(event) {
+    setSearch(event.target.value);
+    setState({ status: 'loading', data: null, error: null });
+  }
+
+  function handleCategoryChange(nextCategory) {
+    if (nextCategory === category) return;
+    setCategory(nextCategory);
+    setState({ status: 'loading', data: null, error: null });
+  }
 
   function handleRetry() {
     setState({ status: 'loading', data: null, error: null });
@@ -160,6 +181,8 @@ export default function StockPage() {
 
   const data = state.data;
   const isEmpty = data !== null && data.totalCount === 0;
+  const isNoMatches =
+    data !== null && data.totalCount > 0 && data.items.length === 0;
 
   return (
     <div className={styles.page}>
@@ -176,6 +199,60 @@ export default function StockPage() {
           <span aria-hidden="true">+</span>
           Надходження
         </Link>
+      </div>
+
+      <div className={styles.filters}>
+        <div className={styles.searchField}>
+          <label className={styles.visuallyHidden} htmlFor="stock-search">
+            Пошук продукту
+          </label>
+          <svg
+            className={styles.searchIcon}
+            width="20"
+            height="20"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            focusable="false"
+            aria-hidden="true"
+          >
+            <circle cx="9" cy="9" r="5.5" />
+            <path d="m13.2 13.2 3.8 3.8" />
+          </svg>
+          <input
+            id="stock-search"
+            className={styles.searchInput}
+            type="search"
+            placeholder="Пошук продукту"
+            value={search}
+            onChange={handleSearchChange}
+          />
+        </div>
+        <div
+          className={styles.categoryGroup}
+          role="group"
+          aria-label="Категорія"
+        >
+          {categoryChoices.map((choice) => {
+            const selected = category === choice.value;
+            return (
+              <button
+                key={choice.label}
+                type="button"
+                className={`${styles.categoryButton}${
+                  selected ? ` ${styles.categoryButtonActive}` : ''
+                }`}
+                aria-pressed={selected}
+                onClick={() => handleCategoryChange(choice.value)}
+              >
+                {choice.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {state.status === 'loading' && (
@@ -211,6 +288,8 @@ export default function StockPage() {
         <>
           {isEmpty ? (
             <p className={styles.emptyMessage}>На складі немає продуктів</p>
+          ) : isNoMatches ? (
+            <p className={styles.emptyMessage}>Продуктів не знайдено</p>
           ) : (
             <div className={styles.tableCard}>
               <div className={styles.tableScroll}>
