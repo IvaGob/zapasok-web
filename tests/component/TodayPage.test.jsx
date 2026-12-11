@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import { ApiError } from '../../src/api/client.js';
 import {
   emptyToday,
@@ -19,15 +20,17 @@ afterEach(cleanup);
 
 function renderToday(requestFn) {
   return render(
-    <AuthContext.Provider
-      value={{
-        phase: 'authenticated',
-        account: { username: 'owner.fixture', role: 'Owner' },
-        protectedRequest: requestFn,
-      }}
-    >
-      <TodayPage />
-    </AuthContext.Provider>,
+    <MemoryRouter>
+      <AuthContext.Provider
+        value={{
+          phase: 'authenticated',
+          account: { username: 'owner.fixture', role: 'Owner' },
+          protectedRequest: requestFn,
+        }}
+      >
+        <TodayPage />
+      </AuthContext.Provider>
+    </MemoryRouter>,
   );
 }
 

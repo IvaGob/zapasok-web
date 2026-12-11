@@ -25,7 +25,7 @@ description: 'Implementation tasks for the Today dashboard MVP'
 
 ## US2 · Usage and next actions
 
-- [ ] T003 [US2] Add usage and workflow actions to `src/pages/TodayPage.jsx` and `src/pages/TodayPage.module.css`, with focused coverage in `tests/component/TodayActions.test.jsx`.
+- [x] T003 [US2] Add usage and workflow actions to `src/pages/TodayPage.jsx` and `src/pages/TodayPage.module.css`, with focused coverage in `tests/component/TodayActions.test.jsx`.
   - Prerequisites — T002.
   - Acceptance — Render the supplied 14 days with CSS bars, accessible date and quantity values, and the supplied seven-day average. Owners see the available purchase summary, urgency details, and recommended quantities. Employees see no purchasing data or actions, and direct `/purchase` access returns them to Today. The desktop shift action opens `/shift`, and the existing mobile shift navigation remains available. The Owner list action opens `/purchase`.
   - Mapping — Follow [data-model.md](data-model.md) for `ConsumptionChart.points`, `ConsumptionChart.average7Days`, `ConsumptionPoint.date`, `ConsumptionPoint.usedQuantity`, `PurchaseBanner.suppliersCount`, `PurchaseBanner.itemsCount`, `PurchaseBanner.urgentNotice`, `UrgentPurchaseNotice.supplierDeliveryDays`, `UrgentPurchaseNotice.daysRemaining`, and `LowStockAlert.recommendedOrderQuantity`.

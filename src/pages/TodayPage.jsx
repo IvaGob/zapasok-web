@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../auth/useAuth.js';
 import { createTodayEndpoints } from '../api/todayEndpoints.js';
 import styles from './TodayPage.module.css';
@@ -31,9 +32,24 @@ function pluralDays(value) {
   }
   return `${formatted} днів`;
 }
+function pluralCount(value, [one, few, many]) {
+  const formatted = formatCount(value);
+  if (!Number.isInteger(value)) return `${formatted} ${few}`;
+  if (value === 1) return `${formatted} ${one}`;
+  const last = value % 10;
+  const lastTwo = value % 100;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) {
+    return `${formatted} ${few}`;
+  }
+  return `${formatted} ${many}`;
+}
 function formatDayMonth(dateString) {
   const parts = dateString.split('-');
   return `${Number(parts[2])}.${Number(parts[1])}`;
+}
+function formatDayMonthPadded(dateString) {
+  const parts = dateString.split('-');
+  return `${String(Number(parts[2])).padStart(2, '0')}.${String(Number(parts[1])).padStart(2, '0')}`;
 }
 function formatBusinessDate(businessDate, timeZone) {
   const date = new Date(`${businessDate}T12:00:00Z`);
@@ -169,18 +185,30 @@ function UseFirstRow({ alert }) {
   );
 }
 
-function LowStockRow({ alert }) {
+function LowStockRow({ alert, isOwner }) {
   const isCritical = alert.status === 'CRITICAL';
   const pill = isCritical ? 'Критично' : 'Мало';
   const detail =
     alert.daysRemaining === undefined || alert.daysRemaining === null
       ? 'Прогноз недоступний'
       : `Вистачить на ${pluralDays(alert.daysRemaining)}`;
+  const recommended =
+    isOwner && alert.recommendedOrderQuantity != null
+      ? `купити ${formatNumber(alert.recommendedOrderQuantity)} ${formatUnit(alert.unit)}`
+      : null;
   return (
     <li className={styles.row}>
       <div className={styles.rowText}>
         <span className={styles.productName}>{alert.productName}</span>
-        <span className={styles.detail}>{detail}</span>
+        <span className={styles.detail}>
+          {detail}
+          {recommended && (
+            <span>
+              {' · '}
+              {recommended}
+            </span>
+          )}
+        </span>
       </div>
       <span
         className={`${styles.pill} ${isCritical ? styles.dangerPill : styles.warningPill}`}
@@ -191,7 +219,7 @@ function LowStockRow({ alert }) {
   );
 }
 
-function AlertGroup({ group, data }) {
+function AlertGroup({ group, data, isOwner }) {
   const count = data.summary[group.countField];
   const rows = data[group.key];
   return (
@@ -225,7 +253,11 @@ function AlertGroup({ group, data }) {
               ))}
             {group.key === 'lowStock' &&
               rows.map((alert) => (
-                <LowStockRow key={alert.productId} alert={alert} />
+                <LowStockRow
+                  key={alert.productId}
+                  alert={alert}
+                  isOwner={isOwner}
+                />
               ))}
           </ul>
         )}
@@ -234,8 +266,109 @@ function AlertGroup({ group, data }) {
   );
 }
 
+function PurchaseBanner({ banner }) {
+  const urgent = banner.urgentNotice;
+  return (
+    <section className={styles.purchaseBanner} aria-label="Список закупівель">
+      <div className={styles.bannerText}>
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          focusable="false"
+          aria-hidden="true"
+        >
+          <path d="M2 3h2l2.2 10.2a1 1 0 0 0 1 .8h7.9a1 1 0 0 0 1-.8L17.5 7H6" />
+          <circle cx="8" cy="17" r="1" />
+          <circle cx="15" cy="17" r="1" />
+        </svg>
+        <p className={styles.bannerTitle}>
+          {`Список закупівель готовий: ${pluralCount(banner.suppliersCount, ['постачальник', 'постачальника', 'постачальників'])}, ${pluralCount(banner.itemsCount, ['позиція', 'позиції', 'позицій'])}`}
+        </p>
+        {urgent && (
+          <p className={styles.bannerUrgent}>
+            {`${urgent.productName}: постачальник везе ${pluralDays(urgent.supplierDeliveryDays)}, а запасу на ${pluralDays(urgent.daysRemaining)}`}
+          </p>
+        )}
+      </div>
+      <Link to="/purchase" className={styles.bannerButton}>
+        Відкрити список
+      </Link>
+    </section>
+  );
+}
+
+function ConsumptionChartSection({ chart }) {
+  const unit = formatUnit(chart.unit);
+  const max = Math.max(
+    chart.average7Days,
+    ...chart.points.map((point) => point.usedQuantity),
+  );
+  const averagePercent =
+    max > 0 ? Math.min(100, Math.max(0, (chart.average7Days / max) * 100)) : 0;
+  return (
+    <section
+      className={styles.chartCard}
+      aria-label={`Витрата ${chart.productName} за 14 днів`}
+    >
+      <h2 className={styles.chartTitle}>
+        {`Витрата ${chart.productName} за 14 днів`}
+      </h2>
+      <p className={styles.chartSubtitle}>
+        {`Середнє за 7 днів: ${formatNumber(chart.average7Days)} ${unit} на день`}
+      </p>
+      <div className={styles.chartPlot}>
+        <span
+          className={styles.avgLine}
+          aria-hidden="true"
+          style={{ bottom: `${averagePercent}%` }}
+        />
+        <span
+          className={styles.avgLabel}
+          aria-hidden="true"
+          style={{ bottom: `${averagePercent}%` }}
+        >
+          {`середнє ${formatNumber(chart.average7Days)} ${unit}`}
+        </span>
+        <ul className={styles.chartBars} aria-label="Кількість за день">
+          {chart.points.map((point, index) => {
+            const percent =
+              max > 0 && point.usedQuantity > 0
+                ? Math.max(0, (point.usedQuantity / max) * 100)
+                : 0;
+            return (
+              <li
+                key={point.date}
+                className={styles.chartBarItem}
+                aria-label={`${formatDayMonth(point.date)}: ${formatNumber(point.usedQuantity)} ${unit}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`${styles.chartBar} ${index >= 7 ? styles.chartBarRecent : ''}`}
+                  style={{ blockSize: `${percent}%` }}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        <ul className={styles.chartDates} aria-hidden="true">
+          {chart.points.map((point) => (
+            <li key={point.date}>{formatDayMonthPadded(point.date)}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 export default function TodayPage() {
   const auth = useAuth();
+  const isOwner = auth.role === 'Owner';
   const requestFn = auth.protectedRequest ?? auth.request;
   const endpoints = useMemo(() => createTodayEndpoints(requestFn), [requestFn]);
   const [state, setState] = useState({
@@ -302,32 +435,37 @@ export default function TodayPage() {
           )}
         </div>
         {data && (
-          <a
-            href="#today-alerts"
-            className={styles.bell}
-            aria-label={`Перейти до сповіщень: ${formatCount(data.alertsCount)}`}
-            onClick={handleBellClick}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              focusable="false"
-              aria-hidden="true"
+          <div className={styles.headerActions}>
+            <Link to="/shift" className={styles.shiftLink}>
+              Закрити зміну
+            </Link>
+            <a
+              href="#today-alerts"
+              className={styles.bell}
+              aria-label={`Перейти до сповіщень: ${formatCount(data.alertsCount)}`}
+              onClick={handleBellClick}
             >
-              <path d="M10 2a5 5 0 0 0-5 5v3L3.5 13h13L15 10V7a5 5 0 0 0-5-5z M8.5 15a1.5 1.5 0 0 0 3 0" />
-            </svg>
-            {data.alertsCount > 0 && (
-              <span className={styles.badge} aria-hidden="true">
-                {formatCount(data.alertsCount)}
-              </span>
-            )}
-          </a>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                focusable="false"
+                aria-hidden="true"
+              >
+                <path d="M10 2a5 5 0 0 0-5 5v3L3.5 13h13L15 10V7a5 5 0 0 0-5-5z M8.5 15a1.5 1.5 0 0 0 3 0" />
+              </svg>
+              {data.alertsCount > 0 && (
+                <span className={styles.badge} aria-hidden="true">
+                  {formatCount(data.alertsCount)}
+                </span>
+              )}
+            </a>
+          </div>
         )}
       </div>
 
@@ -400,10 +538,23 @@ export default function TodayPage() {
           >
             <div className={styles.groups}>
               {alertGroups.map((group) => (
-                <AlertGroup key={group.key} group={group} data={data} />
+                <AlertGroup
+                  key={group.key}
+                  group={group}
+                  data={data}
+                  isOwner={isOwner}
+                />
               ))}
             </div>
           </div>
+
+          {isOwner && data.purchaseBanner && (
+            <PurchaseBanner banner={data.purchaseBanner} />
+          )}
+
+          {data.consumptionChart && (
+            <ConsumptionChartSection chart={data.consumptionChart} />
+          )}
         </>
       )}
     </div>

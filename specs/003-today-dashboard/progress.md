@@ -32,3 +32,15 @@ Evidence: `.sdd/logs/003-today-dashboard/runs/1763a92ecefd458292dba91a19483c54/T
 - tests/component/TodayPage.test.jsx:98
 - tests/component/TodayPage.test.jsx:106
 - .sdd/logs/003-today-dashboard/runs/1763a92ecefd458292dba91a19483c54/T002/attempt-1/review.json
+
+## T003 — 2026-12-11T19:46:29+00:00
+
+Developer: Implemented T003 only. Owner-only purchase banner renders supplied suppliers/items counts with Ukrainian pluralization, urgentNotice line, and Відкрити список Link to /purchase; low-stock rows show nestedspan купити <recommendedOrderQuantity> only for Owner when present, preserving existing exact forecast text. Consumption chart renders all supplied points as CSS bars (heights relative to max of point/average, last 7 emphasized), accessible listitem labels with unpadded date and formatted quantity (e.g. 28.11: 1,5 кг), zero-padded visible date labels, supplied average subtitle and dashed average line/label; no client-side average/order calculation. Desktop Закрити зміну Link to /shift is CSS-hidden below 768px so existing mobile BottomNav shift navigation remains primary. Employees see chart/shift but no banner, urgency, purchase link, or recommended quantities; existing RequireOwner returns direct /purchase access to Today (verified by test). Used react-router Link (outside Router it throws) and wrapped existing TodayPage.test.jsx renderToday in MemoryRouter with assertions unchanged. Focused verification: vitest TodayActions+TodayPage 11 passed (rerun after Prettier also 11 passed), ESLint JS/JSX --max-warnings 0 passed, Prettier check passed. Full verify/build/e2e/visual left to Ralph; no servers started, no tasks/progress/commits/docs/baselines edited.
+
+Reviewer: Reviewed tracked diff and untracked TodayActions test against T003 acceptance and spec FR-004/SC-002. PurchaseBanner is Owner-gated with supplied supplier/item counts, urgency fields, and /purchase link; low-stock recommended quantity is gated by isOwner; chart renders all supplied points as CSS bars with accessible listitem date/quantity labels and supplied average (no client-computed average/order); desktop-only Закрити зміну link to /shift leaves mobile BottomNav untouched; employee direct /purchase returns to Today via existing RequireOwner; owner without banner/chart omits both. Minor note: employee recommended-quantity test uses a payload stripped of that field, but the isOwner gate is directly inspectable in code. No blockers.
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/003-today-dashboard/runs/5fb672662e2e43aab48bc50e9cf43fb3/T003/attempt-1` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/003-today-dashboard/runs/5fb672662e2e43aab48bc50e9cf43fb3/T003/attempt-1/verification.log
