@@ -1,0 +1,337 @@
+openapi: 3.1.0
+info:
+  title: zapasOk Today Dashboard
+  version: 0.1.0
+  description: Draft for backend agreement, based on the current backend Today payload.
+paths:
+  /api/today:
+    get:
+      operationId: getToday
+      summary: Read the signed-in account’s inventory dashboard
+      description:
+        Employee or Owner. The server determines inventory scope and role from the session. There
+        are no path or query parameters, request body, CSRF requirement, or field validation errors. The server
+        supplies computed alert membership, order, forecasts, usage and purchase recommendations. Employees
+        receive neither purchaseBanner nor recommendedOrderQuantity.
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description:
+            Current dashboard. Return all three alert arrays, using empty arrays and zero alert
+            counts when no alerts apply.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayRs'
+              example:
+                businessDate: '2026-12-11'
+                businessTimeZone: Europe/Kyiv
+                alertsCount: 0
+                summary:
+                  expiringTodayCount: 0
+                  useFirstCount: 0
+                  lowStockCount: 0
+                  totalProductsCount: 25
+                expiringToday: []
+                useFirst: []
+                lowStock: []
+        '401':
+          $ref: ./authentication.openapi.yaml#/components/responses/MissingSession
+        '403':
+          description: The authenticated account cannot access this dashboard.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - properties:
+                      status:
+                        const: 403
+                      code:
+                        const: FORBIDDEN
+        '500':
+          description: The service could not produce the dashboard snapshot.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - properties:
+                      status:
+                        const: 500
+                      code:
+                        const: INTERNAL_ERROR
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-zapasok-session
+      description: Production session cookie from the approved authentication contract.
+  headers:
+    NoStore:
+      required: true
+      schema:
+        type: string
+        const: no-store
+  schemas:
+    TodaySummary:
+      type: object
+      required:
+        - expiringTodayCount
+        - useFirstCount
+        - lowStockCount
+        - totalProductsCount
+      properties:
+        expiringTodayCount:
+          type: integer
+          minimum: 0
+        useFirstCount:
+          type: integer
+          minimum: 0
+        lowStockCount:
+          type: integer
+          minimum: 0
+        totalProductsCount:
+          type: integer
+          description: Stocked product count supplied by the backend.
+          minimum: 0
+    ExpiringBatchAlert:
+      type: object
+      required:
+        - productId
+        - productName
+        - batchId
+        - remainingQuantity
+        - unit
+        - receivedDate
+        - expiryDate
+        - daysOverdue
+      properties:
+        productId:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+        productName:
+          type: string
+        batchId:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+        remainingQuantity:
+          type: number
+          minimum: 0
+        unit:
+          $ref: '#/components/schemas/Unit'
+        receivedDate:
+          type: string
+          format: date
+        expiryDate:
+          type: string
+          format: date
+        daysOverdue:
+          type: integer
+          description: Zero for a batch expiring today; positive for overdue batches.
+          minimum: 0
+    UseFirstAlert:
+      type: object
+      required:
+        - productId
+        - productName
+        - batchId
+        - atRiskQuantity
+        - batchRemainingQuantity
+        - unit
+        - expiryDate
+      properties:
+        productId:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+        productName:
+          type: string
+        batchId:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+        atRiskQuantity:
+          type: number
+          minimum: 0
+        batchRemainingQuantity:
+          type: number
+          minimum: 0
+        unit:
+          $ref: '#/components/schemas/Unit'
+        expiryDate:
+          type: string
+          format: date
+    LowStockAlert:
+      type: object
+      required:
+        - productId
+        - productName
+        - unit
+        - status
+      properties:
+        productId:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+        productName:
+          type: string
+        daysRemaining:
+          type: number
+          description: Omitted when the backend cannot provide a coverage estimate.
+          minimum: 0
+        recommendedOrderQuantity:
+          type: number
+          description: Omitted for Employees and when no recommendation is available.
+          minimum: 0
+        unit:
+          $ref: '#/components/schemas/Unit'
+        status:
+          $ref: '#/components/schemas/StockStatus'
+    UrgentPurchaseNotice:
+      type: object
+      required:
+        - productId
+        - productName
+        - supplierDeliveryDays
+        - daysRemaining
+      properties:
+        productId:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+        productName:
+          type: string
+        supplierDeliveryDays:
+          type: integer
+          minimum: 0
+        daysRemaining:
+          type: number
+          minimum: 0
+    PurchaseBanner:
+      type: object
+      required:
+        - suppliersCount
+        - itemsCount
+      properties:
+        suppliersCount:
+          type: integer
+          minimum: 1
+        itemsCount:
+          type: integer
+          minimum: 1
+        urgentNotice:
+          $ref: '#/components/schemas/UrgentPurchaseNotice'
+    ConsumptionPoint:
+      type: object
+      required:
+        - date
+        - usedQuantity
+      properties:
+        date:
+          type: string
+          format: date
+        usedQuantity:
+          type: number
+          minimum: 0
+    ConsumptionChart:
+      type: object
+      required:
+        - productId
+        - productName
+        - unit
+        - average7Days
+        - points
+      properties:
+        productId:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+        productName:
+          type: string
+        unit:
+          $ref: '#/components/schemas/Unit'
+        average7Days:
+          type: number
+          description: Backend-computed daily average for the most recent seven days of points.
+          minimum: 0
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsumptionPoint'
+          minItems: 14
+          maxItems: 14
+          description: One point per completed business date in the 14 days before businessDate, oldest first.
+    TodayRs:
+      type: object
+      required:
+        - businessDate
+        - businessTimeZone
+        - alertsCount
+        - summary
+        - expiringToday
+        - useFirst
+        - lowStock
+      properties:
+        businessDate:
+          type: string
+          format: date
+        businessTimeZone:
+          type: string
+          description: IANA time zone for the inventory scope, used to display the update time.
+          example: Europe/Kyiv
+        updatedAt:
+          type: string
+          format: date-time
+        alertsCount:
+          type: integer
+          description:
+            Number of alert rows across the three groups. Group counts in summary equal the corresponding
+            array lengths.
+          minimum: 0
+        summary:
+          $ref: '#/components/schemas/TodaySummary'
+        expiringToday:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpiringBatchAlert'
+        useFirst:
+          type: array
+          items:
+            $ref: '#/components/schemas/UseFirstAlert'
+        lowStock:
+          type: array
+          items:
+            $ref: '#/components/schemas/LowStockAlert'
+        purchaseBanner:
+          $ref: '#/components/schemas/PurchaseBanner'
+          description: Omitted for Employees and when no prepared list is available.
+        consumptionChart:
+          $ref: '#/components/schemas/ConsumptionChart'
+          description: Omitted when the featured series or its average is unavailable.
+    Unit:
+      type: string
+      enum:
+        - KG
+        - L
+        - PCS
+    StockStatus:
+      type: string
+      enum:
+        - LOW
+        - CRITICAL
+    Problem:
+      $ref: ./authentication.openapi.yaml#/components/schemas/ApiError

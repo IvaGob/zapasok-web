@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": ["lint", "format"],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": ["npm", "run", "lint"]
+      },
+      "format": {
+        "argv": ["npm", "run", "format:check"]
+      },
+      "today-api": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/todayEndpoints.test.js"
+        ],
+        "required_files": ["tests/unit/todayEndpoints.test.js"]
+      },
+      "today-page": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/TodayPage.test.jsx"
+        ],
+        "required_files": ["tests/component/TodayPage.test.jsx"]
+      },
+      "shell-visual": {
+        "argv": [
+          "npm",
+          "run",
+          "test:visual",
+          "--",
+          "tests/visual/shell.spec.js"
+        ],
+        "required_files": ["tests/visual/shell.spec.js"]
+      },
+      "today-actions": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/TodayActions.test.jsx",
+          "tests/component/AppRouter.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/TodayActions.test.jsx",
+          "tests/component/AppRouter.test.jsx"
+        ]
+      },
+      "build": {
+        "argv": ["npm", "run", "build"]
+      },
+      "today-journey": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/today-dashboard.spec.js"
+        ],
+        "required_files": ["tests/e2e/today-dashboard.spec.js"]
+      }
+    },
+    "task_checks": {
+      "T001": ["today-api"],
+      "T002": ["today-page", "shell-visual"],
+      "T003": ["today-actions", "build"],
+      "T004": ["today-journey"]
+    }
+  },
+  "images": {
+    "tasks": {
+      "T002": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d01_sohodni 1.png",
+        "docs/design/screens/m02_sohodni 1.png"
+      ],
+      "T003": [
+        "docs/design/screens/d01_sohodni 1.png",
+        "docs/design/screens/m02_sohodni 1.png"
+      ],
+      "T004": [
+        "docs/design/screens/d01_sohodni 1.png",
+        "docs/design/screens/m02_sohodni 1.png"
+      ]
+    }
+  }
+}
