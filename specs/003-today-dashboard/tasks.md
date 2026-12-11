@@ -17,7 +17,7 @@ description: 'Implementation tasks for the Today dashboard MVP'
 
 ## US1 and US3 · Inventory priorities and recovery
 
-- [ ] T002 [US1] Build responsive summary cards, alert groups, and the bell shortcut in `src/pages/TodayPage.jsx` and `src/pages/TodayPage.module.css`, and wire the protected index in `src/routing/AppRouter.jsx`.
+- [x] T002 [US1] Build responsive summary cards, alert groups, and the bell shortcut in `src/pages/TodayPage.jsx` and `src/pages/TodayPage.module.css`, and wire the protected index in `src/routing/AppRouter.jsx`.
   - Prerequisites — T001.
   - Acceptance — The Ukrainian heading stays visible through loading, empty, access-denied, error, and retry states. Desktop groups sit side by side and mobile groups stack. The bell reaches the alert groups by keyboard. Show server-provided counts, dates, quantities, and forecast details. In `tests/component/TodayPage.test.jsx`, verify rendered mapping, zero-alert data, and a successful retry after a failed load, with a distinct pending state.
   - Mapping — Use the [data model and its wire definitions](data-model.md) for `TodaySummary.expiringTodayCount`, `TodaySummary.useFirstCount`, `TodaySummary.lowStockCount`, `TodaySummary.totalProductsCount`, `ExpiringBatchAlert.receivedDate`, `ExpiringBatchAlert.expiryDate`, `ExpiringBatchAlert.daysOverdue`, `ExpiringBatchAlert.remainingQuantity`, `UseFirstAlert.expiryDate`, `UseFirstAlert.atRiskQuantity`, `UseFirstAlert.batchRemainingQuantity`, `LowStockAlert.status`, and `LowStockAlert.daysRemaining`.

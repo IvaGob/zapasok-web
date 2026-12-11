@@ -24,7 +24,7 @@ export const shellContext = {
   reducedMotion: 'reduce',
 };
 
-export const shellUrl = `${shellOrigin}/`;
+export const shellUrl = `${shellOrigin}/tests/fixtures/shell.html`;
 export const shellTime = '2026-11-29T12:00:00.000Z';
 
 export const shellCaptures = [
