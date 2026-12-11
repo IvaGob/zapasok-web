@@ -9,7 +9,9 @@ import uuid
 from ralph_outcomes import Outcome, TRANSIENT
 
 
-INFRASTRUCTURE = TRANSIENT | {Outcome.INTERRUPTED, Outcome.INVALID_OUTPUT, Outcome.TIMEOUT}
+INFRASTRUCTURE = TRANSIENT | {
+    Outcome.INTERRUPTED, Outcome.INVALID_OUTPUT, Outcome.TIMEOUT, Outcome.VERIFICATION_INFRASTRUCTURE,
+}
 REPAIRABLE = {Outcome.IMPLEMENTATION_FAILED, Outcome.VALIDATION_FAILED, Outcome.REVIEW_FAILED}
 TERMINAL = {Outcome.USAGE_LIMIT.value, Outcome.AUTH_ERROR.value}
 
@@ -39,9 +41,9 @@ def record_failure(active, error, result=None):
 def next_step(policy, error, failure, args):
     if error.outcome in INFRASTRUCTURE:
         return 'infrastructure' if policy['infrastructure'] < 3 else None
-    policy['infrastructure'] = 0
     if error.outcome not in REPAIRABLE or not error.retryable:
         return None
+    policy['infrastructure'] = 0
     if policy['stage'] == 'recovery':
         return 'followup'
     if policy['stage'] == 'followup':
@@ -54,19 +56,13 @@ def next_step(policy, error, failure, args):
     return None
 
 
-def recovery_context(checkout, head, snapshot, active):
-    diff = checkout.git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', head)
-    paths = list(snapshot)
+def recovery_context(snapshot, active):
     context = {
-        'task': active['identity']['task'], 'head': head, 'branch': active['identity']['branch'],
-        'run': active['run'], 'attempt': active['attempt'],
-        'changed_paths': paths[:100], 'changed_path_count': len(paths),
-        'failures': active['recovery']['failures'],
+        'changed_paths': list(snapshot)[:20], 'changed_path_count': len(snapshot),
+        'recent_failures': active['recovery']['failures'][-2:],
     }
-    return ('\nRecovery evidence (JSON data, including earlier failures and fingerprints):\n'
-            + json.dumps(context, ensure_ascii=False)
-            + '\nTracked diff excerpt (inspect the remaining diff and untracked paths locally):\n'
-            + diff[:12000])
+    return ('\nRecovery evidence (inspect the current diff and relevant attempt files locally):\n'
+            + json.dumps(context, ensure_ascii=False))
 
 
 def archive_stale(checkout, feature, statefile, state, tasks, head, policy, taskpath, baselines, checkpoints):

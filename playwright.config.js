@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { env } from 'node:process';
 import { defineConfig } from '@playwright/test';
 import { shellContext, shellServer } from './tests/visual/shellCapture.js';
@@ -39,13 +40,35 @@ function isolationPreview(build, outDir, url, port) {
   };
 }
 
+// Ralph isolates each Playwright invocation so reports never need copying.
+const evidence = env.RALPH_PLAYWRIGHT_EVIDENCE
+  ? join(
+      env.RALPH_PLAYWRIGHT_EVIDENCE,
+      env.npm_lifecycle_event || 'playwright',
+      env.PLAYWRIGHT_CAPTURE_REPEAT === '1' ||
+        env.PLAYWRIGHT_AUTH_CAPTURE_REPEAT === '1'
+        ? 'repeat'
+        : 'primary',
+    )
+  : undefined;
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 15_000,
   expect: { timeout: 5_000 },
   globalTimeout: 180_000,
   updateSnapshots: 'none',
-  reporter: [['list'], ['html', { open: 'never' }]],
+  ...(evidence && { outputDir: join(evidence, 'test-results') }),
+  reporter: [
+    ['list'],
+    [
+      'html',
+      {
+        open: 'never',
+        ...(evidence && { outputFolder: join(evidence, 'playwright-report') }),
+      },
+    ],
+  ],
   use: {
     browserName: 'chromium',
     viewport: { width: 1440, height: 900 },

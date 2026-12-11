@@ -58,8 +58,67 @@ class AutopilotTest(ProfileRepository):
         self.scenario({'1/review': {'malformed': True}})
         self.cli('--autopilot', '--max-retries', '0')
         self.assertEqual(self.roles(), ['implement.json', 'review.json', 'review.json'])
-        self.assertEqual(self.calls().count(['npm', 'run', 'verify']), 2)
+        self.assertEqual(self.calls().count(['npm', 'run', 'verify']), 1)
         self.assertIn('deterministic INVALID_OUTPUT', self.cli('--stats'))
+
+    def test_transient_verification_retries_without_developer(self):
+        self.env['RALPH_TEST_VERIFY_TRANSIENT'] = str(self.trace.with_name('verify-once'))
+        self.cli('--autopilot', '--max-retries', '0')
+        self.assertEqual(self.roles(), ['implement.json', 'review.json'])
+        self.assertEqual(self.calls().count(['npm', 'run', 'verify']), 2)
+        records = sorted(self.repo.glob('.sdd/logs/**/check-01.log.exit.json'))
+        self.assertEqual([json.loads(path.read_text())['exit_code'] for path in records], [1, 0])
+
+    def test_terminal_review_resumes_with_same_verified_evidence(self):
+        self.scenario({'1/review': {'diagnostic': json.dumps(
+            {'type': 'turn.failed', 'error': {'code': 'authentication_error'}})}})
+        self.cli('--autopilot', code=2)
+        self.cli('--autopilot', '--resume')
+        self.assertEqual(self.roles(), ['implement.json', 'review.json', 'review.json'])
+        self.assertEqual(self.calls().count(['npm', 'run', 'verify']), 1)
+
+    def test_plain_resume_runs_fresh_verification_after_developer(self):
+        self.scenario({'1/review': {'diagnostic': json.dumps(
+            {'type': 'turn.failed', 'error': {'code': 'authentication_error'}})}})
+        self.cli('--autopilot', code=2)
+        self.cli('--resume')
+        self.assertEqual(self.roles(), ['implement.json', 'review.json', 'implement.json', 'review.json'])
+        self.assertEqual(self.calls().count(['npm', 'run', 'verify']), 2)
+
+    def test_replay_refuses_modified_verification_evidence_or_worktree(self):
+        self.scenario({'1/review': {'diagnostic': json.dumps(
+            {'type': 'turn.failed', 'error': {'code': 'authentication_error'}})}})
+        self.cli('--autopilot', code=2)
+        change = self.repo / 'fixture-change.txt'
+        change.write_text('modified')
+        self.assertIn('Resume state mismatch', self.cli('--autopilot', '--resume', code=2))
+        change.write_text('reviewed content\n')
+        log = next(self.repo.glob('.sdd/logs/**/check-01.log'))
+        log.write_text('changed result')
+        self.assertIn('evidence or candidate hashes changed', self.cli('--autopilot', '--resume', code=2))
+        self.assertEqual(self.roles(), ['implement.json', 'review.json'])
+        self.assertEqual(self.calls().count(['npm', 'run', 'verify']), 1)
+
+    def test_fenced_pass_normalized_alongside_raw_output(self):
+        self.scenario({'1/implement': {'fenced': True, 'task_id': ' T001 ',
+                                      'blockers': ['INFO: fixture note']}})
+        self.cli('--autopilot')
+        raw = next(self.repo.glob('.sdd/logs/**/implement.json'))
+        self.assertTrue(raw.read_text().startswith('```json'))
+        normalized = json.loads(raw.with_suffix('.normalized.json').read_text())
+        self.assertEqual(normalized['result']['task_id'], 'T001')
+        self.assertEqual(normalized['result']['blockers'], [])
+        self.assertEqual(self.roles(), ['implement.json', 'review.json'])
+
+    def test_pass_with_real_blocker_stops(self):
+        self.scenario({'1/implement': {'blockers': ['Missing backend contract']}})
+        self.assertIn('BLOCKED', self.cli('--autopilot', code=2))
+        self.assertEqual(self.roles(), ['implement.json'])
+
+    def test_wrong_task_id_is_never_normalized(self):
+        self.scenario({'1/implement': {'task_id': 'T002'}})
+        self.assertIn('Invalid structured implement', self.cli('--max-retries', '0', code=2))
+        self.assertEqual(self.roles(), ['implement.json'])
 
     def test_transient_network_retried_without_recovery_agent(self):
         self.scenario({'1/implement': {'diagnostic': json.dumps(

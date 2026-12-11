@@ -24,6 +24,9 @@ if tool == 'codex':
         Path(changed).write_text('reviewed content\n')
     elif os.environ.get('RALPH_TEST_REVIEW_MUTATION'):
         Path('fixture-change.txt').write_text('changed after verification\n')
+    if scripted.get('mutate_artifact'):
+        with Path(scripted['mutate_artifact']).open('ab') as artifact:
+            artifact.write(b'changed')
     diagnostic = scripted.get('diagnostic', os.environ.get('RALPH_TEST_DIAGNOSTIC'))
     if diagnostic:
         print(diagnostic)
@@ -40,10 +43,11 @@ if tool == 'codex':
         sys.exit(0)
     if scripted.get('prompt_file'):
         Path(scripted['prompt_file']).write_text(prompt)
-    result.write_text(json.dumps({
-        'task_id': task, 'status': scripted.get('status', status), 'summary': scripted.get('summary', 'fixture result'),
+    raw = json.dumps({
+        'task_id': scripted.get('task_id', task), 'status': scripted.get('status', status), 'summary': scripted.get('summary', 'fixture result'),
         'changed_files': [changed], 'evidence': ['fixture evidence'], 'blockers': scripted.get('blockers', []),
-    }))
+    })
+    result.write_text(f'```json\n{raw}\n```' if scripted.get('fenced') else raw)
 elif tool in ('notify-send', 'paplay', 'aplay'):
     sys.exit(1)
 elif args == ['--version']:
@@ -57,6 +61,13 @@ elif tool == 'npm':
         sys.stdin.read()
         print('(stdin)')
         sys.exit(1)
+    marker = os.environ.get('RALPH_TEST_VERIFY_TRANSIENT')
+    if args == ['run', 'verify'] and marker and not Path(marker).exists():
+        Path(marker).touch()
+        print('Error: ENOSPC: System limit for number of file watchers reached')
+        sys.exit(1)
+    if os.environ.get('RALPH_TEST_WRITE_CANDIDATE') and args == ['run', 'test:e2e']:
+        Path(os.environ['RALPH_TEST_WRITE_CANDIDATE']).write_bytes(b'\x89PNG\r\n\x1a\n')
     if os.environ.get('RALPH_TEST_FAIL_CHECK') in args:
         sys.exit(1)
     if args[:1] == ['run']:

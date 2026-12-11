@@ -126,6 +126,48 @@ class BaselineTest(ProfileRepository):
         self.assertIn('VALIDATION_FAILED', self.approve(2))
         self.assertEqual(sum(call[0] == 'codex' for call in self.calls()), 2)
 
+    def test_preliminary_generation_starts_without_png_and_freezes_verified_bytes(self):
+        path = 'specs/alpha/ralph.json'
+        config = json.loads((self.repo / path).read_text())
+        config['verification'] = {'commands': {
+            'capture': {'argv': ['npm', 'run', 'test:e2e']},
+            'capture-alias': {'argv': ['npm', 'run', 'test:e2e']},
+        }}
+        config['checkpoints']['T001']['candidate_checks'] = ['capture', 'capture-alias']
+        self.write_json(path, config)
+        self.commit_fixture()
+        self.head = self.git('rev-parse', 'HEAD')
+        (self.repo / self.candidate).unlink()
+        prompt = self.trace.with_name('manual-prompt')
+        self.env['RALPH_TEST_SCRIPT'] = json.dumps({
+            '1/implement': {'prompt_file': str(prompt)},
+            '1/review': {'malformed': True},
+        })
+        self.env['RALPH_TEST_WRITE_CANDIDATE'] = self.candidate
+        self.cli('--feature', 'alpha', '--autopilot', code=3)
+        self.assertIn('Future human adoption is expected', prompt.read_text())
+        self.assertEqual(self.calls().count(['npm', 'run', 'test:e2e']), 1)
+        self.assertEqual(sum(call[0] == 'codex' for call in self.calls()), 3)
+        scope = json.loads((self.repo / '.git/ralph/alpha/active.json').read_text())['checkpoint']
+        self.assertEqual(scope['mode'], 'manual_baseline')
+        self.assertEqual(scope['candidate_hashes'][self.baseline][1], hashlib.sha256(self.png).hexdigest())
+
+    def test_candidate_mutation_during_review_stops_before_checkpoint(self):
+        self.env['RALPH_TEST_SCRIPT'] = json.dumps({'1/review': {'mutate_artifact': self.candidate}})
+        self.assertIn('changed during review', self.cli('--feature', 'alpha', '--autopilot', code=2))
+        state = json.loads((self.repo / '.git/ralph/alpha/active.json').read_text())
+        self.assertNotIn('checkpoint', state)
+        self.assertEqual(self.git('rev-parse', 'HEAD'), self.head)
+
+    def test_repeat_capture_mutation_blocks_adoption(self):
+        repeat = self.repo / '.sdd/artifacts/repeat/shell.png'
+        repeat.parent.mkdir()
+        repeat.write_bytes(self.png)
+        self.prepare()
+        repeat.write_bytes(self.png + b'changed')
+        (self.repo / self.baseline).write_bytes(self.png)
+        self.assertIn('candidate hashes changed', self.approve(2))
+
     def test_matching_approval_does_not_waive_adoption_review(self):
         self.prepare()
         (self.repo / self.baseline).write_bytes(self.png)

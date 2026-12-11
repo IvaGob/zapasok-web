@@ -53,6 +53,16 @@ export default defineConfig(({ command, isPreview }) => {
       ...(isDevServer ? [mockSessionMiddleware()] : []),
       ...(isolationOutDir ? [buildModuleMetadata()] : []),
     ],
+    server: {
+      watch: {
+        ignored: [
+          '**/.sdd/logs/**',
+          '**/.sdd/artifacts/**',
+          '**/test-results/**',
+          '**/playwright-report/**',
+        ],
+      },
+    },
     build: isolationOutDir
       ? { outDir: isolationOutDir, emptyOutDir: true }
       : {},

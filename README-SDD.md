@@ -46,15 +46,23 @@ opts the Developer sandbox into network access. Review runs read-only.
    creates local task commits. The Developer reports evidence and leaves
    bookkeeping and commits to the controller. Checkpoints require a real human
    decision, including explicit approval for baseline changes.
-10. Run `npm run verify` again and inspect final status, commits, and evidence.
+10. Confirm the final task passed independent `npm run verify` and inspect
+    status, commits, and evidence.
     The human controls any Git push.
+
+Plan approximately 8–12 cohesive tasks for a moderately sized feature. Adjust
+the count to scope and prefer vertical functional slices with concise acceptance
+criteria. Agree API contracts before frontend integration. Configure focused
+checks per slice, broader checks at integration milestones, and a final
+integration and regression task. Where baseline adoption is required, prefer
+one visual checkpoint near the end and retain any other required decisions.
 
 ## Configuration and feature discovery
 
 [Global configuration](.sdd/config.json) uses schema v2. It pins the toolchain,
 sets timeouts, iteration and retry limits, defines global verification policy
-and protected baseline roots, and configures notifications. Mature features
-always run the independent `npm run verify` gate. This runs lint, formatting,
+and protected baseline roots, and configures notifications. The default
+`mandatory` profile runs independent `npm run verify` on each task. This runs lint, formatting,
 unit tests, the build, browser tests, and visual tests in order. Ralph checks
 the configured chain and requires passing test output from all three suites.
 Keep the standard npm and test-runner output enabled for those checks.
@@ -75,14 +83,19 @@ cp .sdd/templates/ralph.feature.json "specs/$feature/ralph.json"
 python3 scripts/loop.py --feature "$feature" --dry-run
 ```
 
-Keep `verification.profile` set to `mandatory`. Add exact branch aliases to
+Add exact branch aliases to
 `branches` when needed. Put additional named checks in `verification.commands`
 as argument arrays under `argv` and attach command names to local task IDs
 under `verification.task_checks`. For a targeted browser test, use
 `["npm", "run", "test:e2e", "--", "tests/e2e/example.spec.js"]` and declare the
 same test path in `required_files`. Use only paths and task IDs that exist.
-The mandatory command runs once in the independent verification pass. Reserve
-targeted checks for additional task-specific evidence.
+Use `verification.profile: "staged"` for a new feature with targeted slices.
+Set `routine_checks` to named lint and format checks and `final_task` to the
+last task ID. Put the relevant functional tests in each slice's `task_checks`.
+For integration milestones, add the build and broader functional checks there.
+The final task and human baseline adoption use the global mandatory chain,
+plus their task-specific checks. Preliminary baseline checks can use the
+explicit `candidate_checks` list. Keep the historical profiles as approved.
 
 Use `images.default` for common references and `images.tasks` for relevant
 task-specific exports under `docs/design/screens/`. A missing mapping inherits
@@ -197,9 +210,10 @@ checks, bootstrap smoke and selected negative checks. The developer must execute
 all additional task-specific checks (for example T019 negative visual tests),
 measurements and process checks; reviewer inspects their evidence. It is not an
 independent proof of every acceptance criterion and AI review can miss defects.
-Browser reports are archived from the conventional output directories after each
-controller command; other paths or developer-side runs must be archived by the
-agent. A task-specific progress log is committed; detailed local logs are ignored.
+Controller Playwright invocations write reports directly into per-command
+evidence directories. Archive only required evidence from Developer-side runs.
+The controller records command exit codes and preserves raw structured responses
+alongside any normalization record. Detailed local logs remain Git-ignored.
 
 ## Retries, statistics and notifications
 
@@ -251,14 +265,17 @@ Recovery Agent invocation, and one Developer follow-up if the recovery attempt
 fails with an actionable defect. `--max-retries` changes the ordinary retry
 budget. `--max-recoveries` accepts 0–3 and defaults to 1. Repeated fingerprints
 can skip remaining ordinary retries. The Recovery Agent receives the selected
-task, a bounded diff excerpt, changed paths and the earlier failure summaries,
-including reviewer blockers and failed commands. Its changes go through the
+task, a short changed-path list and the latest failure summaries, including
+reviewer blockers and failed commands. Its changes go through the
 same guards, independent verification and read-only review as Developer changes.
 
 Up to three consecutive infrastructure retries cover confirmed transient Codex
 network and rate-limit errors, timeouts, invalid agent output and guarded
-interruptions. For interrupted verification or review and invalid reviewer
-output, Ralph can reuse the implementation result and rerun independent checks.
+interruptions, plus recognized verification infrastructure failures. Ralph
+reuses a valid implementation result on verification or review retry. A
+Reviewer retry also reuses a completed verification pass when the recorded
+worktree, HEAD, task, policy and evidence hashes still match. An incomplete
+verification pass runs from the start. A real defect returns to repair.
 Retries use the configured backoff cap and honor a reliable Retry-After within
 that cap. Counters and fingerprints persist in the task's active state across
 controller restarts.
