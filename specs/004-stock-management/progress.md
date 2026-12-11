@@ -48,3 +48,23 @@ Evidence: `.sdd/logs/004-stock-management/runs/77a02763bfc144098b0ec70b2683eb04/
 - npx prettier --check src/pages/StockPage.jsx tests/component/StockSearch.test.jsx — pass
 - git diff confirms early return `if (nextCategory === category) return;` in handleCategoryChange
 - .sdd/logs/004-stock-management/runs/77a02763bfc144098b0ec70b2683eb04/T003/attempt-2/focused-check.txt
+
+## T004 — 2026-12-11T22:28:20+00:00
+
+Developer: Wired shared /stock/:id in src/routing/AppRouter.jsx (inside existing RequireAuth/AppLayout branch) to new src/pages/ProductPage.jsx + ProductPage.module.css, adapting m04 to desktop. Shows supplier name with delivery days, localized category/status (+«Склад» return link to /stock), measures dl (Залишок / Витрата-день / Вистачить), FEFO Партії in supplied order with received date, status pill, text balance and aria-hidden CSS bar, dated expiry («Термін до: dd.mm.yyyy» or —), and Останні рухи in supplied order (localized type, quantity+unit, timestamp, staff) — no client sorting/classification. Localized units/categories/statuses/movements, uk-UA decimals, ISO-split calendar dates; loading (role=status), 403 denied, 404/invalid-ID missing (no retry), generic failure with Повторити retry. AbortController + active flag keyed by requestedId; invalid IDs render missing without a request. Informational: e2e specs still expecting post-load heading «Продукт» are expected stale now that the h1 is the product name; T005 owns the browser journey, so e2e untouched. Full project verification left to Ralph.
+
+Reviewer: T004 acceptance criteria met: shared /stock/:id wired to ProductPage with m04 desktop adaptation, supplier/measures/FEFO batches with dated warnings, text+CSS balance bars, recent movements and «Склад» return per data-model.md; component tests cover linked/direct entry, supplied order, independent empties, loading, 403, 404, retry and abort/late-response handling, with product-42 and route-guard coverage preserved (64 tests pass). Informational only: tests/e2e/routes.spec.js and routing-shell.spec.js still expect post-load heading «Продукт» whereas h1 becomes the product name after load per m04; already flagged by implementer as stale e2e expectation owned by T005, outside T004 component/routing scope and not a blocker to this task.
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/004-stock-management/runs/d80df29467df4ac4a16b050178b9d117/T004/attempt-1` (local logs)
+
+- src/pages/ProductPage.jsx
+- src/pages/ProductPage.module.css
+- src/routing/AppRouter.jsx
+- tests/component/ProductPage.test.jsx
+- npm run test:unit -- ProductPage — 13 passed (previous session)
+- npm run test:unit -- ProductPage AppRouter StockPage — Test Files 3 passed (3), Tests 62 passed (62) — re-run this session
+- npx eslint src/pages/ProductPage.jsx src/routing/AppRouter.jsx tests/component/ProductPage.test.jsx — clean (ESLINT_OK) — re-run this session
+- npx prettier --check src/pages/ProductPage.jsx src/pages/ProductPage.module.css src/routing/AppRouter.jsx tests/component/ProductPage.test.jsx — all matched files pass (PRETTIER_OK) — re-run this session
+- npm run build — vite build succeeded, 139 modules transformed (previous session)

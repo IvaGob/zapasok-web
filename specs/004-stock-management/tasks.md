@@ -33,7 +33,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contract 
 
 ## Phase 5 · US3 · Inspect a product (P1)
 
-- [ ] T004 [US3] Wire shared `/stock/:id` in `src/routing/AppRouter.jsx` to `src/pages/ProductPage.jsx` and `src/pages/ProductPage.module.css`. Adapt m04 to desktop. Show supplier, measures, FEFO batches with dated warnings, text and CSS balance bars, recent movements and «Склад». Use [data-model.md](data-model.md) for `ProductDetailRs.supplier`, `ProductDetailRs.batches` and `ProductDetailRs.recentMovements`.
+- [x] T004 [US3] Wire shared `/stock/:id` in `src/routing/AppRouter.jsx` to `src/pages/ProductPage.jsx` and `src/pages/ProductPage.module.css`. Adapt m04 to desktop. Show supplier, measures, FEFO batches with dated warnings, text and CSS balance bars, recent movements and «Склад». Use [data-model.md](data-model.md) for `ProductDetailRs.supplier`, `ProductDetailRs.batches` and `ProductDetailRs.recentMovements`.
   - Prerequisites — T003.
   - In `tests/component/ProductPage.test.jsx` verify linked and direct entry, localized details and supplied order, independent empty sections, loading, 403, missing product by HTTP 404, retry and return. Abort on ID change or unmount and test late success and failure. Preserve existing product 42 and route guard coverage.
 
