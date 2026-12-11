@@ -33,6 +33,8 @@ const sessionRoutes = [
   ['get', '/api/auth/me'],
   ['post', '/api/auth/logout'],
   ['get', '/api/today'],
+  ['get', '/api/products'],
+  ['get', '/api/products/:id'],
 ];
 
 async function dispatchSession({ request }) {
@@ -42,7 +44,7 @@ async function dispatchSession({ request }) {
   if (elapsed !== null) headers.set('X-Zapasok-Mock-Elapsed', elapsed);
 
   const response = await globalThis.fetch(
-    bypass(`${fixturePath}${url.pathname}`, {
+    bypass(`${fixturePath}${url.pathname}${url.search}`, {
       method: request.method,
       body: request.body ? await request.arrayBuffer() : undefined,
       headers,

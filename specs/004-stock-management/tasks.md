@@ -8,7 +8,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contract 
 
 ## Phase 2 · Shared foundation
 
-- [ ] T001 Implement protected GETs for `/api/products` and `/api/products/{id}` in `src/api/stockEndpoints.js` and session-aware MSW handlers in `src/api/mocks/stockHandlers.js`. Register via `src/api/mocks/browser.js` and `src/api/mocks/sessionFixture.js`, preserving query strings and the existing development-only gate.
+- [x] T001 Implement protected GETs for `/api/products` and `/api/products/{id}` in `src/api/stockEndpoints.js` and session-aware MSW handlers in `src/api/mocks/stockHandlers.js`. Register via `src/api/mocks/browser.js` and `src/api/mocks/sessionFixture.js`, preserving query strings and the existing development-only gate.
   - Prerequisites — Maintainer approval for mock-first work recorded above. Backend agreement is required only before live integration.
   - Test both reads in `tests/unit/stockEndpoints.test.js` with populated and empty fixtures, product 42, invalid parameters, malformed or mismatched data, cancellation and representative 401/403/404/500 responses. Use AuthProvider’s protected request, session invalidation and caller signals. Simulate matching only in MSW. Keep all inventory calculations, classification and ordering server-side.
   - Validate the [data model](data-model.md) and linked wire types for these fields.

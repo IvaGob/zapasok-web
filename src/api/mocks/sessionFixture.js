@@ -30,12 +30,14 @@ export async function createSessionMiddleware(role) {
     { createAuthHandlers, sessionCookieName },
     { createAuthScenario },
     { createTodayHandlers },
+    { createStockHandlers },
   ] = await Promise.all([
     import('node:crypto'),
     import('msw'),
     import('./authHandlers.js'),
     import('./authScenarios.js'),
     import('./todayHandlers.js'),
+    import('./stockHandlers.js'),
   ]);
   const partitions = createSessionPartitions(role, createAuthScenario);
 
@@ -94,6 +96,7 @@ export async function createSessionMiddleware(role) {
     partition.handlers ??= [
       ...createAuthHandlers(partition.scenario, { origin: fixtureOrigin }),
       ...createTodayHandlers(partition.scenario, { origin: fixtureOrigin }),
+      ...createStockHandlers(partition.scenario, { origin: fixtureOrigin }),
     ];
 
     // Test-owned partitions can advance the server clock without waiting 30 minutes.
