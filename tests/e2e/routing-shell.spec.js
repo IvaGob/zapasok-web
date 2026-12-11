@@ -13,6 +13,31 @@ function luminance(rgb) {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
+async function scrollItemIntoView(item) {
+  await item.evaluate((element) => {
+    const view = element.ownerDocument.defaultView;
+    let scroller = element.parentElement;
+    while (scroller) {
+      const { overflowY } = view.getComputedStyle(scroller);
+      if (
+        (overflowY === 'auto' || overflowY === 'scroll') &&
+        scroller.scrollHeight > scroller.clientHeight
+      ) {
+        const rect = element.getBoundingClientRect();
+        const container = scroller.getBoundingClientRect();
+        if (rect.bottom > container.bottom) {
+          scroller.scrollTop += rect.bottom - container.bottom;
+        } else if (rect.top < container.top) {
+          scroller.scrollTop -= container.top - rect.top;
+        }
+        break;
+      }
+      scroller = scroller.parentElement;
+    }
+    element.scrollIntoView({ block: 'center' });
+  });
+}
+
 async function capture(page, testInfo, name) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const screenshot = testInfo.outputPath(`${name}.png`);
@@ -26,6 +51,7 @@ async function capture(page, testInfo, name) {
       : 'main h1, main h2, main p, nav h2, nav a, header button, aside > div, aside > div > span';
   const text = page.locator(selectors).filter({ visible: true });
   for (const item of await text.all()) {
+    await scrollItemIntoView(item);
     await expect(item).toBeInViewport({ ratio: 1 });
     const { foreground, background } = await item.evaluate((element) => {
       const view = element.ownerDocument.defaultView;
@@ -49,6 +75,7 @@ async function capture(page, testInfo, name) {
     .getByRole('link')
     .or(page.getByRole('button'))
     .all()) {
+    await scrollItemIntoView(target);
     await expect(target).toBeInViewport({ ratio: 1 });
     const { width, height } = await target.boundingBox();
     expect(width).toBeGreaterThanOrEqual(44);
@@ -120,7 +147,9 @@ for (const [name, viewport] of Object.entries(viewports)) {
 
     await page.goto(employeeUrl + '/stock/42');
     await expect(
-      page.getByRole('main').getByRole('heading', { name: 'Продукт' }),
+      page
+        .getByRole('main')
+        .getByRole('heading', { name: 'Молоко пастеризоване 2,5%' }),
     ).toBeVisible();
     const nav = page.getByRole('navigation', {
       name: name === 'desktop' ? 'Основна навігація' : 'Нижня навігація',
@@ -143,7 +172,10 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(adminButton).toHaveCount(0);
     if (name === 'mobile') await expectSingleRow(nav);
     await capture(page, testInfo, `${name}-authenticated`);
-    if (name === 'mobile') await page.keyboard.press('Tab');
+    if (name === 'mobile') {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+    }
     await page.keyboard.press('Tab');
     const home = nav.getByRole('link', { name: 'Сьогодні' });
     await expect(home).toBeFocused();

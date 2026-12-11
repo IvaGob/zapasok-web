@@ -68,3 +68,22 @@ Evidence: `.sdd/logs/004-stock-management/runs/d80df29467df4ac4a16b050178b9d117/
 - npx eslint src/pages/ProductPage.jsx src/routing/AppRouter.jsx tests/component/ProductPage.test.jsx — clean (ESLINT_OK) — re-run this session
 - npx prettier --check src/pages/ProductPage.jsx src/pages/ProductPage.module.css src/routing/AppRouter.jsx tests/component/ProductPage.test.jsx — all matched files pass (PRETTIER_OK) — re-run this session
 - npm run build — vite build succeeded, 139 modules transformed (previous session)
+
+## T005 — 2026-12-11T23:18:02+00:00
+
+Developer: Attempt-3 npm run verify failure was host-load timeout flake, not a T005 defect: all 7 failing tests (auth-recovery, auth-reset, bootstrap, layout, mock-mode) pass in isolation (39 passed), stock.spec.js passes 6/6 (Employee+Owner x desktop+mobile plus signed-out), neighbours routes+routing-shell pass 108/108, lint/format pass, mockBootstrap unit passes. No code change was required in attempt-4; preserved attempt-1..3 work unchanged. Full verify remains Ralph's independent gate and may still flake under the observed host load (load avg 12+).
+
+Reviewer: stock.spec.js covers sign-in → Склад → category/search → product 42 → back for Employee and Owner on desktop and mobile, asserting global/filtered counts, filtered rows, desktop/mobile row formats, earliest batch and 3 movements, plus signed-out redirects; Employee hidden admin links and Owner-only route redirects are asserted in stock.spec.js and expired-session redirect is covered by existing routes.spec.js. Existing neighbour tests were updated only for the real product heading/fixture endpoints and product-page scroll/focus order. No baselines or manifests added; temporary captures remain attachments only. Ralph independent npm run verify passed in attempt-4 (check-01 exit 0: 763 unit, 185 e2e, 14 visual).
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-4` (local logs)
+
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-4/probes/attempt3-failures-rerun.log (39 passed, EXIT=0)
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-4/probes/stock-focused.log (6 passed, EXIT=0)
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-4/probes/neighbours-e2e.log (108 passed, EXIT=0)
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-4/probes/unit-mockBootstrap.log (6 passed, EXIT=0)
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-4/probes/lint.exit (EXIT=0)
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-4/probes/format.exit (EXIT=0)
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-3/probes/neighbours-e2e.log (prior 108 passed, reused)
+- .sdd/logs/004-stock-management/runs/c4b7a942201a4a3f99de0c697b70627b/T005/attempt-3/check-01.log (original verify failure, 763 unit passed)

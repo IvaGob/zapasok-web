@@ -39,7 +39,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contract 
 
 ## Phase 6 · Browser journey and regression
 
-- [ ] T005 Cover sign-in → «Склад» → search and category → product → «Склад» in `tests/e2e/stock.spec.js` for Employee and Owner on desktop and mobile. Confirm counts, filtered rows, earliest batch and movements. Verify signed-out and expired redirects, hidden Employee admin links and Owner-only route restrictions using existing tests where covered.
+- [x] T005 Cover sign-in → «Склад» → search and category → product → «Склад» in `tests/e2e/stock.spec.js` for Employee and Owner on desktop and mobile. Confirm counts, filtered rows, earliest batch and movements. Verify signed-out and expired redirects, hidden Employee admin links and Owner-only route restrictions using existing tests where covered.
   - Prerequisites — T004.
   - Follow [quickstart.md](quickstart.md) for temporary visual inspection against d02, m03 and m04. Preserve existing tests and approved baselines. Add no baselines, manifests or approval checkpoints. Completion requires Ralph’s independent `npm run verify` to pass.
 
