@@ -19,7 +19,9 @@ for (const [size, viewport] of Object.entries(viewports)) {
     expect((await login).status()).toBe(200);
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: 'Сьогодні' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Сьогодні', exact: true }),
+    ).toBeVisible();
     const updatedAt = page.getByText(/дані оновлено о 08:30/);
     if (size === 'desktop') {
       await expect(updatedAt).toBeVisible();

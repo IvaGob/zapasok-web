@@ -22,7 +22,9 @@ for (const [size, viewport] of Object.entries(viewports)) {
           : testInfo.project.metadata.employeeUrl;
       await page.goto(origin + '/');
       await expect(
-        page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+        page
+          .getByRole('main')
+          .getByRole('heading', { name: 'Сьогодні', exact: true }),
       ).toBeVisible();
       await page
         .getByRole('navigation', { name: /навігація/ })
@@ -101,7 +103,9 @@ test('sign-out deduplicates, shows accessible pending and error, then retries @p
   });
   await page.goto('/');
   await expect(
-    page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    page
+      .getByRole('main')
+      .getByRole('heading', { name: 'Сьогодні', exact: true }),
   ).toBeVisible();
   const button = page
     .getByRole('complementary', { name: 'Бічна панель' })
@@ -126,7 +130,9 @@ test('sign-out deduplicates, shows accessible pending and error, then retries @p
   ).toContainText('Сервіс тимчасово недоступний. Спробуйте пізніше.');
   await expect(page).toHaveURL(/\/$/);
   await expect(
-    page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    page
+      .getByRole('main')
+      .getByRole('heading', { name: 'Сьогодні', exact: true }),
   ).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(button).toContainText('Вийти');

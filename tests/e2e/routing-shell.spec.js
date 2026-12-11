@@ -150,7 +150,9 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await page.keyboard.press('Enter');
     await expect(home).toHaveAttribute('aria-current', 'page');
     await expect(
-      page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+      page
+        .getByRole('main')
+        .getByRole('heading', { name: 'Сьогодні', exact: true }),
     ).toBeVisible();
 
     await page.goto(ownerUrl + '/purchase');
@@ -324,7 +326,9 @@ for (const [size, viewport] of Object.entries(viewports)) {
     const signOut = scope.getByRole('button', { name: /Вийти|Виходимо/ });
     await page.goto(origin + '/');
     await expect(
-      page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+      page
+        .getByRole('main')
+        .getByRole('heading', { name: 'Сьогодні', exact: true }),
     ).toBeVisible();
     await signOut.click();
     await expect(scope.getByRole('alert')).toHaveText(
@@ -332,7 +336,9 @@ for (const [size, viewport] of Object.entries(viewports)) {
     );
     await expect(page).toHaveURL(origin + '/');
     await expect(
-      page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+      page
+        .getByRole('main')
+        .getByRole('heading', { name: 'Сьогодні', exact: true }),
     ).toBeVisible();
     await expect(signOut).toBeEnabled();
     await expect(signOut).toContainText('Вийти');

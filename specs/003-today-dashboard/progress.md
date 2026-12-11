@@ -61,3 +61,22 @@ Evidence: `.sdd/logs/003-today-dashboard/runs/26f4b71d004e47f789b704efd5102466/T
 - test-results/today-dashboard-signed-in--27dba-ashboard-on-mobile-dev-only-dev/today-dashboard-mobile.png — 390x844 capture from the passing run
 - .sdd/logs/003-today-dashboard/runs/26f4b71d004e47f789b704efd5102466/T004/attempt-1/observations.md — Figma comparison notes; .sdd/logs/003-today-dashboard/runs/26f4b71d004e47f789b704efd5102466/T004/attempt-1/today-dashboard-desktop.png and today-dashboard-mobile.png — copies of the captures
 - npx prettier --write and npx eslint on tests/e2e/today-dashboard.spec.js — clean; git status shows only the new spec file
+
+## T005 — 2026-12-11T21:21:44+00:00
+
+Developer: Ready for Ralph’s independent verification and review. Confirmed the external Playwright pass and reviewed prior functional and responsive evidence. Preserved all changes and 14 approved baseline PNGs. Full npm run verify remains Ralph’s responsibility.
+
+Reviewer: The full regression chain passed. All 14 approved PNGs remain unchanged. Earlier functional and responsive evidence supports acceptance. The approved 0.01% tolerance applies only to forgot-password-mobile.png. File-watcher warnings were non-blocking. No review changes were made.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/003-today-dashboard/runs/51ba37c0a73443109cc57f9629910fee/T005/attempt-3` (local logs)
+
+- /tmp/tmp.jR7Nwd7Y8s/test:visual/primary/test-results/.last-run.json — passed, no failed tests
+- .sdd/logs/003-today-dashboard/runs/51ba37c0a73443109cc57f9629910fee/T005/attempt-2/implement.json
+- .sdd/logs/003-today-dashboard/runs/51ba37c0a73443109cc57f9629910fee/T005/attempt-1/earlier-evidence-review.txt
+- .sdd/logs/003-today-dashboard/runs/26f4b71d004e47f789b704efd5102466/T004/attempt-1/observations.md
+- git diff HEAD -- tests/visual/baselines — zero bytes of differences across 14 tracked PNGs
+- Inspected tests/visual/auth.spec.js and tests/visual/authPixels.js — approved 0.01% allowance applies only to forgot-password-mobile.png.
+
+Human decision: {"identity": {"feature": "003-today-dashboard", "task": "T005", "head": "3bd39f00f50bee9779f628b899dd179c6a512cc5", "branch": "refs/heads/003-today-dashboard", "common": "/home/gobo/Документи/Projects/zapasok-web/.git", "git_dir": "/home/gobo/Документи/Projects/zapasok-web/.git", "worktree": "/home/gobo/Документи/Projects/zapasok-web", "revision": "87b23237e69a1dc18338c8fcff0d08f2732606bc5f51bf25784bbd7a663246b6"}, "scope": {"mode": "blocked-implementation", "id": "51ba37c0a73443109cc57f9629910fee", "attempt": 2}, "kind": "feedback", "reason": "Verification only. The maintainer-approved 0.01% auth fix is implemented and the live targeted Playwright test passed externally (1 passed, 5.2s, /tmp/tmp.jR7Nwd7Y8s/test:visual/primary/test-results/.last-run.json). Preserve all changes byte-for-byte. Confirm evidence and report readiness for independent checks. No further implementation or repeat of successful tests needed. Ralph must run full npm run verify and review. No baseline adoption.", "recorded_at": "2026-12-11T21:19:32+00:00", "status": "changes-requested"}

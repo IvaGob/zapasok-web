@@ -52,7 +52,9 @@ export async function captureShell(page, { viewport, navigation }) {
   expect(response.ok()).toBe(true);
   await expect(page).toHaveURL(shellUrl);
   await expect(
-    page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    page
+      .getByRole('main')
+      .getByRole('heading', { name: 'Сьогодні', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: navigation }).getByRole('link', {

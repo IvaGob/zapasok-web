@@ -13,7 +13,12 @@ import AuthProvider from '../../src/auth/AuthProvider.jsx';
 import { useAuth } from '../../src/auth/useAuth.js';
 import AppRouter from '../../src/routing/AppRouter.jsx';
 
-import { discoveryPath, sessionResponse } from '../fixtures/discovery.js';
+import {
+  discoveryPath,
+  sessionResponse,
+  todayPath,
+  todayResponse,
+} from '../fixtures/discovery.js';
 
 vi.mock('../../src/pages/RoutePlaceholder.jsx', async (importOriginal) => {
   const { default: RoutePlaceholder } = await importOriginal();
@@ -97,11 +102,11 @@ function BoundaryProbe() {
 }
 
 async function renderRoute(path, status) {
-  const fetchImpl = vi.fn(async (url) =>
-    url === discoveryPath
-      ? sessionResponse('Owner')
-      : new globalThis.Response(null, { status }),
-  );
+  const fetchImpl = vi.fn(async (url) => {
+    if (url === discoveryPath) return sessionResponse('Owner');
+    if (url === todayPath) return todayResponse();
+    return new globalThis.Response(null, { status });
+  });
   vi.stubGlobal('fetch', fetchImpl);
   render(
     <AuthProvider>
