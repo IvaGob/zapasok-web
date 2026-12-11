@@ -29,6 +29,7 @@ describe('browser mock bootstrap', () => {
       'POST /api/auth/login',
       'GET /api/auth/me',
       'POST /api/auth/logout',
+      'GET /api/today',
     ]);
     expect(start).toHaveBeenLastCalledWith({
       onUnhandledRequest: 'bypass',

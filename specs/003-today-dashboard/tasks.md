@@ -10,7 +10,7 @@ description: 'Implementation tasks for the Today dashboard MVP'
 
 ## Foundation
 
-- [ ] T001 Integrate the Today API in `src/api/todayEndpoints.js` and register contract-aligned handlers from `src/api/mocks/todayHandlers.js` through the existing development MSW bootstrap in `src/main.jsx`.
+- [x] T001 Integrate the Today API in `src/api/todayEndpoints.js` and register contract-aligned handlers from `src/api/mocks/todayHandlers.js` through the existing development MSW bootstrap in `src/main.jsx`.
   - Prerequisites — Maintainer approval of the task list and provisional frontend contract, recorded above.
   - Acceptance — One credentialed `GET /api/today` through the existing protected request path with normal 401 invalidation and cancellation. MSW uses the active mock session and supports populated, empty, 401, 403, and recoverable service-error responses. Employee payloads omit purchase fields. Verify representative mapping and session behavior in `tests/unit/todayEndpoints.test.js`.
   - Contract coverage — Implement the snapshot and fixture payloads using the [data model and its wire definitions](data-model.md), including `TodayRs.businessDate`, `TodayRs.businessTimeZone`, `TodayRs.updatedAt`, `TodayRs.alertsCount`, `TodayRs.expiringToday`, `TodayRs.useFirst`, `TodayRs.lowStock`, `TodayRs.purchaseBanner`, and `TodayRs.consumptionChart`. Keep calculations and alert ordering on the backend.
