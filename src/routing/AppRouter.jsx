@@ -10,6 +10,7 @@ import Login from '../pages/auth/Login.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import RoutePlaceholder from '../pages/RoutePlaceholder.jsx';
 import ProductPage from '../pages/ProductPage.jsx';
+import ReceivePage from '../pages/ReceivePage.jsx';
 import StockPage from '../pages/StockPage.jsx';
 import TodayPage from '../pages/TodayPage.jsx';
 import RequireAuth from './RequireAuth.jsx';
@@ -93,10 +94,14 @@ export default function AppRouter() {
           <Route path="/" element={<TodayPage />} />
           <Route path="/stock" element={<StockPage />} />
           <Route path="/stock/:id" element={<ProductPage />} />
+          <Route path="/receive" element={<ReceivePage />} />
           {routes.authenticated
             .filter(
               ({ path }) =>
-                path !== '/' && path !== '/stock' && path !== '/stock/:id',
+                path !== '/' &&
+                path !== '/stock' &&
+                path !== '/stock/:id' &&
+                path !== '/receive',
             )
             .map(placeholderRoute)}
           <Route element={<RequireOwner />}>

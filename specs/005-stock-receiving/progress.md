@@ -26,3 +26,20 @@ Evidence: `.sdd/logs/005-stock-receiving/runs/5faf1c91595c4466aae767d22b489ac5/T
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/5faf1c91595c4466aae767d22b489ac5/T002/attempt-1/focused-tests.log
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/5faf1c91595c4466aae767d22b489ac5/T002/attempt-1/lint.log
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/5faf1c91595c4466aae767d22b489ac5/T002/attempt-1/receipt-tests-2.log
+
+## T003 — 2026-12-12T01:59:18+00:00
+
+Developer: T003 implemented: replaced only the protected /receive placeholder with ReceivePage (m05 fields, Ukrainian labels, back link to /stock, linked ARIA errors, keyboard/touch support, desktop width constraint) and ReceivePage.module.css using existing tokens. Loads the unfiltered Stock product list via createStockEndpoints; loading/empty/failure+retry/403 states present. Draft rules implemented for product, quantity (>= 0.001, comma decimal), received date, optional expiry (equal valid, earlier invalid), fixed unit labels, and automatic expiry suggestion from defaultShelfLifeDays with manual edit/clear persisting across received-date changes and product-change reset. Invalid drafts send nothing; no receipt POST added (T004). Signed-out redirect covered at router level. UnauthorizedRouting probe moved from /receive to the remaining /shift placeholder, following the prior /stock replacement pattern, preserving existing routing probes.
+
+Reviewer: Reviewed T003 diff against spec/data-model/plan and m05: only the protected /receive placeholder was replaced with ReceivePage and its CSS Module under RequireAuth/AppLayout; shell, unfiltered Stock list, fixed unit labels and existing tokens reused; Ukrainian m05 labels, field order, back link to /stock, linked ARIA errors, keyboard/touch controls and desktop width constraint present. Draft rules verified for product, quantity >=0.001 with comma decimal, valid received date, optional expiry (equal valid, earlier invalid), blank expiry without date/default, UTC automatic suggestion, and manual edit/clear persisting across received-date changes with product-change reset. Invalid drafts send nothing and no receipt POST was added (T004 scope). Owner-only routing preserved; UnauthorizedRouting probe moved from /receive to remaining /shift placeholder following the established pattern, not weakened. Informational note: retry button sizing matches the existing Stock/Today pages exactly; 403 denied state is implemented though not explicitly required in T003 test list.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/005-stock-receiving/runs/aa3d4905c22e4b7ab29e03db2a58f725/T003/attempt-1` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/aa3d4905c22e4b7ab29e03db2a58f725/T003/attempt-1/focused-checks.txt (npm run test:unit -- ReceivePage AppRouter UnauthorizedRouting: 3 files, 65 tests passed; eslint OK; prettier --check OK)
+- src/pages/ReceivePage.jsx
+- src/pages/ReceivePage.module.css
+- src/routing/AppRouter.jsx
+- tests/component/ReceivePage.test.jsx
+- tests/component/UnauthorizedRouting.test.jsx

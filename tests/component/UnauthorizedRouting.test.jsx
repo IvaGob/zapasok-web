@@ -92,7 +92,7 @@ function BoundaryProbe() {
     <>
       <output aria-label="Session">{role ?? 'Anonymous'}</output>
       <output aria-label="Route">{pathname}</output>
-      <Link to="/receive">Open protected route</Link>
+      <Link to="/shift">Open protected route</Link>
       <Link to="/forgot-password">Open public route</Link>
       <button type="button" onClick={() => navigate(-1)}>
         Back
@@ -189,7 +189,10 @@ test('repeated public 401s keep the current route usable and preserve the sessio
   // available. T019 replaced '/reset-password' with the real verification
   // boundary, which owns its own requests. T002 (004-stock-management)
   // replaced the '/stock' placeholder with StockPage, which owns its
-  // own requests, so the probe exercises '/receive' instead.
+  // own requests, so the probe exercised '/receive' instead. T003
+  // (005-stock-receiving) replaced the '/receive' placeholder with
+  // ReceivePage, which owns its own requests, so the probe now
+  // exercises '/shift' instead.
   const fetchImpl = await renderRoute('/reset-password/done', 401);
   sendRequest();
   await screen.findByText('401');
@@ -203,17 +206,17 @@ test('repeated public 401s keep the current route usable and preserve the sessio
   );
   expect(screen.getByLabelText('Session').textContent).toBe('Owner');
   fireEvent.click(screen.getByRole('link', { name: 'Open protected route' }));
-  await screen.findByRole('heading', { name: 'Надходження' });
+  await screen.findByRole('heading', { name: 'Закриття зміни' });
 });
 
 test('a protected 403 reaches the caller and preserves the session', async () => {
-  await renderRoute('/receive', 403);
+  await renderRoute('/shift', 403);
   sendRequest();
 
   await screen.findByText('403');
-  expect(screen.getByLabelText('Route').textContent).toBe('/receive');
+  expect(screen.getByLabelText('Route').textContent).toBe('/shift');
   expect(screen.getByLabelText('Session').textContent).toBe('Owner');
-  expect(screen.getByRole('heading', { name: 'Надходження' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Закриття зміни' })).toBeTruthy();
 });
 
 function showPage(persisted) {
@@ -259,16 +262,16 @@ test('a public page restored from bfcache revalidates before Back opens a protec
 });
 
 test('persisted pageshow withholds protected content until session absence is resolved', async () => {
-  const fetchImpl = await renderRoute('/receive', 401);
+  const fetchImpl = await renderRoute('/shift', 401);
   const restored = Promise.withResolvers();
   fetchImpl.mockReturnValueOnce(restored.promise);
 
   showPage(true);
-  expect(screen.getByLabelText('Route').textContent).toBe('/receive');
+  expect(screen.getByLabelText('Route').textContent).toBe('/shift');
   expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(
     'Перевіряємо сеанс…',
   );
-  expect(screen.queryByRole('heading', { name: 'Надходження' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Закриття зміни' })).toBeNull();
   expect(screen.queryByRole('navigation')).toBeNull();
   await act(async () => restored.resolve(sessionResponse()));
   await screen.findByRole('heading', { name: 'Вхід' });
@@ -277,7 +280,7 @@ test('persisted pageshow withholds protected content until session absence is re
 test.each(['headers', 'body'])(
   'a stale protected 401 delayed at %s preserves the restored session',
   async (boundary) => {
-    const fetchImpl = await renderRoute('/receive', 401);
+    const fetchImpl = await renderRoute('/shift', 401);
     const delayed = Promise.withResolvers();
     const response = new globalThis.Response('{}', {
       status: 401,
@@ -308,13 +311,13 @@ test.each(['headers', 'body'])(
         delayed.resolve('{}');
       }
     });
-    expect(screen.getByLabelText('Route').textContent).toBe('/receive');
+    expect(screen.getByLabelText('Route').textContent).toBe('/shift');
     expect(screen.getByLabelText('Session').textContent).toBe('Employee');
   },
 );
 
 test('a protected 401 cancelled during body decoding preserves the session', async () => {
-  const fetchImpl = await renderRoute('/receive', 401);
+  const fetchImpl = await renderRoute('/shift', 401);
   const body = Promise.withResolvers();
   const response = new globalThis.Response('{}', {
     status: 401,
@@ -333,6 +336,6 @@ test('a protected 401 cancelled during body decoding preserves the session', asy
   await act(async () => body.resolve('{}'));
 
   expect(screen.getByLabelText('Session').textContent).toBe('Owner');
-  expect(screen.getByLabelText('Route').textContent).toBe('/receive');
+  expect(screen.getByLabelText('Route').textContent).toBe('/shift');
   expect(screen.getByLabelText('HTTP status').textContent).toBe('0');
 });

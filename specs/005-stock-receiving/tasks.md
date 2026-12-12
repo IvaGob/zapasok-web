@@ -20,7 +20,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contracts
 
 ## Phase 3 · US1 Record a delivery (P1)
 
-- [ ] T003 [US1] Replace only the protected /receive placeholder in `src/routing/AppRouter.jsx` with `src/pages/ReceivePage.jsx` and `src/pages/ReceivePage.module.css`.
+- [x] T003 [US1] Replace only the protected /receive placeholder in `src/routing/AppRouter.jsx` with `src/pages/ReceivePage.jsx` and `src/pages/ReceivePage.module.css`.
   - Prerequisites — T002.
   - Reuse the shell, unfiltered Stock list, fixed unit labels and tokens. Follow m05 with Ukrainian labels, back navigation, linked errors and keyboard/touch support. Adapt to desktop without overflow. Implement [data-model.md](data-model.md) rules for `Product.id`, `Product.name`, `Product.unit`, `Product.defaultShelfLifeDays`, `Draft.productId`, `Draft.quantity`, `Draft.receivedDate`, `Draft.expiryDate` and the automatic/manual suggestion.
   - Independently test in `tests/component/ReceivePage.test.jsx` both roles, signed-out redirect, loading, empty and retry states, minimum quantity, earlier/equal expiry, missing default and manual edits or clearing across date changes. Invalid drafts send nothing. Preserve Owner-only restrictions and existing routing probes. T004 completes the successful save.
