@@ -4,7 +4,7 @@
 
 ## Phase 1 · Protected reads
 
-- [ ] T001 Bind GET /api/purchase and GET /api/purchase/csv in `src/api/purchaseEndpoints.js` to AuthProvider’s protectedRequest in both modes.
+- [x] T001 Bind GET /api/purchase and GET /api/purchase/csv in `src/api/purchaseEndpoints.js` to AuthProvider’s protectedRequest in both modes.
   - Prerequisites — Maintainer approval for mock-first implementation as described above.
   - Start with `tests/unit/purchaseEndpoints.test.js`. Exercise session credentials, abort, redirect rejection, no-store, 401/403 and malformed successes. Preserve central session handling.
   - Validate JSON per [data-model.md](data-model.md) — `Plan.generatedAt`, `Plan.suppliersCount`, `Plan.itemsCount`, `Plan.suppliers`, `Supplier.supplierId`, `Supplier.supplierName`, `Supplier.phone`, `Supplier.deliveryDays`, `Supplier.items`, `Supplier.formattedMessage`, `Item.productId`, `Item.productName`, `Item.quantity`, `Item.unit`, `Item.urgent`.
