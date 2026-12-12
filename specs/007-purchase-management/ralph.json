@@ -1,0 +1,139 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": [
+      "lint",
+      "format"
+    ],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "format": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "purchase-api": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/purchaseEndpoints.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/todayEndpoints.test.js"
+        ],
+        "required_files": [
+          "tests/unit/purchaseEndpoints.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/todayEndpoints.test.js"
+        ]
+      },
+      "purchase-inventory": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/purchaseHandlers.test.js",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/shiftHandlers.test.js",
+          "tests/unit/sessionFixture.test.js"
+        ],
+        "required_files": [
+          "tests/unit/purchaseHandlers.test.js",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/shiftHandlers.test.js",
+          "tests/unit/sessionFixture.test.js"
+        ]
+      },
+      "purchase-page": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/PurchasePage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx",
+          "tests/component/TodayPage.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/PurchasePage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx",
+          "tests/component/TodayPage.test.jsx"
+        ]
+      },
+      "purchase-actions": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/PurchaseActions.test.jsx",
+          "tests/component/PurchasePage.test.jsx",
+          "tests/component/AuthProvider.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/PurchaseActions.test.jsx",
+          "tests/component/PurchasePage.test.jsx",
+          "tests/component/AuthProvider.test.jsx"
+        ]
+      }
+    },
+    "task_checks": {
+      "T001": [
+        "purchase-api"
+      ],
+      "T002": [
+        "purchase-inventory"
+      ],
+      "T003": [
+        "purchase-page",
+        "build"
+      ],
+      "T004": [
+        "purchase-actions",
+        "build"
+      ]
+    }
+  },
+  "images": {
+    "tasks": {
+      "T003": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d03_zakupivlia 1.png",
+        "docs/design/screens/m07_zakupivlia 1.png"
+      ],
+      "T004": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d03_zakupivlia 1.png",
+        "docs/design/screens/m07_zakupivlia 1.png"
+      ],
+      "T005": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/d03_zakupivlia 1.png",
+        "docs/design/screens/m07_zakupivlia 1.png"
+      ]
+    }
+  }
+}
