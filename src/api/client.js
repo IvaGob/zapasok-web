@@ -36,6 +36,7 @@ export class ApiError extends Error {
       retryAfterSeconds,
       retryInconsistent,
       csrfRejected,
+      beforeDispatch = false,
     } = {},
   ) {
     super(message);
@@ -47,6 +48,7 @@ export class ApiError extends Error {
     this.retryAfterSeconds = retryAfterSeconds;
     this.retryInconsistent = retryInconsistent;
     this.csrfRejected = csrfRejected;
+    this.beforeDispatch = beforeDispatch;
   }
 }
 
@@ -92,7 +94,16 @@ export function createApiClient({
       // Acquire same-session proof before dispatch. A proof failure or abort
       // rejects here, so the POST is never sent; the mutation is never retried.
       authEndpoints ??= bindAuthEndpoints(send);
-      usedProofToken = (await authEndpoints.acquireCsrfToken({ signal })).token;
+      try {
+        usedProofToken = (await authEndpoints.acquireCsrfToken({ signal }))
+          .token;
+      } catch (error) {
+        // Tag proof-acquisition failures (except aborts) as pre-dispatch so
+        // callers can tell "nothing was sent" from an uncertain outcome,
+        // while preserving the original kind/status for existing handlers.
+        if (error instanceof ApiError) error.beforeDispatch = true;
+        throw error;
+      }
       signal?.throwIfAborted();
       headers.set(csrfHeader, usedProofToken);
     } else if (isAuthTarget(url)) {

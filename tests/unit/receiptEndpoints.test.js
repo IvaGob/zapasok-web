@@ -144,6 +144,7 @@ describe('receipt endpoints protected write', () => {
     });
     const error = await captureError(endpoints.createReceipt(draft));
     expect(error.kind).toBe('transport');
+    expect(error.beforeDispatch).toBe(true);
     expect(receiptPosts()).toHaveLength(0);
   });
 
@@ -153,6 +154,7 @@ describe('receipt endpoints protected write', () => {
     });
     const error = await captureError(endpoints.createReceipt(draft));
     expect(error.kind).toBe('decode');
+    expect(error.beforeDispatch).toBe(true);
     expect(receiptPosts()).toHaveLength(0);
   });
 
@@ -162,6 +164,7 @@ describe('receipt endpoints protected write', () => {
     });
     const error = await captureError(endpoints.createReceipt(draft));
     expect(error.status).toBe(500);
+    expect(error.beforeDispatch).toBe(true);
     expect(receiptPosts()).toHaveLength(0);
   });
 

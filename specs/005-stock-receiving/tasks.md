@@ -27,7 +27,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contracts
 
 ## Phase 4 · US2 Correct errors safely (P1)
 
-- [ ] T004 [US2] Connect `src/pages/ReceivePage.jsx` to T001 and implement the [save lifecycle](data-model.md#save-lifecycle) for US1 and US2.
+- [x] T004 [US2] Connect `src/pages/ReceivePage.jsx` to T001 and implement the [save lifecycle](data-model.md#save-lifecycle) for US1 and US2.
   - Prerequisites — T003.
   - Lock before proof acquisition through settlement, show progress and prevent edits and duplicate clicks or Enter. Confirm only a matching result with submitted product, unit and balance. Ignore stale results. Keep confirmation on read failure and retry only the read.
   - In `tests/component/ReceiveSave.test.jsx` prove one POST and confirmation, zero POST on proof failure, retained draft and explicit correction after rejection, unavailable product reload and denied access. For lost, invalid or server-failed confirmation, direct users to «Склад» before resubmitting. Assert no automatic replay.

@@ -57,7 +57,24 @@ function renderReceive(requestFn, role = 'Owner') {
 }
 
 function populatedRequest() {
-  return vi.fn(async () => globalThis.structuredClone(productList));
+  return vi.fn(async (url, options) => {
+    const target = String(url);
+    if (target.endsWith('/api/receipts')) {
+      const body = JSON.parse(options?.body ?? '{}');
+      return {
+        batchId: 1,
+        movementId: 1,
+        productId: body.productId,
+        newStock: 13,
+        daysRemaining: 9,
+        status: 'OK',
+      };
+    }
+    if (target.endsWith('/api/products')) {
+      return globalThis.structuredClone(productList);
+    }
+    return globalThis.structuredClone(productList);
+  });
 }
 
 async function renderReady(role = 'Owner') {
@@ -181,7 +198,7 @@ test('accepts the minimum quantity and links below-minimum errors', async () => 
     target: { value: '0,001' },
   });
   submitForm();
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(await screen.findByText(/Підтверджено:/)).toBeTruthy();
 
   for (const invalid of ['0', '-1', '0,0005', 'abc', '']) {
     fireEvent.change(screen.getByLabelText('Кількість'), {

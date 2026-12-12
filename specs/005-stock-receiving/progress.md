@@ -43,3 +43,21 @@ Evidence: `.sdd/logs/005-stock-receiving/runs/aa3d4905c22e4b7ab29e03db2a58f725/T
 - src/routing/AppRouter.jsx
 - tests/component/ReceivePage.test.jsx
 - tests/component/UnauthorizedRouting.test.jsx
+
+## T004 — 2026-12-12T02:32:33+00:00
+
+Developer: Repaired attempt-2 misclassification: removed redundant `(kind==='decode' && status!==201)` clause in ReceivePage handleSubmit so preparation error triggers only on proof-stage beforeDispatch (set in client.js protectedWrite for all proof transport/HTTP/decode failures, zero POSTs); receipt-stage invalid success (HTTP 200 instead of required 201) and other decode errors now correctly fall through to unconfirmed/uncertain outcome directing user to «Склад» with exactly one POST and no automatic replay. Added ReceiveSave page test covering HTTP 200 invalid success via expectUncertain helper. Preserved attempt-1 beforeDispatch fix, matching-confirmation, stale-result, read-retry, 422/404/403 handling.
+
+Reviewer: Save lifecycle meets T004: lock and progress are set synchronously before proof acquisition and POST with duplicate-submit guard; proof failures produce zero POSTs; matching 201 confirmation shows server balance with submitted product/unit; 422 retains draft for explicit correction, 404 reloads choices, 403 shows denial; transport loss, mismatched/invalid confirmation and 5xx show unconfirmed state directing to «Склад» with exactly one POST and no replay; read failure after confirmation retries only the read; stale results are ignored. Informational notes: beforeDispatch is checked after status branches, so proof-stage 401 follows session invalidation and 403 shows denial per the lifecycle table while still guaranteeing zero POSTs; the generation-guarded finally could leave the lock set if the request-function identity changed while mounted, which is unreachable with AuthProvider's stable protectedRequest and RequireAuth unmounting on session change.
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/005-stock-receiving/runs/e4e95322a37c4d88991af481ed46a2e8/T004/attempt-3` (local logs)
+
+- npx vitest run tests/component/ReceiveSave.test.jsx tests/unit/receiptEndpoints.test.js — 2 files, 39 tests passed (includes proof preparation/transport/server-error zero-POST tests, new HTTP 200 uncertain test, transport/mismatch/5xx uncertain tests)
+- npm run test:unit — 31 files, 827 tests passed, exit 0
+- npm run lint — exit 0
+- npm run format:check — exit 0, all matched files pass Prettier
+- npm run build — exit 0, built in 210ms
+- src/pages/ReceivePage.jsx:397 preparation now gated solely on error?.beforeDispatch; src/pages/ReceivePage.jsx:400 falls through to uncertain
+- Evidence dir: /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/e4e95322a37c4d88991af481ed46a2e8/T004/attempt-3
