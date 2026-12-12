@@ -13,7 +13,7 @@ Follow the [research](research.md) and [contract references](contracts/README.md
 
 ## Phase 2 · Shared inventory foundation
 
-- [ ] T002 Add `src/api/mocks/shiftHandlers.js` to the existing inventory partition in `src/api/mocks/sessionFixture.js` and register through `src/api/mocks/browser.js`.
+- [x] T002 Add `src/api/mocks/shiftHandlers.js` to the existing inventory partition in `src/api/mocks/sessionFixture.js` and register through `src/api/mocks/browser.js`.
   - Prerequisites — T001.
   - Test first in `tests/unit/shiftHandlers.test.js`. Validate session, role, proof and all entries before committing together. Reject a later invalid row without changing any reads. Isolate tests and preserve prior receipts.
   - Follow [shared fixture rules](data-model.md#shared-fixture-rules) for FEFO, usage before spoilage, per-batch movements, list/detail balances and Today alerts and counts. Protect unrelated records and Employee redaction. Limit simulation to fixtures. Production validation, allocation and forecasting stay on the backend.

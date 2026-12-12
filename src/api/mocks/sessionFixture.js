@@ -32,6 +32,7 @@ export async function createSessionMiddleware(role) {
     { createTodayHandlers },
     { createStockHandlers },
     { createMockInventory, createReceiptHandlers },
+    { createShiftHandlers },
   ] = await Promise.all([
     import('node:crypto'),
     import('msw'),
@@ -40,6 +41,7 @@ export async function createSessionMiddleware(role) {
     import('./todayHandlers.js'),
     import('./stockHandlers.js'),
     import('./receiptHandlers.js'),
+    import('./shiftHandlers.js'),
   ]);
   const partitions = createSessionPartitions(role, createAuthScenario);
 
@@ -107,6 +109,10 @@ export async function createSessionMiddleware(role) {
         inventory: partition.inventory,
       }),
       ...createReceiptHandlers(partition.scenario, {
+        origin: fixtureOrigin,
+        inventory: partition.inventory,
+      }),
+      ...createShiftHandlers(partition.scenario, {
         origin: fixtureOrigin,
         inventory: partition.inventory,
       }),

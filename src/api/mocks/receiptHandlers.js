@@ -56,7 +56,7 @@ export function createMockInventory() {
   return inventory;
 }
 
-function productNotFound() {
+export function productNotFound() {
   return HttpResponse.json(
     {
       type: 'about:blank',
@@ -74,7 +74,7 @@ function productNotFound() {
   );
 }
 
-function batchStatus(expiryDate, fixtureDate) {
+export function batchStatus(expiryDate, fixtureDate) {
   if (expiryDate === null) return 'OK';
   const diff = utcDays(expiryDate) - utcDays(fixtureDate);
   if (diff < 0) return 'EXPIRED';
@@ -82,7 +82,7 @@ function batchStatus(expiryDate, fixtureDate) {
   return 'OK';
 }
 
-function productMetrics(product, newStock, batches, fixtureDate) {
+export function productMetrics(product, newStock, batches, fixtureDate) {
   const expiries = batches
     .map((batch) => batch.expiryDate)
     .filter((expiryDate) => expiryDate !== null)
@@ -115,7 +115,7 @@ function productMetrics(product, newStock, batches, fixtureDate) {
   return { daysRemaining, status, nearestExpiryDate };
 }
 
-function sortBatches(batches) {
+export function sortBatches(batches) {
   return batches
     .map((batch, index) => ({ batch, index }))
     .sort((left, right) => {

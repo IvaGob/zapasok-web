@@ -14,3 +14,19 @@ Evidence: `.sdd/logs/006-shift-closing/runs/5066d16a1fda48cb955b7bbe99fb2a6e/T00
 - src/api/client.js
 - src/api/shiftEndpoints.js
 - tests/unit/shiftEndpoints.test.js
+
+## T002 — 2026-12-12T16:35:21+00:00
+
+Developer: Implemented POST /api/shift-close mock handler with atomic staging, FEFO usage-before-spoilage allocation, per-batch movements, list/detail/Today consistency, and Employee redaction preserved via shared inventory. Registered it in the existing inventory partition and browser session routes. Updated the bootstrap handler-list expectation and removed an unused test helper flagged by ESLint. Full project verification left to Ralph per instructions.
+
+Reviewer: Shift-close mock handler added and registered in the shared inventory partition via session fixture and browser mock bootstrap. Verified authentication/authorization/CSRF/body validation ordering, atomic rejection without mutation, FEFO usage-before-spoilage allocation, per-batch movements, list/detail/Today consistency, Employee redaction, receipt preservation, and test isolation. Existing-row recommendedOrderQuantity non-recomputation and unchanged expiring/use-first derivations mirror approved receipt-fixture precedent; no approved formula or directive contradicts them.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/006-shift-closing/runs/5b5343901906473c961313d85446d5ec/T002/attempt-1` (local logs)
+
+- npx vitest run tests/unit/shiftHandlers.test.js — 13 passed
+- Focused regression: shiftHandlers + receiptHandlers + shiftEndpoints + sessionFixture + mockBootstrap — 5 files, 71 tests passed
+- ESLint on touched files — LINT_OK
+- npm run build — passed (142 modules transformed)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/006-shift-closing/runs/5b5343901906473c961313d85446d5ec/T002/attempt-1/focused-verification.log

@@ -36,6 +36,7 @@ const sessionRoutes = [
   ['get', '/api/products'],
   ['get', '/api/products/:id'],
   ['post', '/api/receipts'],
+  ['post', '/api/shift-close'],
 ];
 
 async function dispatchSession({ request }) {
