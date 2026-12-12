@@ -12,7 +12,7 @@
 
 ## Phase 2 · Shared inventory
 
-- [ ] T002 Register `src/api/mocks/purchaseHandlers.js` in `src/api/mocks/browser.js` and `src/api/mocks/sessionFixture.js` against the current inventory partition.
+- [x] T002 Register `src/api/mocks/purchaseHandlers.js` in `src/api/mocks/browser.js` and `src/api/mocks/sessionFixture.js` against the current inventory partition.
   - Prerequisites — T001.
   - Test both GETs first in `tests/unit/purchaseHandlers.test.js`. Deny signed-out and Employee requests before reading inventory. Check Employee Today responses omit purchase fields.
   - Build ordered rows, messages and escaped CSV from one current fixture plan per request using shared products, supplier lookup and simple stock-dependent examples. No separate store or forecasting algorithm. Verify changes after confirmed receipt and shift closing, unchanged results after rejection, unrelated records and fresh-session isolation.
