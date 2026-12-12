@@ -2,6 +2,46 @@ const fixturePath = '/__fixtures__/auth-session';
 const fixtureOrigin = 'http://mock.invalid';
 const cookieAttributes = `Path=${fixturePath}; HttpOnly; SameSite=Strict`;
 
+function applyShiftFiveLiterSeed(inventory) {
+  const product = inventory.products.find((item) => item.id === 42);
+  const detail = inventory.details[42];
+  if (!product || !detail) return;
+
+  Object.assign(product, {
+    currentStock: 5,
+    dailyConsumption: 1,
+    daysRemaining: 5,
+    status: 'OK',
+    nearestExpiryDate: '2026-12-14',
+  });
+
+  Object.assign(detail, {
+    currentStock: 5,
+    dailyConsumption: 1,
+    daysRemaining: 5,
+    status: 'OK',
+    batches: [
+      {
+        id: 4201,
+        receivedDate: '2026-12-08',
+        expiryDate: '2026-12-14',
+        remainingQuantity: 3,
+        initialQuantity: 3,
+        status: 'EXPIRING',
+      },
+      {
+        id: 4202,
+        receivedDate: '2026-12-10',
+        expiryDate: null,
+        remainingQuantity: 2,
+        initialQuantity: 2,
+        status: 'OK',
+      },
+    ],
+    recentMovements: [],
+  });
+}
+
 export function createSessionPartitions(role, createScenario) {
   const partitions = new Map();
   return {
@@ -97,7 +137,18 @@ export async function createSessionMiddleware(role) {
 
     const partition = partitions.get(key);
     if (!partition) return next();
+    const isNewInventory = !partition.inventory;
+    const seed = incoming.headers['x-zapasok-mock-seed'];
     partition.inventory ??= createMockInventory();
+    if (
+      shared &&
+      isNewInventory &&
+      seed === 'shift-5l' &&
+      !partition.shift5lSeeded
+    ) {
+      applyShiftFiveLiterSeed(partition.inventory);
+      partition.shift5lSeeded = true;
+    }
     partition.handlers ??= [
       ...createAuthHandlers(partition.scenario, { origin: fixtureOrigin }),
       ...createTodayHandlers(partition.scenario, {

@@ -34,7 +34,7 @@ Follow the [research](research.md) and [contract references](contracts/README.md
 
 ## Phase 5 · US3 Verify inventory (P2)
 
-- [ ] T005 [US3] Add the authenticated @dev-only journey in `tests/e2e/shift.spec.js` and complete final regression.
+- [x] T005 [US3] Add the authenticated @dev-only journey in `tests/e2e/shift.spec.js` and complete final regression.
   - Prerequisites — T004.
   - Exercise Employee and Owner on desktop and mobile with isolated sessions. Check signed-out redirect and Owner-only restrictions. Verify one mixed save, returned counts and fresh Stock, batches, USED/SPOILED history and Today alerts on first revisit. Cover the [5 л to 3 л example](quickstart.md) with isolated fixture data.
   - Inspect temporary screenshots against m06 and the desktop shell for readability and overflow. Preserve tests and approved baselines. Add no manifests, baselines or checkpoints.

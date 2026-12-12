@@ -59,3 +59,23 @@ Evidence: `.sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T00
 - .sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T004/attempt-1/shift-save-test.log (Vitest 2 files, 18 passed)
 - .sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T004/attempt-1/lint.log (ESLint exit 0)
 - .sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T004/attempt-1/prettier.log (Prettier check exit 0 after write)
+
+## T005 — 2026-12-12T17:35:16+00:00
+
+Developer: Completed authenticated @dev-only shift-closing journey including isolated seeded 5 л to 3 л scenario (1,5 л used, 0,5 л spoiled) for Employee and Owner on desktop and mobile, with fresh Stock/detail/history/Today verification and screenshot inspection against m06.
+
+Reviewer: T005 authenticated @dev-only shift journey in tests/e2e/shift.spec.js covers signed-out redirect on desktop/mobile, Employee/Owner mixed save (18→16) and isolated seeded 5→3 scenario on both sizes, single POST under triple-click, confirmation counts, fresh Stock/detail batches/USED+SPOILED history/Today alerts and Shift revisit. Mock seed support is narrowly scoped to MSW, browser-only, once per isolated partition and guarded to the shift-5l seed; no manifests/baselines/checkpoints added. Screenshots inspected against m06/desktop shell: readable, no overflow/overlap, spoiled >0 tint present.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/006-shift-closing/runs/6e2110c4688f4efe97b2ae35c911296a/T005/attempt-2` (local logs)
+
+- npx playwright test tests/e2e/shift.spec.js --project=dev: 10 passed (2 signed-out, 4 mixed 18→16, 4 seeded 5→3) in 15.3s; log .sdd/logs/006-shift-closing/runs/6e2110c4688f4efe97b2ae35c911296a/T005/attempt-2/playwright-shift-dev.log
+- npx eslint --max-warnings 0 src/api/mocks/browser.js src/api/mocks/sessionFixture.js tests/e2e/shift.spec.js: exit 0
+- npx prettier --check src/api/mocks/browser.js src/api/mocks/sessionFixture.js tests/e2e/shift.spec.js: All matched files use Prettier code style
+- test-results/shift-Employee-seeded-5l-t-c1622-reshold-on-desktop-dev-only-dev/shift-5l-employee-desktop.png
+- test-results/shift-Employee-seeded-5l-t-c4b85-hreshold-on-mobile-dev-only-dev/shift-5l-employee-mobile.png
+- test-results/shift-Owner-seeded-5l-to-3-723c9-reshold-on-desktop-dev-only-dev/shift-5l-owner-desktop.png
+- test-results/shift-Owner-seeded-5l-to-3-3bfac-hreshold-on-mobile-dev-only-dev/shift-5l-owner-mobile.png
+- Copies in .sdd/logs/006-shift-closing/runs/6e2110c4688f4efe97b2ae35c911296a/T005/attempt-2/screenshots/
+- Visual inspection vs docs/design/screens/m06_zakryttia_zminy 1.png: readable, no overflow/overlap; spoiled tint, summary and submit match design
