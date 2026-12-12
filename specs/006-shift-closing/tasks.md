@@ -6,7 +6,7 @@ Follow the [research](research.md) and [contract references](contracts/README.md
 
 ## Phase 1 · Protected API setup
 
-- [ ] T001 Extend the exact protected POST allowlist in `src/api/client.js` with /api/shift-close and bind it in `src/api/shiftEndpoints.js`.
+- [x] T001 Extend the exact protected POST allowlist in `src/api/client.js` with /api/shift-close and bind it in `src/api/shiftEndpoints.js`.
   - Prerequisites — Maintainer approval for mock-first implementation as described above.
   - Start with `tests/unit/shiftEndpoints.test.js`. Reuse Feature 005's protectedRequest in both modes. Verify same-session CSRF, credentials, no dispatch on proof failure, 401/403 handling, indexed 422 problems and unchanged receipts. Never retry a mutation or widen protection to unrelated paths.
   - Encode the request and validate the response using [data-model.md](data-model.md) `Submission.items`, `Confirmation.closedAt`, `Confirmation.performedBy`, `Confirmation.processedItemsCount` and `Confirmation.spoiledItemsCount` against the contract. Treat malformed or inconsistent success as uncertain.

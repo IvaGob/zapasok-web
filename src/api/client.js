@@ -22,8 +22,8 @@ function isAuthTarget(url) {
   return targetPath(url)?.startsWith('/api/auth/');
 }
 
-// Opt-in protected writes are limited to this exact method and endpoint.
-const protectedWritePath = '/api/receipts';
+// Opt-in protected writes are limited to these exact method and endpoints.
+const protectedWritePaths = new Set(['/api/receipts', '/api/shift-close']);
 
 export class ApiError extends Error {
   constructor(
@@ -88,7 +88,7 @@ export function createApiClient({
     const isProtectedWrite =
       protectedWrite === true &&
       requestOptions.method?.toUpperCase() === 'POST' &&
-      targetPath(url) === protectedWritePath &&
+      protectedWritePaths.has(targetPath(url)) &&
       !isAuthTarget(url);
     if (isProtectedWrite) {
       // Acquire same-session proof before dispatch. A proof failure or abort
