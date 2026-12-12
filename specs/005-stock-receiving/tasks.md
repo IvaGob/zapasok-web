@@ -34,7 +34,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contracts
 
 ## Phase 5 · US3 Verify inventory (P2)
 
-- [ ] T005 [US3] Add the authenticated @dev-only journey in `tests/e2e/receiving.spec.js` and complete final regression.
+- [x] T005 [US3] Add the authenticated @dev-only journey in `tests/e2e/receiving.spec.js` and complete final regression.
   - Prerequisites — T004.
   - Parameterize Employee and Owner on mobile and desktop with isolated sign-ins. Receive flour #14 to sufficient stock. Repeat activation while pending and verify one POST, confirmed balance, one new batch and movement, and correct Stock and Today lists and counts on first revisit. Check signed-out access separately.
   - Inspect temporary screenshots against m05 and the desktop design system per [quickstart](quickstart.md). Preserve all tests and approved baselines. No new manifests, baselines or checkpoints.

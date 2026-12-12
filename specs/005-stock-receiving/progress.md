@@ -61,3 +61,24 @@ Evidence: `.sdd/logs/005-stock-receiving/runs/e4e95322a37c4d88991af481ed46a2e8/T
 - npm run build — exit 0, built in 210ms
 - src/pages/ReceivePage.jsx:397 preparation now gated solely on error?.beforeDispatch; src/pages/ReceivePage.jsx:400 falls through to uncertain
 - Evidence dir: /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/e4e95322a37c4d88991af481ed46a2e8/T004/attempt-3
+
+## T005 — 2026-12-12T02:41:15+00:00
+
+Developer: Added authenticated @dev-only Playwright journey in `tests/e2e/receiving.spec.js` (only working-tree change): 6 tests parameterizing Employee+Owner x desktop+mobile with isolated sign-ins, flour #14 +30 to sufficient stock (20->50kg, 5 days, OK), triple-click pending lock asserting exactly one POST /api/receipts, one new batch and movement, and correct first-revisit Stock ('6 produkiv · 3 potrebuut uvahu', flour /stock/14 50kg/5 dn/Norma) and Today (bell: 4, Zakinechuyetsya only Tsukor bilyi; owner banner present, urgent flour gone) lists/counts, plus separate signed-out redirect checks on both viewports. All 6 pass; eslint/prettier clean. Screenshots for all 4 role/size variants inspected against m05 and desktop design system (field order, focused date, blank expiry, full-width submit, active nav); in-test overflow assertion also passes. Passing artifacts copied into the evidence dir (was stale failed-run data). Per tasks.md Final phase, full `npm run verify` remains Ralph's; no baselines/manifests touched.
+
+Reviewer: Only change is untracked tests/e2e/receiving.spec.js; no baselines, manifests, or other files touched (git status confirms). Journey parameterizes Employee and Owner on desktop (1440) and mobile (390) with fresh isolated sign-ins, receives flour #14 (+30kg to 50kg sufficient, 5 days, Norma, blank expiry), triple-activates submit while pending asserting exactly one POST /api/receipts, one new batch and one incoming movement with correct performer per role, and verifies first-revisit Stock (6 products / 3 need attention, /stock/14) and Today (bell 4, low-stock only sugar, flour removed; owner purchase banner intact) plus separate signed-out redirects on both viewports. Screenshots match m05 field order/full-width submit/active nav and desktop design tokens/sidebar, with in-test no-overflow assertion. Full verify in check-01 passed with exit 0.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/005-stock-receiving/runs/22813125607b4c83bc231c1bb95e8305/T005/attempt-1` (local logs)
+
+- tests/e2e/receiving.spec.js
+- npx playwright test tests/e2e/receiving.spec.js --project=dev -> 6 passed (9.2s)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/22813125607b4c83bc231c1bb95e8305/T005/attempt-1/npx/primary/playwright-report/index.html
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/22813125607b4c83bc231c1bb95e8305/T005/attempt-1/npx/primary/test-results/.last-run.json (status: passed)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/22813125607b4c83bc231c1bb95e8305/T005/attempt-1/npx/primary/test-results/receiving-Employee-receive-b8cf6-t-stock-on-desktop-dev-only-dev/receiving-employee-desktop.png
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/22813125607b4c83bc231c1bb95e8305/T005/attempt-1/npx/primary/test-results/receiving-Employee-receive-d3e43-nt-stock-on-mobile-dev-only-dev/receiving-employee-mobile.png
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/22813125607b4c83bc231c1bb95e8305/T005/attempt-1/npx/primary/test-results/receiving-Owner-receives-f-3ae59-t-stock-on-desktop-dev-only-dev/receiving-owner-desktop.png
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/005-stock-receiving/runs/22813125607b4c83bc231c1bb95e8305/T005/attempt-1/npx/primary/test-results/receiving-Owner-receives-f-47da2-nt-stock-on-mobile-dev-only-dev/receiving-owner-mobile.png
+- npx eslint tests/e2e/receiving.spec.js (clean)
+- npx prettier --check tests/e2e/receiving.spec.js (clean)
