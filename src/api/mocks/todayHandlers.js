@@ -142,7 +142,12 @@ function employeeSnapshot(payload) {
 
 export function createTodayHandlers(
   scenario,
-  { origin = '', response = 'populated', serviceErrorFailures = 0 } = {},
+  {
+    origin = '',
+    response = 'populated',
+    serviceErrorFailures = 0,
+    inventory,
+  } = {},
 ) {
   let failuresLeft = serviceErrorFailures;
   return [
@@ -155,7 +160,11 @@ export function createTodayHandlers(
         failuresLeft -= 1;
         return serviceError();
       }
-      const base = response === 'empty' ? emptyToday : populatedToday;
+      const base = inventory
+        ? inventory.today
+        : response === 'empty'
+          ? emptyToday
+          : populatedToday;
       const payload =
         session.account.role === 'Employee'
           ? employeeSnapshot(base)

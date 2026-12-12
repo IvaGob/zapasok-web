@@ -13,7 +13,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contracts
 
 ## Phase 2 · Shared foundation
 
-- [ ] T002 Implement session-aware receipts in `src/api/mocks/receiptHandlers.js` and share inventory with `src/api/mocks/stockHandlers.js` and `src/api/mocks/todayHandlers.js`.
+- [x] T002 Implement session-aware receipts in `src/api/mocks/receiptHandlers.js` and share inventory with `src/api/mocks/stockHandlers.js` and `src/api/mocks/todayHandlers.js`.
   - Prerequisites — T001.
   - Register through `src/api/mocks/browser.js` and `src/api/mocks/sessionFixture.js` behind the existing development gate. Clone seeds per partition and test. Validate session, role, proof, product and draft before changing anything.
   - In `tests/unit/receiptHandlers.test.js` prove the [mock inventory](data-model.md#mock-inventory) through reads. Check SC-004, one ordered batch and movement, matching detail, filters, counts, low-stock alerts and Owner notice with Employee redaction. Preserve unrelated rows despite ID collisions. Verify isolation and unchanged reads after rejection. Use fixture outcomes only. Production calculations belong to the backend.

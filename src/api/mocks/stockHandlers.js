@@ -16,6 +16,8 @@ function supplier(id, name, deliveryDays) {
   return { id, name, deliveryDays };
 }
 
+export const suppliersById = {};
+
 const suppliers = {
   dairy: supplier(1, 'Молочна ферма «Луг»', 2),
   coffee: supplier(2, 'Кава Плюс', 3),
@@ -24,6 +26,10 @@ const suppliers = {
   packaging: supplier(5, 'ПакТрейд', 5),
   grocery: supplier(6, 'ГуртПродукт', 3),
 };
+
+for (const entry of Object.values(suppliers)) {
+  suppliersById[entry.id] = entry;
+}
 
 export const populatedProducts = [
   {
@@ -263,7 +269,12 @@ function isSafeIntegerText(value) {
 
 export function createStockHandlers(
   scenario,
-  { origin = '', response = 'populated', serviceErrorFailures = 0 } = {},
+  {
+    origin = '',
+    response = 'populated',
+    serviceErrorFailures = 0,
+    inventory,
+  } = {},
 ) {
   let failuresLeft = serviceErrorFailures;
 
@@ -293,8 +304,11 @@ export function createStockHandlers(
       const search = (url.searchParams.get('search') ?? '')
         .trim()
         .toLowerCase();
-      const source =
-        response === 'empty' ? emptyProductList.items : populatedProducts;
+      const source = inventory
+        ? inventory.products
+        : response === 'empty'
+          ? emptyProductList.items
+          : populatedProducts;
       const filtered = source.filter((item) => {
         if (category !== null && item.category !== category) return false;
         if (search && !item.name.trim().toLowerCase().includes(search)) {
@@ -302,11 +316,19 @@ export function createStockHandlers(
         }
         return true;
       });
-      const base =
-        response === 'empty' ? emptyProductList : populatedProductList;
+      const counts = inventory
+        ? {
+            totalCount: inventory.products.length,
+            attentionCount: inventory.products.filter(
+              (item) => item.status !== 'OK',
+            ).length,
+          }
+        : response === 'empty'
+          ? emptyProductList
+          : populatedProductList;
       const payload = {
-        totalCount: base.totalCount,
-        attentionCount: base.attentionCount,
+        totalCount: counts.totalCount,
+        attentionCount: counts.attentionCount,
         items: globalThis.structuredClone(filtered),
       };
       scenario.refreshActivity(auth.sessionId);
@@ -320,7 +342,11 @@ export function createStockHandlers(
         return mockAuthProblem('BAD_REQUEST');
       }
       const id = Number(rawId);
-      const detail = response === 'empty' ? undefined : productDetails[id];
+      const detail = inventory
+        ? inventory.details[id]
+        : response === 'empty'
+          ? undefined
+          : productDetails[id];
       if (!detail) return productNotFound();
       scenario.refreshActivity(auth.sessionId);
       return HttpResponse.json(globalThis.structuredClone(detail), {
