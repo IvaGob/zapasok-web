@@ -22,7 +22,7 @@ For T002–T004, test each operation before wiring it through `src/api/productAd
 
 ## Phase 4 — US2 · Create and edit products (P1)
 
-- [ ] T002 [US2] Build `src/pages/ProductForm.jsx` and connect Owner GET /api/suppliers and protected POST /api/products.
+- [x] T002 [US2] Build `src/pages/ProductForm.jsx` and connect Owner GET /api/suppliers and protected POST /api/products.
   - Prerequisites — T001.
   - Extend createMockInventory in `src/api/mocks/receiptHandlers.js` with isolated shared Stock and Purchase supplier fixtures reusable by Feature 009.
   - Register handlers in `src/api/mocks/browser.js` and `src/api/mocks/sessionFixture.js`.

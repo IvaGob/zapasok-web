@@ -34,6 +34,8 @@ const sessionRoutes = [
   ['post', '/api/auth/logout'],
   ['get', '/api/today'],
   ['get', '/api/products'],
+  ['post', '/api/products'],
+  ['get', '/api/suppliers'],
   ['get', '/api/products/:id'],
   ['post', '/api/receipts'],
   ['post', '/api/shift-close'],

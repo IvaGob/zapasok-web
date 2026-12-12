@@ -46,13 +46,31 @@ function seedCounters(details) {
   return { nextBatchId, nextMovementId };
 }
 
+export const seededSuppliers = Object.values(suppliersById)
+  .map((supplier) => ({
+    id: supplier.id,
+    name: supplier.name,
+    phone: `+38044201000${supplier.id}`,
+    deliveryDays: supplier.deliveryDays,
+    deliveryNote: null,
+  }))
+  .sort((a, b) => a.id - b.id);
+
+export function mockSuppliers(inventory) {
+  if (Array.isArray(inventory?.suppliers)) return inventory.suppliers;
+  return globalThis.structuredClone(seededSuppliers);
+}
+
 export function createMockInventory() {
   const inventory = {
     products: globalThis.structuredClone(populatedProducts),
     details: globalThis.structuredClone(productDetails),
     today: globalThis.structuredClone(populatedToday),
+    suppliers: globalThis.structuredClone(seededSuppliers),
   };
   Object.assign(inventory, seedCounters(inventory.details));
+  inventory.nextProductId =
+    Math.max(0, ...inventory.products.map((product) => product.id)) + 1;
   return inventory;
 }
 

@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
 import { createStockEndpoints } from '../api/stockEndpoints.js';
+import {
+  createProductAdminEndpoints,
+  productCategories as categoryLabels,
+  productUnits as unitLabels,
+} from '../api/productAdminEndpoints.js';
+import ProductForm from './ProductForm.jsx';
 import styles from './ProductsAdminPage.module.css';
 
-const unitLabels = { KG: 'кг', L: 'л', PCS: 'шт' };
-const categoryLabels = {
-  DAIRY: 'Молочка',
-  COFFEE: 'Кава',
-  BAKERY: 'Випічка',
-  SYRUPS: 'Сиропи',
-  PACKAGING: 'Упаковка',
-  GROCERY: 'Бакалія',
-};
 const categoryChoices = [
   { value: null, label: 'Усі' },
   ...Object.entries(categoryLabels).map(([value, label]) => ({ value, label })),
@@ -66,6 +63,12 @@ export default function ProductsAdminPage() {
   const auth = useAuth();
   const requestFn = auth.protectedRequest ?? auth.request;
   const endpoints = useMemo(() => createStockEndpoints(requestFn), [requestFn]);
+  const adminEndpoints = useMemo(
+    () => createProductAdminEndpoints(requestFn),
+    [requestFn],
+  );
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState(false);
   const [state, setState] = useState({
     status: 'loading',
     data: null,
@@ -74,6 +77,16 @@ export default function ProductsAdminPage() {
   const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(null);
+  const catalogHeadingRef = useRef(null);
+  const addProductRef = useRef(null);
+  const returnFocus = useRef(null);
+
+  useLayoutEffect(() => {
+    if (creating || !returnFocus.current) return;
+    const target = returnFocus.current === 'add' ? addProductRef.current : null;
+    returnFocus.current = null;
+    (target ?? catalogHeadingRef.current)?.focus();
+  }, [creating]);
 
   useEffect(() => {
     const controller = new globalThis.AbortController();
@@ -121,6 +134,24 @@ export default function ProductsAdminPage() {
     setAttempt((value) => value + 1);
   }
 
+  function refreshCatalog() {
+    returnFocus.current = 'catalog';
+    setCreating(false);
+    setSearch('');
+    setCategory(null);
+    handleRetry();
+  }
+
+  function handleCancel() {
+    returnFocus.current = 'add';
+    setCreating(false);
+  }
+
+  function handleCreated() {
+    setCreated(true);
+    refreshCatalog();
+  }
+
   function handleClearFilters() {
     setSearch('');
     setCategory(null);
@@ -156,7 +187,9 @@ export default function ProductsAdminPage() {
     <div className={styles.page}>
       <div className={styles.header}>
         <div className={styles.headerText}>
-          <h1>Продукти</h1>
+          <h1 ref={catalogHeadingRef} tabIndex={-1}>
+            Продукти
+          </h1>
           {data && (
             <p className={styles.subtitle}>
               {pluralCount(data.totalCount, [
@@ -167,7 +200,30 @@ export default function ProductsAdminPage() {
             </p>
           )}
         </div>
+        {!creating && state.status === 'ready' && (
+          <button
+            ref={addProductRef}
+            type="button"
+            className={styles.primaryButton}
+            onClick={() => {
+              setCreated(false);
+              setCreating(true);
+            }}
+          >
+            Додати продукт
+          </button>
+        )}
       </div>
+
+      {created && <p role="status">Продукт створено.</p>}
+      {creating && (
+        <ProductForm
+          endpoints={adminEndpoints}
+          onCancel={handleCancel}
+          onCreated={handleCreated}
+          onCheckCatalog={refreshCatalog}
+        />
+      )}
 
       <div className={styles.filters}>
         <div className={styles.searchField}>

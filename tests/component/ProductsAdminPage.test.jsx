@@ -294,3 +294,152 @@ test('signed-out access to products reaches login', async () => {
   expect(await screen.findByRole('heading', { name: 'Вхід' })).toBeTruthy();
   expect(screen.getByTestId('location').textContent).toBe('/login');
 });
+
+const supplierPayload = {
+  items: [
+    {
+      id: 1,
+      name: 'Постачальник тестовий',
+      phone: '+380442010001',
+      deliveryDays: 2,
+    },
+  ],
+};
+
+async function openCreation(requestFn) {
+  renderProducts(requestFn);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Додати продукт' }),
+  );
+}
+
+async function fillCreation() {
+  await screen.findByRole('option', { name: 'Постачальник тестовий' });
+  const change = (label, value) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  change('Назва продукту', 'Тестовий продукт');
+  change('Категорія продукту', 'GROCERY');
+  change('Одиниця виміру', 'PCS');
+  change('Постачальник', '1');
+  change('Розмір упаковки', '1');
+  change('Початкова витрата за день', '0');
+  return screen.getByRole('button', { name: 'Зберегти продукт' });
+}
+
+test.each([
+  [
+    'empty',
+    { items: [] },
+    'Немає активних постачальників. Зберегти продукт неможливо.',
+  ],
+  [
+    'denied',
+    new ApiError('http', '', { status: 403 }),
+    'Доступ до списку постачальників заборонено.',
+  ],
+  [
+    'failed',
+    new ApiError('http', '', { status: 500 }),
+    'Не вдалося завантажити список постачальників.',
+  ],
+])('blocks saving when suppliers are %s', async (scenario, result, message) => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockImplementationOnce(async () => {
+      if (result instanceof Error) throw result;
+      return result;
+    })
+    .mockResolvedValueOnce(supplierPayload);
+  await openCreation(requestFn);
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Зберегти продукт' }).disabled,
+  ).toBe(true);
+  expect(requestFn).toHaveBeenCalledTimes(2);
+  if (scenario !== 'empty') {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Оновити постачальників' }),
+    );
+    expect(
+      await screen.findByRole('option', {
+        name: supplierPayload.items[0].name,
+      }),
+    ).toBeTruthy();
+  }
+});
+
+test('retains values for correction, locks duplicate submits and retries only the failed catalog read after success', async () => {
+  const submission = deferred();
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(supplierPayload)
+    .mockRejectedValueOnce(
+      new ApiError('http', '', {
+        status: 422,
+        fieldErrors: { packageSize: 'Уточніть розмір упаковки.' },
+      }),
+    )
+    .mockReturnValueOnce(submission.promise)
+    .mockRejectedValueOnce(new ApiError('http', '', { status: 500 }))
+    .mockResolvedValueOnce(populatedProductList);
+  await openCreation(requestFn);
+  const save = await fillCreation();
+  fireEvent.click(save);
+  expect(await screen.findByText('Уточніть розмір упаковки.')).toBeTruthy();
+  expect(screen.getByLabelText('Назва продукту').value).toBe(
+    'Тестовий продукт',
+  );
+  expect(screen.getByLabelText('Початкова витрата за день').value).toBe('0');
+  fireEvent.change(screen.getByLabelText('Розмір упаковки'), {
+    target: { value: '2' },
+  });
+
+  const form = save.form;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(requestFn).toHaveBeenCalledTimes(4);
+  expect(JSON.parse(requestFn.mock.calls[3][1].body)).toMatchObject({
+    packageSize: 2,
+    initialDailyConsumption: 0,
+  });
+  expect(JSON.parse(requestFn.mock.calls[3][1].body)).not.toHaveProperty(
+    'defaultShelfLifeDays',
+  );
+  submission.resolve({});
+  expect(await screen.findByText('Продукт створено.')).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Продукти' }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Повторити' }));
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+  expect(requestFn.mock.calls.slice(4).map(([url]) => url)).toEqual([
+    '/api/products',
+    '/api/products',
+  ]);
+  expect(
+    requestFn.mock.calls.filter(([, options]) => options?.method === 'POST'),
+  ).toHaveLength(2);
+});
+
+test('offers a catalog read after an uncertain write without replaying the submission', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(supplierPayload)
+    .mockRejectedValueOnce(new ApiError('transport', ''))
+    .mockResolvedValueOnce(populatedProductList);
+  await openCreation(requestFn);
+  fireEvent.click(await fillCreation());
+  expect(await screen.findByText(/Продукт міг бути створений/)).toBeTruthy();
+  expect(screen.queryByText('Продукт створено.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Перевірити каталог' }));
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Продукти' }),
+  );
+  expect(
+    requestFn.mock.calls.filter(([, options]) => options?.method === 'POST'),
+  ).toHaveLength(1);
+});

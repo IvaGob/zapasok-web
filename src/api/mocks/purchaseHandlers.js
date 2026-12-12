@@ -1,21 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { mockAuthProblem, sessionCookieName } from './authHandlers.js';
-import { createMockInventory } from './receiptHandlers.js';
-import { suppliersById } from './stockHandlers.js';
+import { createMockInventory, mockSuppliers } from './receiptHandlers.js';
 
 const jsonHeaders = { 'Cache-Control': 'no-store' };
 const csvHeader =
   'Постачальник,Телефон,Днів доставки,Продукт,Кількість,Одиниця,Терміново';
 const localizedUnits = { KG: 'кг', L: 'л', PCS: 'шт' };
-const supplierPhones = {
-  1: '+380442010001',
-  2: '+380442010002',
-  3: '+380442010003',
-  4: '+380442010004',
-  5: '+380442010005',
-  6: '+380442010006',
-};
-
 function recommendedQuantity(product) {
   if (!(product.dailyConsumption > 0) || !(product.packageSize > 0)) return 0;
   return Math.max(
@@ -44,20 +34,21 @@ export function buildPurchasePlan(inventory) {
   const generatedAt = `${businessDate}T08:30:00+02:00`;
   const suppliers = [];
   const bySupplierId = new Map();
+  const supplierDirectory = new Map(
+    mockSuppliers(inventory).map((supplier) => [supplier.id, supplier]),
+  );
 
   for (const product of inventory.products ?? []) {
     const quantity = recommendedQuantity(product);
     if (!(quantity > 0)) continue;
-    const supplierInfo = suppliersById[product.supplierId];
+    const supplierInfo = supplierDirectory.get(product.supplierId);
     if (!supplierInfo) continue;
-    const phone = supplierPhones[product.supplierId];
-    if (!phone) continue;
     let supplier = bySupplierId.get(product.supplierId);
     if (!supplier) {
       supplier = {
         supplierId: supplierInfo.id,
         supplierName: supplierInfo.name,
-        phone,
+        phone: supplierInfo.phone,
         deliveryDays: supplierInfo.deliveryDays,
         items: [],
         formattedMessage: '',
