@@ -1,0 +1,137 @@
+openapi: 3.1.0
+info:
+  title: zapasOk Stock Receiving
+  version: 0.1.0
+  description: Provisional for mock development. Backend agreement pending.
+paths:
+  /api/receipts:
+    post:
+      operationId: receiveStock
+      summary: Record one batch for an active product
+      description: Employee or Owner only. Use the current session's CSRF proof. No path or query parameters. Never retry automatically.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReceiptRq'
+      responses:
+        '201':
+          description: One batch and one incoming movement recorded with confirmed product totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptRs'
+        '400':
+          description: Invalid JSON or request shape.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Missing or expired session (SESSION_REQUIRED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: FORBIDDEN or CSRF_REJECTED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Active product unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: VALIDATION_FAILED for missing or invalid fields or business rejection.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                type: about:blank
+                title: Validation failed
+                status: 422
+                code: VALIDATION_FAILED
+                fieldErrors:
+                  expiryDate: [INVALID_FORMAT]
+        '500':
+          description: Server failure. Treat the save outcome as uncertain.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  securitySchemes:
+    SessionCookie:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/SessionCookie
+    CsrfHeader:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/CsrfHeader
+  schemas:
+    CreateReceiptRq:
+      type: object
+      required: [productId, quantity, receivedDate]
+      properties:
+        productId:
+          type: integer
+          format: int64
+          minimum: 1
+        quantity:
+          type: number
+          minimum: 0.001
+          description: Amount in the selected product's existing unit.
+        receivedDate:
+          type: string
+          format: date
+        expiryDate:
+          type: string
+          format: date
+          description: Omit if blank. Must be on or after receivedDate.
+    ReceiptRs:
+      type: object
+      required: [batchId, movementId, productId, newStock, daysRemaining, status]
+      properties:
+        batchId:
+          type: integer
+          format: int64
+        movementId:
+          type: integer
+          format: int64
+        productId:
+          type: integer
+          format: int64
+        newStock:
+          type: number
+        daysRemaining:
+          type: number
+        status:
+          type: string
+          enum: [OK, LOW, EXPIRING, CRITICAL, EXPIRED]
+    ApiError:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+        fieldErrors:
+          type: object
+          description: Map productId, quantity, receivedDate and expiryDate to code lists such as REQUIRED or INVALID_FORMAT.
+          additionalProperties:
+            type: array
+            items:
+              type: string

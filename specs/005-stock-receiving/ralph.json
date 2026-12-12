@@ -1,0 +1,139 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": [
+      "lint",
+      "format"
+    ],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "format": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "receipt-api": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/receiptEndpoints.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/authEndpoints.http.test.js"
+        ],
+        "required_files": [
+          "tests/unit/receiptEndpoints.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/authEndpoints.http.test.js"
+        ]
+      },
+      "receipt-inventory": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/sessionFixture.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/unit/todayEndpoints.test.js"
+        ],
+        "required_files": [
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/sessionFixture.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/unit/todayEndpoints.test.js"
+        ]
+      },
+      "receive-form": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ]
+      },
+      "receive-integration": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/ReceiveSave.test.jsx",
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/AuthProvider.test.jsx",
+          "tests/component/StockPage.test.jsx",
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/TodayPage.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/ReceiveSave.test.jsx",
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/AuthProvider.test.jsx",
+          "tests/component/StockPage.test.jsx",
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/TodayPage.test.jsx"
+        ]
+      }
+    },
+    "task_checks": {
+      "T001": [
+        "receipt-api"
+      ],
+      "T002": [
+        "receipt-inventory"
+      ],
+      "T003": [
+        "receive-form"
+      ],
+      "T004": [
+        "receive-integration",
+        "build"
+      ]
+    }
+  },
+  "images": {
+    "tasks": {
+      "T003": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/m05_nadkhodzhennia 1.png"
+      ],
+      "T004": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/m05_nadkhodzhennia 1.png"
+      ],
+      "T005": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/m05_nadkhodzhennia 1.png"
+      ]
+    }
+  }
+}
