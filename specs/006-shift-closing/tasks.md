@@ -20,7 +20,7 @@ Follow the [research](research.md) and [contract references](contracts/README.md
 
 ## Phase 3 · US1 Record a shift (P1)
 
-- [ ] T003 [US1] Replace the protected /shift placeholder in `src/routing/AppRouter.jsx` with `src/pages/ShiftClosePage.jsx` and `src/pages/ShiftClosePage.module.css`.
+- [x] T003 [US1] Replace the protected /shift placeholder in `src/routing/AppRouter.jsx` with `src/pages/ShiftClosePage.jsx` and `src/pages/ShiftClosePage.module.css`.
   - Prerequisites — T002.
   - Use the existing shell, tokens, m06, date, operator and unfiltered Stock list. Provide accessible Ukrainian paired inputs for keyboard and touch. Apply [data-model.md](data-model.md) `Row.productId`, `Row.name`, `Row.currentStock`, `Row.unit`, `Row.usedQuantity`, `Row.spoiledQuantity` and `Submission.items` to the draft and summary.
   - In `tests/component/ShiftClosePage.test.jsx` cover both roles, loading, empty and retry states. Verify comma decimals, blank versus explicit zero, clearing, invalid input and filled/spoiled counts. Empty or invalid drafts cannot submit. T004 completes the save.

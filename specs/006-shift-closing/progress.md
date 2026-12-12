@@ -30,3 +30,18 @@ Evidence: `.sdd/logs/006-shift-closing/runs/5b5343901906473c961313d85446d5ec/T00
 - ESLint on touched files — LINT_OK
 - npm run build — passed (142 modules transformed)
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/006-shift-closing/runs/5b5343901906473c961313d85446d5ec/T002/attempt-1/focused-verification.log
+
+## T003 — 2026-12-12T16:47:39+00:00
+
+Developer: Repaired attempt-1 validation failure in tests/component/UnauthorizedRouting.test.jsx: added a vi.mock stub for src/pages/ShiftClosePage.jsx mirroring the existing PasswordChanged probe fixture (renders Закриття зміни heading + RequestProbe with no fetch), restoring the suite’s /shift probe expectations without weakening assertions or touching production code. Preserved attempt-1 implementation: protected /shift route in AppRouter, ShiftClosePage.jsx + ShiftClosePage.module.css using unfiltered Stock list, current date/operator, accessible Ukrainian paired Використано/Зіпсовано inputs, blank-vs-explicit-zero semantics, comma decimals, invalid rejection, filled/spoiled counts, and no submit POST (T004).
+
+Reviewer: Protected /shift route, ShiftClosePage draft UI (unfiltered Stock list, date/operator subtitle, accessible Ukrainian used/spoiled paired inputs, blank-vs-explicit-zero, comma decimals, invalid rejection, filled/spoiled counts, no POST per T003/T004 split) and required tests match data-model Row/Submission and FR-001/FR-002; UnauthorizedRouting stub repair restores probe without weakening assertions. Informational: mobile column headings are hidden below 768px per existing StockPage pattern (inputs remain programmatically labeled); visual screenshot conformance to m06 mobile headings is deferred to the T005 checkpoint.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2` (local logs)
+
+- .sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2/check-01-focused.log: npm run test:unit -- tests/component/ShiftClosePage.test.jsx tests/component/AppRouter.test.jsx tests/component/UnauthorizedRouting.test.jsx -> 3 test files, 59/59 tests passed
+- .sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2/check-02-lint.log: npm run lint -> clean
+- .sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2/check-03-format.log: npm run format:check -> All matched files use Prettier code style
+- .sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2/evidence-summary.txt
