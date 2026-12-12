@@ -10,6 +10,7 @@ import Login from '../pages/auth/Login.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import RoutePlaceholder from '../pages/RoutePlaceholder.jsx';
 import ProductPage from '../pages/ProductPage.jsx';
+import ProductsAdminPage from '../pages/ProductsAdminPage.jsx';
 import PurchasePage from '../pages/PurchasePage.jsx';
 import ReceivePage from '../pages/ReceivePage.jsx';
 import ShiftClosePage from '../pages/ShiftClosePage.jsx';
@@ -110,8 +111,11 @@ export default function AppRouter() {
             .map(placeholderRoute)}
           <Route element={<RequireOwner />}>
             <Route path="/purchase" element={<PurchasePage />} />
+            <Route path="/products" element={<ProductsAdminPage />} />
             {routes.owner
-              .filter(({ path }) => path !== '/purchase')
+              .filter(
+                ({ path }) => path !== '/purchase' && path !== '/products',
+              )
               .map(placeholderRoute)}
           </Route>
         </Route>

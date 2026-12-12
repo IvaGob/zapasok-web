@@ -12,7 +12,7 @@ For T002–T004, test each operation before wiring it through `src/api/productAd
 
 ## Phase 3 — US1 · Find active products (P1)
 
-- [ ] T001 [US1] Replace only the Owner `/products` placeholder in `src/routing/AppRouter.jsx` with `src/pages/ProductsAdminPage.jsx` and `src/pages/ProductsAdminPage.module.css`.
+- [x] T001 [US1] Replace only the Owner `/products` placeholder in `src/routing/AppRouter.jsx` with `src/pages/ProductsAdminPage.jsx` and `src/pages/ProductsAdminPage.module.css`.
   - Prerequisites — Maintainer approval for mock-first implementation under the provisional contract.
   - Reuse `src/api/stockEndpoints.js` for active rows, trimmed case-insensitive partial name and exact category together, global totals, clearing, loading, empty catalog, no matches and read retry.
   - Test these states, hidden Employee navigation and redirects in `tests/component/ProductsAdminPage.test.jsx`.

@@ -1,0 +1,296 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router';
+import { ApiError } from '../../src/api/client.js';
+import {
+  emptyProductList,
+  populatedProductList,
+} from '../../src/api/mocks/stockHandlers.js';
+import { AuthContext } from '../../src/auth/useAuth.js';
+import AuthProvider from '../../src/auth/AuthProvider.jsx';
+import AppRouter from '../../src/routing/AppRouter.jsx';
+import ProductsAdminPage from '../../src/pages/ProductsAdminPage.jsx';
+import { sessionResponse } from '../fixtures/discovery.js';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function renderProducts(requestFn, role = 'Owner') {
+  return render(
+    <MemoryRouter>
+      <AuthContext.Provider
+        value={{
+          phase: 'authenticated',
+          account: { username: 'products.fixture', role },
+          protectedRequest: requestFn,
+        }}
+      >
+        <ProductsAdminPage />
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
+}
+
+function listPayload(items, overrides = {}) {
+  return {
+    totalCount: 6,
+    attentionCount: 4,
+    items: globalThis.structuredClone(items),
+    ...overrides,
+  };
+}
+
+function productByName(name) {
+  return populatedProductList.items.find((item) => item.name === name);
+}
+
+function searchParams(call) {
+  return new globalThis.URL(call[0], 'http://localhost').searchParams;
+}
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function visibleProductNames() {
+  return populatedProductList.items
+    .map((item) => item.name)
+    .filter((name) => screen.queryByText(name));
+}
+
+function categoryButton(name) {
+  return screen.getByRole('button', { name });
+}
+
+async function expectInitialList(requestFn) {
+  expect(await screen.findByRole('heading', { name: 'Продукти' })).toBeTruthy();
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+  expect(requestFn).toHaveBeenCalledTimes(1);
+  const params = searchParams(requestFn.mock.calls[0]);
+  expect(params.has('search')).toBe(false);
+  expect(params.has('category')).toBe(false);
+}
+
+test('owner sees active products with category, unit and supplier', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValue(globalThis.structuredClone(populatedProductList));
+  renderProducts(requestFn);
+  await expectInitialList(requestFn);
+
+  const milk = productByName('Молоко пастеризоване 2,5%');
+  expect(screen.getByText(milk.name)).toBeTruthy();
+  expect(screen.getAllByText('Молочка').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('л').length).toBeGreaterThan(0);
+  expect(screen.getByText(`Молочка · л · ${milk.supplierName}`)).toBeTruthy();
+  expect(screen.getByText('Кава Плюс')).toBeTruthy();
+  expect(screen.getByText('6 продуктів')).toBeTruthy();
+  expect(visibleProductNames()).toHaveLength(6);
+  expect(screen.queryByRole('link', { name: milk.name })).toBeNull();
+});
+
+test('shows loading while the products read is pending', async () => {
+  const pending = deferred();
+  const requestFn = vi.fn().mockReturnValue(pending.promise);
+  renderProducts(requestFn);
+
+  expect(screen.getByRole('status').textContent).toContain('Завантаження');
+  expect(screen.queryByText('Показано 6 з 6')).toBeNull();
+});
+
+test('filters by trimmed partial name and keeps the global total', async () => {
+  const milk = productByName('Молоко пастеризоване 2,5%');
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(globalThis.structuredClone(populatedProductList))
+    .mockResolvedValue(listPayload([milk]));
+  renderProducts(requestFn);
+  await expectInitialList(requestFn);
+
+  const searchbox = screen.getByRole('searchbox', { name: 'Пошук продукту' });
+  fireEvent.change(searchbox, { target: { value: '  МОЛОКО ' } });
+
+  expect(await screen.findByText('Показано 1 з 6')).toBeTruthy();
+  expect(screen.getByText('6 продуктів')).toBeTruthy();
+  expect(searchParams(requestFn.mock.calls[1]).get('search')).toBe('МОЛОКО');
+  expect(visibleProductNames()).toEqual([milk.name]);
+});
+
+test('filters by exact category and by name and category together', async () => {
+  const cheese = productByName('Сир твердий');
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(globalThis.structuredClone(populatedProductList))
+    .mockResolvedValueOnce(listPayload([cheese]))
+    .mockResolvedValue(listPayload([cheese]));
+  renderProducts(requestFn);
+  await expectInitialList(requestFn);
+
+  fireEvent.click(categoryButton('Молочка'));
+  expect(await screen.findByText('Показано 1 з 6')).toBeTruthy();
+  expect(searchParams(requestFn.mock.calls[1]).get('category')).toBe('DAIRY');
+  expect(visibleProductNames()).toEqual([cheese.name]);
+
+  const searchbox = screen.getByRole('searchbox', { name: 'Пошук продукту' });
+  fireEvent.change(searchbox, { target: { value: 'сир' } });
+  expect(await screen.findByText('Показано 1 з 6')).toBeTruthy();
+  const params = searchParams(requestFn.mock.calls[2]);
+  expect(params.get('search')).toBe('сир');
+  expect(params.get('category')).toBe('DAIRY');
+  expect(visibleProductNames()).toEqual([cheese.name]);
+});
+
+test('clearing filters restores all active products', async () => {
+  const cheese = productByName('Сир твердий');
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(globalThis.structuredClone(populatedProductList))
+    .mockResolvedValueOnce(listPayload([cheese]))
+    .mockResolvedValueOnce(listPayload([cheese]))
+    .mockResolvedValue(globalThis.structuredClone(populatedProductList));
+  renderProducts(requestFn);
+  await expectInitialList(requestFn);
+
+  const searchbox = screen.getByRole('searchbox', { name: 'Пошук продукту' });
+  fireEvent.change(searchbox, { target: { value: 'сир' } });
+  await screen.findByText('Показано 1 з 6');
+  fireEvent.click(categoryButton('Молочка'));
+  await screen.findByText('Показано 1 з 6');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Очистити фільтри' }));
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+  expect(searchbox.value).toBe('');
+  expect(categoryButton('Усі').getAttribute('aria-pressed')).toBe('true');
+
+  const params = searchParams(requestFn.mock.calls.at(-1));
+  expect(params.has('search')).toBe(false);
+  expect(params.has('category')).toBe(false);
+  expect(visibleProductNames()).toHaveLength(6);
+});
+
+test('distinguishes an empty catalog from no matches and offers clearing', async () => {
+  const emptyRequest = vi
+    .fn()
+    .mockResolvedValue(globalThis.structuredClone(emptyProductList));
+  const emptyView = renderProducts(emptyRequest);
+  expect(await screen.findByText('Немає продуктів')).toBeTruthy();
+  expect(screen.queryByText('Продуктів не знайдено')).toBeNull();
+  expect(screen.queryByRole('table')).toBeNull();
+  emptyView.unmount();
+
+  const noMatchRequest = vi
+    .fn()
+    .mockResolvedValueOnce(globalThis.structuredClone(populatedProductList))
+    .mockResolvedValueOnce(listPayload([], { totalCount: 6 }))
+    .mockResolvedValue(globalThis.structuredClone(populatedProductList));
+  renderProducts(noMatchRequest);
+  await expectInitialList(noMatchRequest);
+
+  const searchbox = screen.getByRole('searchbox', { name: 'Пошук продукту' });
+  fireEvent.change(searchbox, { target: { value: 'невідомий продукт' } });
+  expect(await screen.findByText('Продуктів не знайдено')).toBeTruthy();
+  expect(screen.queryByText('Немає продуктів')).toBeNull();
+  expect(screen.queryByRole('table')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Очистити фільтри' }));
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+});
+
+test('retries a failed read with the same filters', async () => {
+  const cheese = productByName('Сир твердий');
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(globalThis.structuredClone(populatedProductList))
+    .mockRejectedValueOnce(
+      new ApiError('http', 'Service unavailable', {
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+      }),
+    )
+    .mockResolvedValue(listPayload([cheese]));
+  renderProducts(requestFn);
+  await expectInitialList(requestFn);
+
+  const searchbox = screen.getByRole('searchbox', { name: 'Пошук продукту' });
+  fireEvent.change(searchbox, { target: { value: 'сир' } });
+  expect(await screen.findByRole('alert')).toBeTruthy();
+
+  const failedUrl = requestFn.mock.calls[1][0];
+  fireEvent.click(screen.getByRole('button', { name: 'Повторити' }));
+
+  expect(await screen.findByText('Показано 1 з 6')).toBeTruthy();
+  expect(requestFn.mock.calls[2][0]).toBe(failedUrl);
+  expect(searchbox.value).toBe('сир');
+  expect(visibleProductNames()).toEqual([cheese.name]);
+});
+
+function CurrentLocation() {
+  const { pathname } = useLocation();
+  return (
+    <output data-testid="location" hidden>
+      {pathname}
+    </output>
+  );
+}
+
+function productsResponse() {
+  return new globalThis.Response(
+    JSON.stringify(globalThis.structuredClone(populatedProductList)),
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      },
+    },
+  );
+}
+
+function renderApp(path, role) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      const pathOnly = new globalThis.URL(url, 'http://localhost').pathname;
+      if (pathOnly.startsWith('/api/products')) return productsResponse();
+      return sessionResponse(role);
+    }),
+  );
+  return render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRouter />
+        <CurrentLocation />
+      </MemoryRouter>
+    </AuthProvider>,
+  );
+}
+
+test('employee is redirected from products to today and keeps stock reads', async () => {
+  const { container } = renderApp('/products', 'Employee');
+
+  expect(await screen.findByRole('heading', { name: 'Сьогодні' })).toBeTruthy();
+  expect(screen.getByTestId('location').textContent).toBe('/');
+  expect(container.querySelectorAll('a[href="/products"]')).toHaveLength(0);
+  expect(container.querySelector('nav[aria-label="Адмінка"]')).toBeNull();
+
+  cleanup();
+  renderApp('/stock', 'Employee');
+  expect(await screen.findByRole('heading', { name: 'Склад' })).toBeTruthy();
+  expect(screen.getByTestId('location').textContent).toBe('/stock');
+});
+
+test('signed-out access to products reaches login', async () => {
+  renderApp('/products', undefined);
+
+  expect(await screen.findByRole('heading', { name: 'Вхід' })).toBeTruthy();
+  expect(screen.getByTestId('location').textContent).toBe('/login');
+});
