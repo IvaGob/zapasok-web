@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../auth/useAuth.js';
 import { createStockEndpoints } from '../api/stockEndpoints.js';
+import { createShiftEndpoints } from '../api/shiftEndpoints.js';
 import styles from './ShiftClosePage.module.css';
 
 const unitLabels = { KG: 'кг', L: 'л', PCS: 'шт' };
@@ -10,6 +12,14 @@ const countFormatter = new Intl.NumberFormat('uk-UA', {
 const stockFormatter = new Intl.NumberFormat('uk-UA', {
   maximumFractionDigits: 3,
 });
+const closedAtFormatter = new Intl.DateTimeFormat('uk-UA', {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const shiftItemFieldPattern =
+  /^items\[(0|[1-9]\d*)\]\.(productId|usedQuantity|spoiledQuantity)$/;
 
 function pluralCount(value, [one, few, many]) {
   const formatted = countFormatter.format(value);
@@ -92,10 +102,37 @@ function fieldId(productId, kind) {
   return `shift-${safe}-${kind}`;
 }
 
+function isValidConfirmation(result, frozenItems) {
+  if (!result || typeof result !== 'object') return false;
+  const expectedSpoiled = frozenItems.filter(
+    (item) => item.spoiledQuantity > 0,
+  ).length;
+  return (
+    typeof result.closedAt === 'string' &&
+    result.closedAt.length > 0 &&
+    Number.isFinite(Date.parse(result.closedAt)) &&
+    typeof result.performedBy === 'string' &&
+    result.performedBy.trim().length > 0 &&
+    result.processedItemsCount === frozenItems.length &&
+    result.spoiledItemsCount === expectedSpoiled
+  );
+}
+
+function formatClosedAt(value) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? closedAtFormatter.format(date)
+    : value;
+}
+
 export default function ShiftClosePage() {
   const auth = useAuth();
   const requestFn = auth.protectedRequest ?? auth.request;
   const endpoints = useMemo(() => createStockEndpoints(requestFn), [requestFn]);
+  const shiftEndpoints = useMemo(
+    () => createShiftEndpoints(requestFn),
+    [requestFn],
+  );
   const [listState, setListState] = useState({
     status: 'loading',
     items: [],
@@ -103,6 +140,39 @@ export default function ShiftClosePage() {
   });
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+  const [saveError, setSaveError] = useState(null);
+  const [uncertain, setUncertain] = useState(false);
+  const [serverFieldErrors, setServerFieldErrors] = useState({});
+  const submittingRef = useRef(false);
+  const uncertainRef = useRef(false);
+  const generationRef = useRef(0);
+  const submitControllerRef = useRef(null);
+  const sessionKey = `${auth.account?.username ?? ''}|${auth.role ?? ''}`;
+  const previousSessionRef = useRef(sessionKey);
+
+  useEffect(() => {
+    return () => {
+      generationRef.current += 1;
+      submitControllerRef.current?.abort();
+    };
+  }, [shiftEndpoints, sessionKey]);
+
+  useEffect(() => {
+    if (previousSessionRef.current === sessionKey) return;
+    previousSessionRef.current = sessionKey;
+    generationRef.current += 1;
+    submitControllerRef.current?.abort();
+    submittingRef.current = false;
+    uncertainRef.current = false;
+    setSubmitting(false);
+    setUncertain(false);
+    setDraft({});
+    setServerFieldErrors({});
+    setConfirmation(null);
+    setSaveError(null);
+  }, [sessionKey]);
 
   useEffect(() => {
     const controller = new globalThis.AbortController();
@@ -145,8 +215,10 @@ export default function ShiftClosePage() {
   const spoiledCount = rows.filter((row) => row.spoiledCounted).length;
   const hasInvalid = rows.some((row) => row.hasInvalid);
   const ready = listState.status === 'ready' && !empty;
-  const canSubmit = ready && filledCount > 0 && !hasInvalid;
+  const canSubmit =
+    ready && filledCount > 0 && !hasInvalid && !submitting && !uncertain;
   const formDisabled = !ready;
+  const inputsDisabled = formDisabled || submitting;
   const operator = auth.account?.username;
   const subtitle = formatSubtitle(operator);
 
@@ -165,12 +237,133 @@ export default function ShiftClosePage() {
         [kind]: value,
       },
     }));
+    setServerFieldErrors((previous) => {
+      const errorKey = `${key}:${kind}`;
+      if (!Object.hasOwn(previous, errorKey)) return previous;
+      const next = { ...previous };
+      delete next[errorKey];
+      return next;
+    });
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    void submissionItems(rows);
-    if (!canSubmit) return;
+    if (submittingRef.current || uncertainRef.current || !canSubmit) return;
+    const frozenItems = submissionItems(rows).map((item) => ({ ...item }));
+    if (frozenItems.length === 0) return;
+    const frozenById = new Map(
+      rows.map((row) => [
+        String(row.productId),
+        { currentStock: row.currentStock, unitLabel: row.unitLabel },
+      ]),
+    );
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
+    const controller = new globalThis.AbortController();
+    submitControllerRef.current = controller;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSaveError(null);
+    setConfirmation(null);
+    setServerFieldErrors({});
+    try {
+      const result = await shiftEndpoints.closeShift(
+        { items: frozenItems },
+        { signal: controller.signal },
+      );
+      if (generationRef.current !== generation) return;
+      if (!isValidConfirmation(result, frozenItems)) {
+        uncertainRef.current = true;
+        setUncertain(true);
+        setSaveError({ kind: 'uncertain' });
+        return;
+      }
+      setConfirmation(result);
+      setDraft({});
+      setServerFieldErrors({});
+      setAttempt((value) => value + 1);
+    } catch (error) {
+      if (generationRef.current !== generation) return;
+      if (error?.name === 'AbortError') return;
+      if (error?.status === 401) return;
+      if (error?.status === 422) {
+        const mapped = {};
+        let formMessage = null;
+        let hasMapped = false;
+        const source = error.fieldErrors;
+        if (source && typeof source === 'object' && !Array.isArray(source)) {
+          for (const [field, messages] of Object.entries(source)) {
+            const text = Array.isArray(messages)
+              ? messages.join(' ')
+              : String(messages);
+            if (field === 'items') {
+              formMessage = formMessage ? `${formMessage} ${text}` : text;
+              hasMapped = true;
+              continue;
+            }
+            const match = shiftItemFieldPattern.exec(field);
+            if (!match) continue;
+            const item = frozenItems[Number(match[1])];
+            if (!item) continue;
+            const kind = match[2] === 'spoiledQuantity' ? 'spoiled' : 'used';
+            const productKey = String(item.productId);
+            const info = frozenById.get(productKey);
+            let combined = '';
+            if (
+              match[2] === 'usedQuantity' &&
+              info &&
+              item.usedQuantity + item.spoiledQuantity > info.currentStock
+            ) {
+              combined = ` Використано разом із зіпсованим не може перевищувати наявний запас: ${stockFormatter.format(info.currentStock)} ${info.unitLabel}.`;
+            }
+            const errorKey = `${productKey}:${kind}`;
+            mapped[errorKey] = mapped[errorKey]
+              ? `${mapped[errorKey]} ${text}${combined}`
+              : `${text}${combined}`;
+            hasMapped = true;
+          }
+        }
+        if (hasMapped) {
+          setServerFieldErrors(mapped);
+          setSaveError(
+            formMessage ? { kind: 'rejected', message: formMessage } : null,
+          );
+        } else {
+          setSaveError({ kind: 'rejected' });
+        }
+        return;
+      }
+      if (error?.status === 400 || error?.status === 404) {
+        setSaveError({ kind: 'rejected' });
+        return;
+      }
+      if (error?.status === 403 && error?.code === 'FORBIDDEN') {
+        setSaveError({ kind: 'denied' });
+        return;
+      }
+      if (error?.code === 'CSRF_REJECTED' || error?.status === 403) {
+        setSaveError({
+          kind: 'rejected',
+          message:
+            typeof error?.message === 'string' && error.message
+              ? error.message
+              : 'Не вдалося підтвердити запит. Спробуйте ще раз.',
+        });
+        return;
+      }
+      if (error?.beforeDispatch) {
+        setSaveError({ kind: 'preparation' });
+        return;
+      }
+      uncertainRef.current = true;
+      setUncertain(true);
+      setSaveError({ kind: 'uncertain' });
+    } finally {
+      if (generationRef.current === generation) {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    }
   }
 
   return (
@@ -213,6 +406,66 @@ export default function ShiftClosePage() {
         </p>
       )}
 
+      {confirmation && (
+        <div role="status" className={styles.confirmationBlock}>
+          <p>
+            Підтверджено: закрито {formatClosedAt(confirmation.closedAt)} ·{' '}
+            {confirmation.performedBy} · оброблено{' '}
+            {pluralCount(confirmation.processedItemsCount, [
+              'позицію',
+              'позиції',
+              'позицій',
+            ])}{' '}
+            · зіпсовано{' '}
+            {pluralCount(confirmation.spoiledItemsCount, [
+              'позицію',
+              'позиції',
+              'позицій',
+            ])}
+            .
+          </p>
+        </div>
+      )}
+
+      {saveError?.kind === 'denied' && (
+        <div className={styles.statusBlock}>
+          <p role="alert" className={styles.errorText}>
+            Доступ заборонено. У вас немає прав для збереження зміни.
+          </p>
+        </div>
+      )}
+
+      {saveError?.kind === 'preparation' && (
+        <div className={styles.statusBlock}>
+          <p role="alert" className={styles.errorText}>
+            Не вдалося підготувати збереження: дані не надіслано. Спробуйте ще
+            раз.
+          </p>
+        </div>
+      )}
+
+      {saveError?.kind === 'rejected' && (
+        <div className={styles.statusBlock}>
+          <p role="alert" className={styles.errorText}>
+            {saveError.message ??
+              'Не вдалося зберегти зміну. Перевірте введені дані та спробуйте ще раз.'}
+          </p>
+        </div>
+      )}
+
+      {saveError?.kind === 'uncertain' && (
+        <div className={styles.uncertainBlock}>
+          <p role="alert">
+            Збереження не підтверджено. Можливо, зміну вже збережено. Повторне
+            надсилання заблоковано. Перевірте розділ{' '}
+            <Link to="/stock" className={styles.stockLink}>
+              «Склад»
+            </Link>{' '}
+            та історію рухів товару.
+          </p>
+        </div>
+      )}
+
       <form noValidate onSubmit={handleSubmit} className={styles.form}>
         {ready && (
           <>
@@ -230,6 +483,19 @@ export default function ShiftClosePage() {
                 const usedInvalid = row.used.present && !row.used.valid;
                 const spoiledInvalid =
                   row.spoiled.present && !row.spoiled.valid;
+                const usedServerError =
+                  serverFieldErrors[`${row.productId}:used`];
+                const spoiledServerError =
+                  serverFieldErrors[`${row.productId}:spoiled`];
+                const usedErrorText = usedInvalid
+                  ? 'Введіть число не менше нуля.'
+                  : usedServerError;
+                const spoiledErrorText = spoiledInvalid
+                  ? 'Введіть число не менше нуля.'
+                  : spoiledServerError;
+                const usedAriaInvalid = usedInvalid || Boolean(usedServerError);
+                const spoiledAriaInvalid =
+                  spoiledInvalid || Boolean(spoiledServerError);
                 return (
                   <li key={String(row.productId)} className={styles.row}>
                     <div className={styles.productInfo}>
@@ -258,17 +524,19 @@ export default function ShiftClosePage() {
                             event.target.value,
                           )
                         }
-                        disabled={formDisabled}
-                        aria-invalid={usedInvalid ? true : undefined}
-                        aria-describedby={usedInvalid ? usedErrorId : undefined}
+                        disabled={inputsDisabled}
+                        aria-invalid={usedAriaInvalid ? true : undefined}
+                        aria-describedby={
+                          usedAriaInvalid ? usedErrorId : undefined
+                        }
                       />
-                      {usedInvalid && (
+                      {usedErrorText && (
                         <p
                           id={usedErrorId}
                           role="alert"
                           className={styles.errorText}
                         >
-                          Введіть число не менше нуля.
+                          {usedErrorText}
                         </p>
                       )}
                     </div>
@@ -294,19 +562,19 @@ export default function ShiftClosePage() {
                             event.target.value,
                           )
                         }
-                        disabled={formDisabled}
-                        aria-invalid={spoiledInvalid ? true : undefined}
+                        disabled={inputsDisabled}
+                        aria-invalid={spoiledAriaInvalid ? true : undefined}
                         aria-describedby={
-                          spoiledInvalid ? spoiledErrorId : undefined
+                          spoiledAriaInvalid ? spoiledErrorId : undefined
                         }
                       />
-                      {spoiledInvalid && (
+                      {spoiledErrorText && (
                         <p
                           id={spoiledErrorId}
                           role="alert"
                           className={styles.errorText}
                         >
-                          Введіть число не менше нуля.
+                          {spoiledErrorText}
                         </p>
                       )}
                     </div>
@@ -319,6 +587,12 @@ export default function ShiftClosePage() {
               {pluralCount(spoiledCount, ['позицію', 'позиції', 'позицій'])}
             </p>
           </>
+        )}
+
+        {submitting && (
+          <p role="status" className={styles.progressMessage}>
+            Збереження…
+          </p>
         )}
 
         <button

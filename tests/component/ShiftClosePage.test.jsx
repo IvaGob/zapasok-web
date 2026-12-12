@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '../../src/api/client.js';
@@ -231,20 +237,41 @@ test('treats blank as absent, counts explicit zero as filled, and accepts comma 
   ).toBeTruthy();
 });
 
-test('enables save only for a valid non-empty draft and sends nothing in T003', async () => {
-  const { requestFn } = await renderReady();
+test('requires a valid non-empty draft before saving and confirms the shift', async () => {
+  const requestFn = vi.fn(async (...args) => {
+    const [input] = args;
+    const url = typeof input === 'string' ? input : input?.url;
+    if (String(url).includes('/api/shift-close')) {
+      return {
+        closedAt: '2026-12-12T16:05:00Z',
+        performedBy: 'iryna.shift',
+        processedItemsCount: 1,
+        spoiledItemsCount: 0,
+      };
+    }
+    return globalThis.structuredClone(productList);
+  });
+  renderShift(requestFn);
+  expect(
+    await screen.findByLabelText('Молоко пастеризоване 2,5% — використано'),
+  ).toBeTruthy();
   submitForm();
   expect(requestFn).toHaveBeenCalledTimes(1);
 
   setField('Молоко пастеризоване 2,5% — використано', '0');
   expect(saveButton().disabled).toBe(false);
   submitForm();
-  expect(requestFn).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText(/Підтверджено:/)).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      requestFn.mock.calls.filter(([url]) =>
+        String(url).includes('/api/shift-close'),
+      ),
+    ).toHaveLength(1),
+  );
   expect(
-    requestFn.mock.calls.every(
-      ([url]) => !String(url).includes('/api/shift-close'),
-    ),
-  ).toBe(true);
+    screen.getByLabelText('Молоко пастеризоване 2,5% — використано').value,
+  ).toBe('');
 });
 
 test('links invalid populated fields to Ukrainian errors and blocks submit', async () => {

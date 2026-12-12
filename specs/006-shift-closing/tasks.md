@@ -27,7 +27,7 @@ Follow the [research](research.md) and [contract references](contracts/README.md
 
 ## Phase 4 · US2 Correct errors safely (P1)
 
-- [ ] T004 [US2] Connect Зберегти зміну in `src/pages/ShiftClosePage.jsx` to T001 and implement the [save outcomes](data-model.md) for US1 and US2.
+- [x] T004 [US2] Connect Зберегти зміну in `src/pages/ShiftClosePage.jsx` to T001 and implement the [save outcomes](data-model.md) for US1 and US2.
   - Prerequisites — T003.
   - Lock before proof acquisition through settlement. Freeze ordered [data-model.md](data-model.md) `Submission.items` and map indexed errors to submitted product IDs across omitted rows. Explain combined excess, show unindexed errors at form level and preserve correctable entries. Ignore stale session results.
   - In `tests/component/ShiftSave.test.jsx` prove rapid activation yields one POST, proof failure yields none, rejection allows explicit correction and only confirmed success retires the draft. A failed refresh retries only the read. After lost or ambiguous responses warn, link to Stock/history and block immediate replay.

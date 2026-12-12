@@ -45,3 +45,17 @@ Evidence: `.sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T00
 - .sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2/check-02-lint.log: npm run lint -> clean
 - .sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2/check-03-format.log: npm run format:check -> All matched files use Prettier code style
 - .sdd/logs/006-shift-closing/runs/2fa26cb9d352481aadfb98f8e5bb8536/T003/attempt-2/evidence-summary.txt
+
+## T004 — 2026-12-12T17:02:49+00:00
+
+Developer: Connected Зберегти зміну to T001 shift endpoint with lock before proof, frozen ordered items, indexed 422 mapping across omitted rows with combined excess explanation, form-level unindexed errors, preservation until confirmed success, read-only refresh retry, uncertain handling blocking replay with Stock/history guidance, and stale-session ignoring. Fixed CSRF-retry test assertion and formatted touched files.
+
+Reviewer: Save is wired to T001 with synchronous lock before proof, frozen ordered items, product-ID indexed 422 mapping across omitted rows with combined-excess explanation, form-level unindexed errors, draft preserved until confirmed success, read-only refresh retry, uncertain outcomes blocking replay, and stale-session results ignored. Independent verification passed; note movement history is directed via text with a link to /stock (no standalone history route exists; history is shown on product detail).
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T004/attempt-1` (local logs)
+
+- .sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T004/attempt-1/shift-save-test.log (Vitest 2 files, 18 passed)
+- .sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T004/attempt-1/lint.log (ESLint exit 0)
+- .sdd/logs/006-shift-closing/runs/519ae7ac795b4d0e86790f62315b52b1/T004/attempt-1/prettier.log (Prettier check exit 0 after write)
