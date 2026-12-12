@@ -126,18 +126,21 @@ function isUriReference(value) {
   }
 }
 
-export function mapAuthError(status, problem, retryAfter, recoveryRequest) {
-  const candidate = problem?.code;
+function hasValidRetry(problem) {
   const retry = problem?.retry;
-  const hasValidRetry =
+  return (
     retry !== null &&
     typeof retry === 'object' &&
     !Array.isArray(retry) &&
     Object.hasOwn(retry, 'retryAfterSeconds') &&
     Object.keys(retry).length === 1 &&
-    positiveSeconds(retry.retryAfterSeconds) !== undefined;
-  const bodySeconds = hasValidRetry ? retry.retryAfterSeconds : undefined;
-  const recognized =
+    positiveSeconds(retry.retryAfterSeconds) !== undefined
+  );
+}
+
+export function isRecognizedAuthProblem(status, problem) {
+  const candidate = problem?.code;
+  return (
     typeof candidate === 'string' &&
     Object.hasOwn(problems, candidate) &&
     problems[candidate][0] === status &&
@@ -147,7 +150,17 @@ export function mapAuthError(status, problem, retryAfter, recoveryRequest) {
     (!Object.hasOwn(problem, 'detail') || typeof problem.detail === 'string') &&
     (!Object.hasOwn(problem, 'fieldErrors') ||
       hasValidFieldErrorShape(problem.fieldErrors)) &&
-    ((status !== 429 && !Object.hasOwn(problem, 'retry')) || hasValidRetry);
+    ((status !== 429 && !Object.hasOwn(problem, 'retry')) ||
+      hasValidRetry(problem))
+  );
+}
+
+export function mapAuthError(status, problem, retryAfter, recoveryRequest) {
+  const candidate = problem?.code;
+  const bodySeconds = hasValidRetry(problem)
+    ? problem.retry.retryAfterSeconds
+    : undefined;
+  const recognized = isRecognizedAuthProblem(status, problem);
 
   const fieldErrors =
     recognized && candidate === 'VALIDATION_FAILED'

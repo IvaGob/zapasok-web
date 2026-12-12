@@ -10,14 +10,20 @@ const authCsrfPaths = new Set([
   '/api/auth/recovery/reset',
 ]);
 
-function isAuthTarget(url) {
+function targetPath(url) {
   const target = url instanceof globalThis.Request ? url.url : url;
-  const path = globalThis.URL.parse(
+  return globalThis.URL.parse(
     target,
     globalThis.location?.href ?? 'http://localhost/',
   )?.pathname;
-  return path?.startsWith('/api/auth/');
 }
+
+function isAuthTarget(url) {
+  return targetPath(url)?.startsWith('/api/auth/');
+}
+
+// Opt-in protected writes are limited to this exact method and endpoint.
+const protectedWritePath = '/api/receipts';
 
 export class ApiError extends Error {
   constructor(
@@ -58,6 +64,8 @@ export function createApiClient({
       decodeSuccess,
       decodeProblem,
       mapFieldErrors,
+      mapProblem: mapProblemOption,
+      protectedWrite,
       unauthorizedContext,
       recoveryRequest,
     } = {},
@@ -67,7 +75,27 @@ export function createApiClient({
     headers.delete(csrfHeader);
 
     const requestOptions = { ...options, headers, credentials: 'include' };
-    if (isAuthTarget(url)) {
+    // Fetch inherits a Request's signal unless init supplies a signal or null.
+    const signal =
+      requestOptions.signal === undefined && url instanceof globalThis.Request
+        ? url.signal
+        : requestOptions.signal;
+    signal?.throwIfAborted();
+
+    let usedProofToken;
+    const isProtectedWrite =
+      protectedWrite === true &&
+      requestOptions.method?.toUpperCase() === 'POST' &&
+      targetPath(url) === protectedWritePath &&
+      !isAuthTarget(url);
+    if (isProtectedWrite) {
+      // Acquire same-session proof before dispatch. A proof failure or abort
+      // rejects here, so the POST is never sent; the mutation is never retried.
+      authEndpoints ??= bindAuthEndpoints(send);
+      usedProofToken = (await authEndpoints.acquireCsrfToken({ signal })).token;
+      signal?.throwIfAborted();
+      headers.set(csrfHeader, usedProofToken);
+    } else if (isAuthTarget(url)) {
       if (
         requestOptions.method === 'POST' &&
         authCsrfPaths.has(url) &&
@@ -79,13 +107,6 @@ export function createApiClient({
       const token = getCsrfToken?.();
       if (token) headers.set(csrfHeader, token);
     }
-
-    // Fetch inherits a Request's signal unless init supplies a signal or null.
-    const signal =
-      requestOptions.signal === undefined && url instanceof globalThis.Request
-        ? url.signal
-        : requestOptions.signal;
-    signal?.throwIfAborted();
     let response;
     try {
       response = await fetchImpl(url, requestOptions);
@@ -122,13 +143,20 @@ export function createApiClient({
         mediaType === 'application/json');
 
     let payload;
-    const mapProblem = (body) =>
-      mapAuthError(
-        status,
-        body,
-        response.headers?.get('Retry-After'),
-        recoveryRequest,
-      );
+    const mapProblem = mapProblemOption
+      ? (body) =>
+          mapProblemOption(body, {
+            status,
+            retryAfter: response.headers?.get('Retry-After'),
+            recoveryRequest,
+          })
+      : (body) =>
+          mapAuthError(
+            status,
+            body,
+            response.headers?.get('Retry-After'),
+            recoveryRequest,
+          );
     let metadata;
     let fieldErrors;
     try {
@@ -183,6 +211,10 @@ export function createApiClient({
     signal?.throwIfAborted();
     if (!response.ok) {
       metadata ??= mapProblem();
+      if (metadata.code === 'CSRF_REJECTED' && usedProofToken !== undefined) {
+        // Discard only the rejected proof for a future explicit action.
+        authEndpoints?.discardCsrfToken(usedProofToken);
+      }
       throw new ApiError('http', metadata.message, {
         ...metadata,
         status,

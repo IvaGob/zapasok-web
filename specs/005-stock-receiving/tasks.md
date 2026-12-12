@@ -6,7 +6,7 @@ Use the [spec](spec.md), [plan](plan.md), [research](research.md) and [contracts
 
 **Maintainer decision · 2026-12-12** — The maintainer approved the specification, plan, five tasks and [provisional API contract](../../docs/api/receipt.openapi.yaml) for mock-first MVP development with MSW. Backend agreement remains pending and is mandatory before live integration.
 
-- [ ] T001 Add reusable protected write support in `src/api/client.js` and bind POST /api/receipts in `src/api/receiptEndpoints.js`.
+- [x] T001 Add reusable protected write support in `src/api/client.js` and bind POST /api/receipts in `src/api/receiptEndpoints.js`.
   - Prerequisites — Maintainer approval for mock-first implementation as described above.
   - Use AuthProvider’s protectedRequest in both modes. Opt in only the intended method and relative endpoint. Acquire same-session proof internally, include credentials, reject redirects and respect cancellation and session changes. Preserve auth and 401 behavior. Discard rejected proof for a future explicit action. Never retry the mutation.
   - Start with contract tests in `tests/unit/receiptEndpoints.test.js` for headers, proof failure before dispatch, matching 201, malformed confirmation, 401/403 and 422. Decode receipt field codes without relaxing auth filtering. Validate [data-model.md](data-model.md) fields `Confirmation.productId`, `Confirmation.batchId`, `Confirmation.movementId`, `Confirmation.newStock`, `Confirmation.daysRemaining` and `Confirmation.status` against the linked response.
