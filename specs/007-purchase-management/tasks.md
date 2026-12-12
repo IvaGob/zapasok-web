@@ -19,7 +19,7 @@
 
 ## Phase 3 · US1 Review recommendations securely (P1)
 
-- [ ] T003 [US1] Replace only the /purchase placeholder under RequireOwner in `src/routing/AppRouter.jsx` with `src/pages/PurchasePage.jsx` and `src/pages/PurchasePage.module.css`.
+- [x] T003 [US1] Replace only the /purchase placeholder under RequireOwner in `src/routing/AppRouter.jsx` with `src/pages/PurchasePage.jsx` and `src/pages/PurchasePage.module.css`.
   - Prerequisites — T002.
   - Reuse Today navigation, shell and tokens. Follow d03/m07 in Ukrainian. Show supplied generation time, desktop totals and explanation, ordered supplier contacts, delivery days, exact quantities, localized units and textual urgency. Never recalculate recommendations.
   - In `tests/component/PurchasePage.test.jsx` verify multiple groups, fractional amounts, both redirects without purchase requests, loading, empty, invalid plan and manual retry. Abort on identity change or unmount, ignore stale results, clear restricted content on denial and retain central 401 behavior.

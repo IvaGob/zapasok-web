@@ -29,3 +29,17 @@ Evidence: `.sdd/logs/007-purchase-management/runs/6037cd3eed9145cd9001161ccc2c30
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/007-purchase-management/runs/6037cd3eed9145cd9001161ccc2c30cb/T002/attempt-1/purchaseHandlers-eslint.log (empty output, exit 0)
 - npx eslint src/api/mocks/purchaseHandlers.js src/api/mocks/browser.js src/api/mocks/sessionFixture.js tests/unit/purchaseHandlers.test.js — exit 0
 - npx prettier --check on the four changed files — all matched files use Prettier code style
+
+## T003 — 2026-12-12T21:01:42+00:00
+
+Developer: Replaced only the /purchase placeholder under RequireOwner with PurchasePage (d03/m07, Ukrainian): supplied generation time, desktop-only totals, quantity explanation, ordered supplier contacts, delivery days, exact localized quantities and textual urgency, without recalculating recommendations. Page aborts on unmount/identity change, ignores stale results, clears restricted content on denial, and retains central 401 handling. Action buttons (copy/export/print) intentionally omitted as T004/T005 scope. Fixed an ESLint react-hooks/set-state-in-effect error by moving the loading reset to a render-phase state adjustment keyed by identity+attempt.
+
+Reviewer: Route replacement under RequireOwner, Ukrainian d03/m07 rendering with supplied generation time/totals/explanation, preserved supplier order/contacts/delivery days/exact quantities/localized units/textual urgency without recalculation, and abort/stale/denial/401 handling are supported by the diff and 12 component tests; copy/CSV/print controls are correctly deferred to T004/T005.
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/007-purchase-management/runs/4ba27ed8da50460f875a51a66fa166dc/T003/attempt-1` (local logs)
+
+- .sdd/logs/007-purchase-management/runs/4ba27ed8da50460f875a51a66fa166dc/T003/attempt-1/checks.log — eslint_exit=0, prettier_exit=0, vitest_exit=0 (2 files, 54 tests passed: PurchasePage.test.jsx + AppRouter.test.jsx)
+- .sdd/logs/007-purchase-management/runs/4ba27ed8da50460f875a51a66fa166dc/T003/attempt-1/vitest-focused.log — focused vitest run, 54 passed
+- git diff src/routing/AppRouter.jsx — only /purchase placeholder replaced under RequireOwner; other owner placeholders untouched
