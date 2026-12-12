@@ -26,7 +26,7 @@
 
 ## Phase 4 · US2 Copy, export and print (P1)
 
-- [ ] T004 [US2] Add accessible native actions to `src/pages/PurchasePage.jsx` and `src/pages/PurchasePage.module.css` with tests in `tests/component/PurchaseActions.test.jsx`.
+- [x] T004 [US2] Add accessible native actions to `src/pages/PurchasePage.jsx` and `src/pages/PurchasePage.module.css` with tests in `tests/component/PurchaseActions.test.jsx`.
   - Prerequisites — T003.
   - Test per-card copy, first and changed desktop selection with read-only preview, and mobile copy-all in order with supplier labels and blank lines. Preserve exact messages and line breaks. Confirm clipboard success only after resolution.
   - Download only validated T001 bytes with a safe filename and revoke the object URL. Prevent repeated pending actions, abort on access loss and recheck the current Owner session before download. Test denied, invalid and stale exports, ignored late feedback and retryable copy/download failures. Print all displayed groups on desktop with controls and navigation hidden.

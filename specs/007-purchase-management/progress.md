@@ -43,3 +43,21 @@ Evidence: `.sdd/logs/007-purchase-management/runs/4ba27ed8da50460f875a51a66fa166
 - .sdd/logs/007-purchase-management/runs/4ba27ed8da50460f875a51a66fa166dc/T003/attempt-1/checks.log — eslint_exit=0, prettier_exit=0, vitest_exit=0 (2 files, 54 tests passed: PurchasePage.test.jsx + AppRouter.test.jsx)
 - .sdd/logs/007-purchase-management/runs/4ba27ed8da50460f875a51a66fa166dc/T003/attempt-1/vitest-focused.log — focused vitest run, 54 passed
 - git diff src/routing/AppRouter.jsx — only /purchase placeholder replaced under RequireOwner; other owner placeholders untouched
+
+## T004 — 2026-12-12T21:16:49+00:00
+
+Developer: Preserved valid attempt-1 purchase actions (per-card copy, desktop preview, mobile copy-all, validated CSV download, pending/stale guards) and fixed the sole review defect: removed ineffective :global(.layout) from print CSS and reset AppLayout ancestors via markup-matching selectors (#root>div, div:has(>main>.page), main:has(>.page), html/body/#root) with display:block, grid-template:none, block-size/height:auto and overflow:visible, keeping controls/navigation hidden and all groups printable. Strengthened print test to assert absence of :global(.layout) and verify per-rule effective declarations against real AppLayout markup/CSS. Did not edit tasks/progress/controller files.
+
+Reviewer: T004 acceptance criteria are supported by the evidence. Copy actions (per-card, desktop preview selection, mobile copy-all in plan order with supplier labels and blank lines) preserve exact messages and confirm success only after clipboard resolution; pending actions are disabled, stale/late feedback is suppressed, and access loss aborts pending work. CSV download uses only validated T001 bytes with a safe dated filename, owner-session recheck before and after the request, anchor click and object-URL revocation; denied, invalid and stale exports never download and failures are retryable. The ineffective :global(.layout) print selector from attempt-1 is removed and replaced with markup-matching ancestor resets verified in the built CSS, hiding page controls and shell navigation while keeping all displayed groups printable. Informational note: the print test inspects source CSS rather than a rendered print layout, but the built-CSS check above confirms the effective rules; scope is limited to the three task files with all independent gates (tests, lint, format, build) passing.
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b54d/T004/attempt-2` (local logs)
+
+- .sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b54d/T004/attempt-2/focused-tests.log (vitest_exit=0, 2 files, 28 tests passed: PurchaseActions + PurchasePage)
+- .sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b54d/T004/attempt-2/eslint.log (eslint_exit=0)
+- .sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b54d/T004/attempt-2/prettier-check.log (prettier_exit=0)
+- .sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b54d/T004/attempt-2/build.log (build_exit=0, vite build passed)
+- .sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b54d/T004/attempt-2/print-css-probe.log (built CSS contains #root>div grid-template:none and main:has(>.page) overflow:visible; no :global(.layout) in source)
+- src/pages/PurchasePage.module.css (@media print ancestor reset rules)
+- tests/component/PurchaseActions.test.jsx (print CSS effective-rules test, 16 tests in file)
