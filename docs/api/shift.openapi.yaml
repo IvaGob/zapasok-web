@@ -1,0 +1,148 @@
+openapi: 3.1.0
+info:
+  title: zapasOk Shift Closing
+  version: 0.1.0
+  description: Provisional for mock development. Backend agreement pending.
+paths:
+  /api/shift-close:
+    post:
+      operationId: closeShift
+      summary: Close a shift for active products in one transaction
+      description: Employee or Owner only. Use the current session's CSRF proof. No path or query parameters. Never retry automatically.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftCloseRq'
+      responses:
+        '200':
+          description: All entries processed. Counts cover submitted rows and rows with positive spoilage. Usage precedes spoilage in FEFO allocation. No idempotency guarantee.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftCloseRs'
+        '400':
+          description: BAD_REQUEST for malformed JSON or invalid types.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Missing or expired session (SESSION_REQUIRED).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: FORBIDDEN or CSRF_REJECTED.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Active product unavailable (currently BAD_REQUEST). No row index guaranteed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '415':
+          description: UNSUPPORTED_MEDIA_TYPE from global request handling.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: VALIDATION_FAILED rejects the whole shift. Combined excess is reported against the used quantity, including when spoilage contributes.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                type: about:blank
+                title: Validation failed
+                status: 422
+                code: VALIDATION_FAILED
+                fieldErrors:
+                  'items[1].usedQuantity': [INVALID_FORMAT]
+        '500':
+          description: Server failure. Treat the save outcome as uncertain.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  securitySchemes:
+    SessionCookie:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/SessionCookie
+    CsrfHeader:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/CsrfHeader
+  schemas:
+    ShiftCloseItemRq:
+      type: object
+      required:
+        - productId
+        - usedQuantity
+        - spoiledQuantity
+      properties:
+        productId:
+          type: integer
+          format: int64
+          minimum: 1
+        usedQuantity:
+          type: number
+          minimum: 0
+        spoiledQuantity:
+          type: number
+          minimum: 0
+    ShiftCloseRq:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ShiftCloseItemRq'
+    ShiftCloseRs:
+      type: object
+      required:
+        - closedAt
+        - performedBy
+        - processedItemsCount
+        - spoiledItemsCount
+      properties:
+        closedAt:
+          type: string
+          format: date-time
+        performedBy:
+          type: string
+        processedItemsCount:
+          type: integer
+        spoiledItemsCount:
+          type: integer
+    ApiError:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+        fieldErrors:
+          type: object
+          description: Keys include items and zero-based items[i].productId, items[i].usedQuantity or items[i].spoiledQuantity. Values include REQUIRED and INVALID_FORMAT.
+          additionalProperties:
+            type: array
+            items:
+              type: string
