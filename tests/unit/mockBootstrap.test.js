@@ -34,6 +34,8 @@ describe('browser mock bootstrap', () => {
       'GET /api/products/:id',
       'POST /api/receipts',
       'POST /api/shift-close',
+      'GET /api/purchase',
+      'GET /api/purchase/csv',
     ]);
     expect(start).toHaveBeenLastCalledWith({
       onUnhandledRequest: 'bypass',

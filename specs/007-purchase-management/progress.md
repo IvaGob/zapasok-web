@@ -61,3 +61,22 @@ Evidence: `.sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b5
 - .sdd/logs/007-purchase-management/runs/6dc00543f72c441287bfa54c27b6b54d/T004/attempt-2/print-css-probe.log (built CSS contains #root>div grid-template:none and main:has(>.page) overflow:visible; no :global(.layout) in source)
 - src/pages/PurchasePage.module.css (@media print ancestor reset rules)
 - tests/component/PurchaseActions.test.jsx (print CSS effective-rules test, 16 tests in file)
+
+## T005 — 2026-12-12T21:44:07+00:00
+
+Developer: Root cause: PurchasePage on /purchase adds 5 mobile-tabbable elements (3 supplier copy buttons + Скопіювати все + CSV), which broke fixed Tab/Shift+Tab counts in the routing-shell mobile keyboard-flow test (BottomNav 'Сьогодні' never got focus). Repair kept existing assertions intact by switching the mobile flow to bounded Tab/Shift+Tab loops that stop at the real targets (Сьогодні, then Адмінка) via a small isFocusedByKeyboard helper (Playwright 1.65.1 Locator has no isFocused()). T005's purchase.spec.js exercises sign-in → Today → purchase, failed-load recovery in one retry (fetch interceptor: first /api/purchase answered 503, count 1→2), urgency inspection, copy/download/print, copy-failure leaving the list usable, Employee denial (no purchase requests), session-loss preventing the pending CSV download, and mobile copy-all. Prior mockBootstrap handler-list fix preserved. Ralph owns final npm run verify, tasks.md/progress.md bookkeeping, and commits; none were touched.
+
+Reviewer: Independent read-only review: purchase.spec.js covers sign-in to Today to purchase, urgency, preview/per-card copy, exact CSV download, print hiding chrome, one-retry recovery without reload, copy-failure keeping list usable, Employee denial with zero purchase requests, session-loss aborting pending CSV, and mobile copy-all. Routing-shell bounded-tab repair and mockBootstrap handler-list fix preserve assertions and are justified by prior task changes. Scope limited to 3 test files; no src, tasks/progress, baselines or commits. Full verify evidence passes (lint/format clean, unit 986, e2e 206, visual 14). No weakened gates found.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/007-purchase-management/runs/23502e8844fd41db97530169509a7679/T005/attempt-3` (local logs)
+
+- npx playwright test --project=dev tests/e2e/purchase.spec.js → 5 passed, EXIT:0 (/tmp/purchase-e2e.log)
+- npx playwright test --project=dev tests/e2e/routing-shell.spec.js -g 'mobile size' → 1 passed, EXIT:0 (/tmp/routing-mobile.log)
+- npx playwright test --project=dev tests/e2e/routing-shell.spec.js -g 'desktop size' → 1 passed, EXIT:0 (/tmp/routing-desktop.log)
+- npx vitest run tests/unit/mockBootstrap.test.js → 6 passed
+- npx eslint --max-warnings 0 tests/e2e/purchase.spec.js tests/e2e/routing-shell.spec.js tests/unit/mockBootstrap.test.js → clean
+- npx prettier --check tests/e2e/purchase.spec.js tests/e2e/routing-shell.spec.js tests/unit/mockBootstrap.test.js → all formatted
+- Attempt history: attempt-1/check-01.log (mockBootstrap handler count failure, fixed); attempt-2/check-01.log (routing-shell mobile toBeFocused failure, fixed)
+- git status --porcelain → only M tests/e2e/routing-shell.spec.js, M tests/unit/mockBootstrap.test.js, ?? tests/e2e/purchase.spec.js; no commits, no tasks.md/progress.md edits

@@ -33,7 +33,7 @@
 
 ## Phase 5 · US3 Recover from interruptions (P2)
 
-- [ ] T005 [US3] Exercise the integrated Owner journey and recovery in `tests/e2e/purchase.spec.js` using existing isolated Playwright fixtures.
+- [x] T005 [US3] Exercise the integrated Owner journey and recovery in `tests/e2e/purchase.spec.js` using existing isolated Playwright fixtures.
   - Prerequisites — T004.
   - Sign in, follow Today, recover from a failed load in one retry, inspect urgency, copy and download. Verify an action failure leaves the list usable, Employee access is denied and session loss prevents a pending download. Check desktop print layout and mobile copy-all.
 

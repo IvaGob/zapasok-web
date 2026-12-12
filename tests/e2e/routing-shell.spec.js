@@ -126,6 +126,10 @@ for (const [name, viewport] of Object.entries(viewports)) {
   test(`renders guarded and public views at ${name} size @dev-only`, async ({
     page,
   }, testInfo) => {
+    const isFocusedByKeyboard = async (locator) => {
+      const handle = await locator.elementHandle();
+      return handle.evaluate((element) => document.activeElement === element);
+    };
     await page.setViewportSize(viewport);
     const { employeeUrl, ownerUrl } = testInfo.project.metadata;
     const resetPath = '/reset-password?token=fixture';
@@ -249,9 +253,25 @@ for (const [name, viewport] of Object.entries(viewports)) {
       await expect(
         page.getByRole('button', { name: /Вийти|Виходимо/ }),
       ).toBeFocused();
+      // The purchase page contributes its own focusable actions between
+      // the shell header and the bottom navigation, so tab forward to
+      // the first destination instead of assuming a fixed tab count.
+      const homeLink = nav.getByRole('link', { name: 'Сьогодні' });
+      for (
+        let step = 0;
+        step < 20 && !(await isFocusedByKeyboard(homeLink));
+        step += 1
+      ) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(homeLink).toBeFocused();
     }
+    let firstDestination = true;
     for (const [label, path] of destinations) {
-      await page.keyboard.press('Tab');
+      if (!(name === 'mobile' && firstDestination)) {
+        await page.keyboard.press('Tab');
+      }
+      firstDestination = false;
       const link = nav.getByRole('link', { name: label });
       await expect(link).toBeFocused();
       await expect(link).toHaveCSS('outline-style', 'solid');
@@ -260,8 +280,11 @@ for (const [name, viewport] of Object.entries(viewports)) {
     if (name === 'mobile') {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/purchase$/);
-      await page.keyboard.press('Shift+Tab');
-      for (let step = 0; step < 5; step += 1) {
+      for (
+        let step = 0;
+        step < 30 && !(await isFocusedByKeyboard(adminButton));
+        step += 1
+      ) {
         await page.keyboard.press('Shift+Tab');
       }
       await expect(adminButton).toBeFocused();
