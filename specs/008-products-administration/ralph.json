@@ -1,0 +1,144 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": [
+      "lint",
+      "format"
+    ],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "format": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "catalog": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/component/ProductsAdminPage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx",
+          "tests/component/StockSearch.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/stockEndpoints.test.js",
+          "tests/component/ProductsAdminPage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx",
+          "tests/component/StockSearch.test.jsx"
+        ]
+      },
+      "writes": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/productAdmin.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/sessionFixture.test.js",
+          "tests/component/ProductsAdminPage.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/productAdmin.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/sessionFixture.test.js",
+          "tests/component/ProductsAdminPage.test.jsx"
+        ]
+      },
+      "creation": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/purchaseHandlers.test.js",
+          "tests/component/ReceivePage.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/purchaseHandlers.test.js",
+          "tests/component/ReceivePage.test.jsx"
+        ]
+      },
+      "inventory": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/shiftHandlers.test.js",
+          "tests/unit/purchaseHandlers.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/ShiftClosePage.test.jsx",
+          "tests/component/TodayPage.test.jsx",
+          "tests/component/PurchasePage.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/shiftHandlers.test.js",
+          "tests/unit/purchaseHandlers.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/ShiftClosePage.test.jsx",
+          "tests/component/TodayPage.test.jsx",
+          "tests/component/PurchasePage.test.jsx"
+        ]
+      }
+    },
+    "task_checks": {
+      "T001": [
+        "catalog"
+      ],
+      "T002": [
+        "writes",
+        "creation"
+      ],
+      "T003": [
+        "writes",
+        "inventory",
+        "build"
+      ],
+      "T004": [
+        "writes",
+        "inventory",
+        "build"
+      ]
+    }
+  },
+  "images": {
+    "default": [
+      "docs/design/screens/00_styli_ta_komponenty 1.png",
+      "docs/design/screens/d02_sklad 1.png",
+      "docs/design/screens/m03_sklad 1.png"
+    ]
+  }
+}

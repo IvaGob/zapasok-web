@@ -141,7 +141,7 @@ function sendRequest() {
 
 test('repeated 401s across the login redirect clear the session and leave login usable', async () => {
   const lateResponse = Promise.withResolvers();
-  const fetchImpl = await renderRoute('/products', 401);
+  const fetchImpl = await renderRoute('/suppliers', 401);
   fetchImpl.mockImplementationOnce(() => lateResponse.promise);
   sendRequest();
   sendRequest();
@@ -206,7 +206,10 @@ test('repeated public 401s keep the current route usable and preserve the sessio
   // own requests, so the probe exercised '/receive' instead. T003
   // (005-stock-receiving) replaced the '/receive' placeholder with
   // ReceivePage, which owns its own requests, so the probe now
-  // exercises '/shift' instead.
+  // exercises '/shift' instead. T001 (008-products-administration)
+  // replaced the '/products' placeholder with ProductsAdminPage, which
+  // owns its own requests, so the remaining probes now exercise
+  // '/suppliers' instead.
   const fetchImpl = await renderRoute('/reset-password/done', 401);
   sendRequest();
   await screen.findByText('401');
@@ -240,18 +243,18 @@ function showPage(persisted) {
 }
 
 test('normal Back and non-persisted pageshow keep the current session', async () => {
-  const fetchImpl = await renderRoute('/products', 401);
+  const fetchImpl = await renderRoute('/suppliers', 401);
   fireEvent.click(screen.getByRole('link', { name: 'Open public route' }));
   await screen.findByRole('heading', { name: 'Відновлення пароля' });
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  await screen.findByRole('heading', { name: 'Продукти' });
+  await screen.findByRole('heading', { name: 'Постачальники' });
   showPage(false);
-  expect(screen.getByRole('heading', { name: 'Продукти' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Постачальники' })).toBeTruthy();
   expect(fetchImpl).not.toHaveBeenCalled();
 });
 
 test('a public page restored from bfcache revalidates before Back opens a protected route', async () => {
-  const fetchImpl = await renderRoute('/products', 401);
+  const fetchImpl = await renderRoute('/suppliers', 401);
   const restored = Promise.withResolvers();
   fetchImpl.mockReturnValueOnce(restored.promise);
   fireEvent.click(screen.getByRole('link', { name: 'Open public route' }));
@@ -262,8 +265,8 @@ test('a public page restored from bfcache revalidates before Back opens a protec
     screen.getByRole('heading', { name: 'Відновлення пароля' }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(screen.getByLabelText('Route').textContent).toBe('/products');
-  expect(screen.queryByRole('heading', { name: 'Продукти' })).toBeNull();
+  expect(screen.getByLabelText('Route').textContent).toBe('/suppliers');
+  expect(screen.queryByRole('heading', { name: 'Постачальники' })).toBeNull();
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
     discoveryPath,

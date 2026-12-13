@@ -109,7 +109,7 @@ function isOptionalNullableShelfLife(value) {
   return value === null || (Number.isSafeInteger(value) && value >= 0);
 }
 
-function validateProductSummary(item) {
+export function validateProductSummary(item) {
   requireContract(
     hasOnlyFields(
       item,

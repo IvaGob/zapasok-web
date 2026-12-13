@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { mockAuthProblem, sessionCookieName } from './authHandlers.js';
 import {
+  isArchivedProduct,
   populatedProducts,
   productDetails,
   suppliersById,
@@ -46,13 +47,32 @@ function seedCounters(details) {
   return { nextBatchId, nextMovementId };
 }
 
+export const seededSuppliers = Object.values(suppliersById)
+  .map((supplier) => ({
+    id: supplier.id,
+    name: supplier.name,
+    phone: `+38044201000${supplier.id}`,
+    deliveryDays: supplier.deliveryDays,
+    deliveryNote: null,
+  }))
+  .sort((a, b) => a.id - b.id);
+
+export function mockSuppliers(inventory) {
+  if (Array.isArray(inventory?.suppliers)) return inventory.suppliers;
+  return globalThis.structuredClone(seededSuppliers);
+}
+
 export function createMockInventory() {
   const inventory = {
     products: globalThis.structuredClone(populatedProducts),
     details: globalThis.structuredClone(productDetails),
     today: globalThis.structuredClone(populatedToday),
+    suppliers: globalThis.structuredClone(seededSuppliers),
+    archivedProductIds: new Set(),
   };
   Object.assign(inventory, seedCounters(inventory.details));
+  inventory.nextProductId =
+    Math.max(0, ...inventory.products.map((product) => product.id)) + 1;
   return inventory;
 }
 
@@ -276,7 +296,9 @@ export function createReceiptHandlers(
       const product = inventory.products.find(
         (item) => item.id === body.productId,
       );
-      if (!product) return productNotFound();
+      if (!product || isArchivedProduct(inventory, product.id)) {
+        return productNotFound();
+      }
 
       const expiryDate = Object.hasOwn(body, 'expiryDate')
         ? body.expiryDate

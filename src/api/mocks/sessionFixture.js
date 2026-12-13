@@ -74,6 +74,7 @@ export async function createSessionMiddleware(role) {
     { createMockInventory, createReceiptHandlers },
     { createShiftHandlers },
     { createPurchaseHandlers },
+    { createProductAdminHandlers },
   ] = await Promise.all([
     import('node:crypto'),
     import('msw'),
@@ -84,6 +85,7 @@ export async function createSessionMiddleware(role) {
     import('./receiptHandlers.js'),
     import('./shiftHandlers.js'),
     import('./purchaseHandlers.js'),
+    import('./productAdminHandlers.js'),
   ]);
   const partitions = createSessionPartitions(role, createAuthScenario);
 
@@ -169,6 +171,10 @@ export async function createSessionMiddleware(role) {
         origin: fixtureOrigin,
         inventory: partition.inventory,
       }),
+      ...createProductAdminHandlers(partition.scenario, {
+        origin: fixtureOrigin,
+        inventory: partition.inventory,
+      }),
       ...createPurchaseHandlers(partition.scenario, {
         origin: fixtureOrigin,
         inventory: partition.inventory,
@@ -196,7 +202,10 @@ export async function createSessionMiddleware(role) {
       method,
       headers,
       credentials: 'omit',
-      ...(method === 'POST' && { body: incoming, duplex: 'half' }),
+      ...(['POST', 'PUT', 'PATCH'].includes(method) && {
+        body: incoming,
+        duplex: 'half',
+      }),
     });
     const response = await getResponse(partition.handlers, request);
     if (!response) return next();

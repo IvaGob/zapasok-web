@@ -7,7 +7,7 @@ import {
   productNotFound,
   sortBatches,
 } from './receiptHandlers.js';
-import { suppliersById } from './stockHandlers.js';
+import { isArchivedProduct, suppliersById } from './stockHandlers.js';
 
 const jsonHeaders = { 'Cache-Control': 'no-store' };
 const csrfCookieName = '__Host-zapasok-csrf';
@@ -178,7 +178,9 @@ export function createShiftHandlers(
           const product = inventory.products.find(
             (candidate) => candidate.id === item.productId,
           );
-          if (!product) return productNotFound();
+          if (!product || isArchivedProduct(inventory, product.id)) {
+            return productNotFound();
+          }
           productsById.set(item.productId, product);
         }
       }
