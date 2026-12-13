@@ -1,0 +1,195 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": [
+      "lint",
+      "format"
+    ],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "format": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "bootstrap": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/mockBootstrap.test.js"
+        ],
+        "required_files": [
+          "tests/unit/mockBootstrap.test.js"
+        ]
+      },
+      "isolation": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/mock-mode.spec.js",
+          "tests/e2e/production-isolation.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/mock-mode.spec.js",
+          "tests/e2e/production-isolation.spec.js"
+        ]
+      },
+      "session": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/client.http.test.js",
+          "tests/unit/authEndpoints.http.test.js",
+          "tests/component/AuthProvider.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/client.http.test.js",
+          "tests/unit/authEndpoints.http.test.js",
+          "tests/component/AuthProvider.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ]
+      },
+      "authentication": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/login.spec.js",
+          "tests/e2e/sign-out.spec.js",
+          "tests/e2e/auth-recovery.spec.js",
+          "tests/e2e/auth-reset.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/login.spec.js",
+          "tests/e2e/sign-out.spec.js",
+          "tests/e2e/auth-recovery.spec.js",
+          "tests/e2e/auth-reset.spec.js"
+        ]
+      },
+      "inventory": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/todayEndpoints.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/unit/receiptEndpoints.test.js",
+          "tests/unit/shiftEndpoints.test.js",
+          "tests/component/ReceiveSave.test.jsx",
+          "tests/component/ShiftSave.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/todayEndpoints.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/unit/receiptEndpoints.test.js",
+          "tests/unit/shiftEndpoints.test.js",
+          "tests/component/ReceiveSave.test.jsx",
+          "tests/component/ShiftSave.test.jsx"
+        ]
+      },
+      "workflows": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/today-dashboard.spec.js",
+          "tests/e2e/stock.spec.js",
+          "tests/e2e/receiving.spec.js",
+          "tests/e2e/shift.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/today-dashboard.spec.js",
+          "tests/e2e/stock.spec.js",
+          "tests/e2e/receiving.spec.js",
+          "tests/e2e/shift.spec.js"
+        ]
+      },
+      "owner": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/purchaseEndpoints.test.js",
+          "tests/unit/productAdmin.test.js",
+          "tests/unit/supplierAdmin.test.js",
+          "tests/component/PurchaseActions.test.jsx",
+          "tests/component/AppRouter.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/purchaseEndpoints.test.js",
+          "tests/unit/productAdmin.test.js",
+          "tests/unit/supplierAdmin.test.js",
+          "tests/component/PurchaseActions.test.jsx",
+          "tests/component/AppRouter.test.jsx"
+        ]
+      },
+      "administration": {
+        "argv": [
+          "npm",
+          "run",
+          "test:e2e",
+          "--",
+          "tests/e2e/purchase.spec.js",
+          "tests/e2e/products.spec.js",
+          "tests/e2e/suppliers.spec.js"
+        ],
+        "required_files": [
+          "tests/e2e/purchase.spec.js",
+          "tests/e2e/products.spec.js",
+          "tests/e2e/suppliers.spec.js"
+        ]
+      }
+    },
+    "task_checks": {
+      "T001": [
+        "bootstrap",
+        "isolation",
+        "build"
+      ],
+      "T002": [
+        "session",
+        "authentication"
+      ],
+      "T003": [
+        "inventory"
+      ],
+      "T004": [
+        "owner",
+        "workflows",
+        "administration",
+        "build"
+      ]
+    }
+  },
+  "images": {
+    "default": []
+  }
+}
