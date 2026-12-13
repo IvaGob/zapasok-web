@@ -12,7 +12,7 @@ Use [ralph.json](ralph.json) for exact test paths. Extend existing tests and pre
 
 ## Phase 3 — US1 · Select the data source safely (P1, MVP)
 
-- [ ] T001 [US1] Implement backend configuration, mode switching and isolation in `vite.config.js`, `.env.example`, `src/main.jsx` and `playwright.config.js`.
+- [x] T001 [US1] Implement backend configuration, mode switching and isolation in `vite.config.js`, `.env.example`, `src/main.jsx` and `playwright.config.js`.
   - Prerequisites — Existing frontend and controlled loopback services only.
   - Extend bootstrap and isolation checks with new `tests/fixtures/backendTargets.js`. Pin disabled-mode tests to controlled targets. Restart on one browser origin through mock → A → B → mock, including an old tab. Assert exact destination counts for discovery, writes and CSV, shared fixture state for both roles and zero fallback on outage, HTML or malformed success.
   - Apply [data-model.md](data-model.md) fields Environment selection.Execution context, Environment selection.mock flag, Environment selection.mock-only seed role and Environment selection.validated live development origin. Document restart and reload, VITE_USE_MOCKS true versus false/absent, mock-only VITE_MOCK_ROLE and server-only BACKEND_TARGET defaulting to http://localhost:8080. Reject malformed settings without echoing secrets. Proxy relative same-origin /api only in live development.
