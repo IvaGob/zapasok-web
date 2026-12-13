@@ -36,7 +36,7 @@ Use [ralph.json](ralph.json) for exact test paths. Extend existing tests and pre
 
 ## Phase 6 — US4 · Owner workflows (P1)
 
-- [ ] T004 [US4] Verify Owner workflow compatibility in `src/api/{purchase,productAdmin,supplierAdmin}Endpoints.js`, `src/routing/{AppRouter,RequireOwner}.jsx` and `tests/live/integration.smoke.js`.
+- [x] T004 [US4] Verify Owner workflow compatibility in `src/api/{purchase,productAdmin,supplierAdmin}Endpoints.js`, `src/routing/{AppRouter,RequireOwner}.jsx` and `tests/live/integration.smoke.js`.
   - Prerequisites — T003.
   - Extend owner and administration checks against docs/api/{purchase,products,suppliers}.openapi.yaml. Compare supplier groups and UTF-8 attachment on stable data, empty results and rejected downloads. Check product and supplier creation, editing, archiving, validation, refreshed associations and supplier preservation on 409.
   - Verify hidden Employee links, redirect home and retained Stock access. Probe restricted reads, CSV and writes independently with valid session and proof. CSRF rejection cannot prove authorization. Include shared workflows and build at this milestone.

@@ -51,3 +51,16 @@ Evidence: `.sdd/logs/010-final-integration/runs/43165100c50e403a9f6009e1fccb6599
 - npm run lint -> exit 0; npm run format:check -> pass (All matched files use Prettier code style)
 - Refusal probes: LIVE_SMOKE unset -> exit 2; target/verified mismatch -> exit 2; missing verified upstream -> exit 2; production-like host -> exit 2
 - Loopback probe results (sanitized): /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/43165100c50e403a9f6009e1fccb6599/T003/attempt-1/probe-results.json — both-roles-valid-run exit 0 with 54 ok checks and exactly 1 valid receipt + 1 invalid receipt + 1 shift per role; employee-restricted-injected exit 1 flagging employee-today-restricted-zero; both-roles-read-only exit 0 with 0 writes dispatched
+
+## T004 — 2026-12-13T04:25:10+00:00
+
+Developer: Repaired attempt-1 reviewer blocker in tests/live/integration.smoke.js: Employee restricted reads (purchase, purchase CSV, suppliers) now require strict application/problem+json FORBIDDEN with HTTP/body status 403, non-empty type/title, and no-attachment for CSV; malformed/wrong-code 403s no longer pass. Removed orphaned problemCodeFromBytes helper. Loopback-fixture probe: both-roles-valid-run exit 0 (88 ok), read-only exit 0 (47 ok), empty-purchase exit 0 (88 ok), employee-csrf-rejected exit 1 (82 ok, 6 write labels not-ok), new employee-read-malformed-403 exit 1 (85 ok, 3 read labels not-ok), 5 refusals exit 2. Informational: verification is loopback-fixture-only; real backend and agreements A1/R1 remain unverified, no real-backend pass claimed.
+
+Reviewer: Attempt-1 loose Employee read gate repaired: reads now require HTTP 403 application/problem+json with status 403, code FORBIDDEN, non-empty type/title and fatal UTF-8; malformed-403 probe exits 1 on 3 read labels. All 6 independent checks pass (213 unit/component, 24 shared e2e, 27 owner/admin e2e, build, lint, format). Probes: valid/empty 88 ok exactly-once writes, read-only 47 ok zero writes, CSRF-rejected exits 1 proving CSRF ≠ authorization, 5 refusals exit 2. Single-file scope, no src/docs changes or secrets. Informational: verification is loopback-fixture-only; real backend/A1/R1 remains unverified and no real-backend pass is claimed.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/010-final-integration/runs/8a3c2e7f813a4f56984a7c332279e445/T004/attempt-2` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/8a3c2e7f813a4f56984a7c332279e445/T004/attempt-2/probe-results.json
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/8a3c2e7f813a4f56984a7c332279e445/T004/attempt-2/lint-check.log

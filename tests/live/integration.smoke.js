@@ -207,7 +207,586 @@ async function getJson(origin, jar, path) {
     headers: authHeaders(jar),
   });
   jar.absorb(response);
-  return { status: response.status, body: await readJson(response) };
+  return {
+    status: response.status,
+    headers: response.headers,
+    body: await readJson(response),
+  };
+}
+
+const purchaseCsvHeader =
+  'Постачальник,Телефон,Днів доставки,Продукт,Кількість,Одиниця,Терміново';
+
+function isValidSupplierItem(supplier) {
+  return (
+    supplier !== null &&
+    typeof supplier === 'object' &&
+    isSafeId(supplier.id) &&
+    typeof supplier.name === 'string' &&
+    supplier.name.trim() !== '' &&
+    typeof supplier.phone === 'string' &&
+    supplier.phone.trim() !== '' &&
+    Number.isSafeInteger(supplier.deliveryDays) &&
+    (supplier.deliveryNote == null || typeof supplier.deliveryNote === 'string')
+  );
+}
+
+function isValidProductSummary(product) {
+  return (
+    product !== null &&
+    typeof product === 'object' &&
+    isSafeId(product.id) &&
+    isNonEmptyString(product.name) &&
+    isNonEmptyString(product.category) &&
+    isNonEmptyString(product.unit) &&
+    isSafeId(product.supplierId) &&
+    isNonEmptyString(product.supplierName) &&
+    isFiniteNumber(product.packageSize) &&
+    isFiniteNumber(product.currentStock) &&
+    isFiniteNumber(product.dailyConsumption) &&
+    (product.daysRemaining === null || isFiniteNumber(product.daysRemaining)) &&
+    isNonEmptyString(product.status)
+  );
+}
+
+function purchasePlanValid(body) {
+  if (
+    body === null ||
+    typeof body !== 'object' ||
+    !Array.isArray(body.suppliers)
+  ) {
+    return false;
+  }
+  if (
+    !isNonEmptyString(body.generatedAt) ||
+    Number.isNaN(Date.parse(body.generatedAt)) ||
+    body.suppliersCount !== body.suppliers.length
+  ) {
+    return false;
+  }
+  const supplierIds = new Set();
+  let itemsCount = 0;
+  for (const group of body.suppliers) {
+    if (
+      group === null ||
+      typeof group !== 'object' ||
+      !isSafeId(group.supplierId) ||
+      supplierIds.has(group.supplierId) ||
+      !isNonEmptyString(group.supplierName) ||
+      !isNonEmptyString(group.phone) ||
+      !Number.isSafeInteger(group.deliveryDays) ||
+      !Array.isArray(group.items) ||
+      group.items.length === 0 ||
+      !isNonEmptyString(group.formattedMessage)
+    ) {
+      return false;
+    }
+    supplierIds.add(group.supplierId);
+    itemsCount += group.items.length;
+    for (const item of group.items) {
+      if (
+        item === null ||
+        typeof item !== 'object' ||
+        !isSafeId(item.productId) ||
+        !isNonEmptyString(item.productName) ||
+        !isFiniteNumber(item.quantity) ||
+        !['KG', 'L', 'PCS'].includes(item.unit) ||
+        typeof item.urgent !== 'boolean'
+      ) {
+        return false;
+      }
+    }
+  }
+  return body.itemsCount === itemsCount;
+}
+
+async function getRaw(origin, jar, path) {
+  const response = await smokeRequest(`${origin}${path}`, {
+    headers: authHeaders(jar),
+  });
+  jar.absorb(response);
+  return {
+    status: response.status,
+    headers: response.headers,
+    bytes: new Uint8Array(await response.arrayBuffer()),
+  };
+}
+
+function problemCode(body) {
+  return typeof body?.code === 'string' ? body.code : null;
+}
+
+// Authorization denial is proven only by an application/problem+json FORBIDDEN
+// whose body status matches the HTTP 403; any malformed, missing or other-code
+// 403 (including CSRF_REJECTED) cannot prove authorization.
+function isForbiddenProblem(status, headers, body) {
+  const mediaType = (headers?.get('content-type') || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  return (
+    status === 403 &&
+    mediaType === 'application/problem+json' &&
+    body !== null &&
+    typeof body === 'object' &&
+    body.status === 403 &&
+    body.code === 'FORBIDDEN' &&
+    typeof body.type === 'string' &&
+    body.type.trim() !== '' &&
+    typeof body.title === 'string' &&
+    body.title.trim() !== ''
+  );
+}
+
+function isForbiddenProblemFromBytes(status, headers, bytes) {
+  let body = null;
+  try {
+    body = JSON.parse(
+      new globalThis.TextDecoder('utf-8', { fatal: true }).decode(bytes),
+    );
+  } catch {
+    // invalid UTF-8 or non-JSON stays null and fails the strict gate
+  }
+  return isForbiddenProblem(status, headers, body);
+}
+
+// Exactly one dispatch per write with a freshly fetched CSRF proof; never retries.
+async function writeOnce(origin, jar, method, path, payload) {
+  const token = await fetchCsrf(origin, jar);
+  if (!token) {
+    return {
+      csrfOk: false,
+      status: 0,
+      body: null,
+      bytes: new Uint8Array(),
+      code: null,
+    };
+  }
+  const options = { method, headers: authHeaders(jar, token) };
+  if (payload !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(payload);
+  }
+  const response = await smokeRequest(`${origin}${path}`, options);
+  jar.absorb(response);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let body = null;
+  try {
+    body = JSON.parse(new globalThis.TextDecoder('utf-8').decode(bytes));
+  } catch {
+    // empty or non-JSON body stays null
+  }
+  return {
+    csrfOk: true,
+    status: response.status,
+    body,
+    bytes,
+    code: problemCode(body),
+  };
+}
+
+async function runEmployeeRestrictedReads(
+  origin,
+  jar,
+  prefix,
+  results,
+  checkRestricted,
+) {
+  const purchase = await getJson(origin, jar, '/api/purchase');
+  record(
+    results,
+    `${prefix}-purchase-forbidden`,
+    isForbiddenProblem(purchase.status, purchase.headers, purchase.body),
+  );
+  checkRestricted(
+    `${prefix}-purchase-forbidden-restricted-zero`,
+    purchase.body,
+  );
+
+  const csv = await getRaw(origin, jar, '/api/purchase/csv');
+  const disposition = csv.headers.get('content-disposition') || '';
+  record(
+    results,
+    `${prefix}-purchase-csv-forbidden`,
+    !/attachment/i.test(disposition) &&
+      isForbiddenProblemFromBytes(csv.status, csv.headers, csv.bytes),
+  );
+
+  const suppliers = await getJson(origin, jar, '/api/suppliers');
+  record(
+    results,
+    `${prefix}-suppliers-forbidden`,
+    isForbiddenProblem(suppliers.status, suppliers.headers, suppliers.body),
+  );
+  checkRestricted(
+    `${prefix}-suppliers-forbidden-restricted-zero`,
+    suppliers.body,
+  );
+}
+
+async function runOwnerReads(origin, jar, prefix, results, checkRestricted) {
+  const purchase = await getJson(origin, jar, '/api/purchase');
+  record(results, `${prefix}-purchase-status`, purchase.status === 200);
+  const planValid = purchase.status === 200 && purchasePlanValid(purchase.body);
+  record(results, `${prefix}-purchase-shape`, planValid);
+  checkRestricted(`${prefix}-purchase-restricted-zero`, purchase.body);
+
+  const csv = await getRaw(origin, jar, '/api/purchase/csv');
+  const mediaType = (csv.headers.get('content-type') || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  const disposition = csv.headers.get('content-disposition') || '';
+  const cacheControl = csv.headers.get('cache-control') || '';
+  let text = null;
+  try {
+    text = new globalThis.TextDecoder('utf-8', { fatal: true }).decode(
+      csv.bytes,
+    );
+  } catch {
+    // invalid UTF-8 stays null
+  }
+  const lines =
+    text === null
+      ? []
+      : text
+          .split(/\r?\n/)
+          .filter(
+            (line, index, all) => !(index === all.length - 1 && line === ''),
+          );
+  record(results, `${prefix}-purchase-csv-status`, csv.status === 200);
+  record(
+    results,
+    `${prefix}-purchase-csv-headers`,
+    csv.status === 200 &&
+      mediaType === 'text/csv' &&
+      /no-store/i.test(cacheControl) &&
+      /attachment/i.test(disposition) &&
+      /filename=/i.test(disposition),
+  );
+  record(
+    results,
+    `${prefix}-purchase-csv-utf8-header`,
+    text !== null && lines[0] === purchaseCsvHeader,
+  );
+  record(
+    results,
+    `${prefix}-purchase-csv-rows`,
+    planValid && lines.length - 1 === purchase.body.itemsCount,
+  );
+
+  const suppliers = await getJson(origin, jar, '/api/suppliers');
+  const items = suppliers.body?.items;
+  record(results, `${prefix}-suppliers-status`, suppliers.status === 200);
+  record(
+    results,
+    `${prefix}-suppliers-shape`,
+    suppliers.status === 200 &&
+      Array.isArray(items) &&
+      items.every(isValidSupplierItem) &&
+      new Set(items.map((item) => item.id)).size === items.length,
+  );
+  checkRestricted(`${prefix}-suppliers-restricted-zero`, suppliers.body);
+}
+
+async function runEmployeeDenials(
+  origin,
+  jar,
+  prefix,
+  results,
+  productId,
+  supplierId,
+) {
+  const targetSupplierId = isSafeId(supplierId) ? supplierId : 1;
+  const productDraft = {
+    name: 'Smoke denied product',
+    category: 'DAIRY',
+    unit: 'KG',
+    supplierId: targetSupplierId,
+    packageSize: 1,
+    initialDailyConsumption: 0,
+  };
+  const supplierDraft = {
+    name: 'Smoke denied supplier',
+    phone: '+380000000000',
+    deliveryDays: 1,
+  };
+  const operations = [
+    ['product-create', 'POST', '/api/products', productDraft],
+    ['product-update', 'PUT', `/api/products/${productId}`, productDraft],
+    ['product-archive', 'DELETE', `/api/products/${productId}`, undefined],
+    ['supplier-create', 'POST', '/api/suppliers', supplierDraft],
+    [
+      'supplier-update',
+      'PUT',
+      `/api/suppliers/${targetSupplierId}`,
+      supplierDraft,
+    ],
+    [
+      'supplier-archive',
+      'DELETE',
+      `/api/suppliers/${targetSupplierId}`,
+      undefined,
+    ],
+  ];
+  for (const [name, method, path, payload] of operations) {
+    const result = await writeOnce(origin, jar, method, path, payload);
+    // A CSRF rejection (CSRF_REJECTED) cannot prove authorization denial.
+    record(
+      results,
+      `${prefix}-${name}-forbidden`,
+      result.csrfOk &&
+        isSafeId(productId) &&
+        result.status === 403 &&
+        result.code === 'FORBIDDEN',
+    );
+  }
+}
+
+async function runOwnerWrites(origin, jar, prefix, results) {
+  const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000000).toString(36)}`;
+  const supplierDraft = {
+    name: `Smoke Supplier ${suffix}`,
+    phone: '+380000000000',
+    deliveryDays: 2,
+    deliveryNote: 'smoke isolated',
+  };
+  const supplierIdsNow = async () => {
+    const list = await getJson(origin, jar, '/api/suppliers');
+    return {
+      status: list.status,
+      ids: Array.isArray(list.body?.items)
+        ? list.body.items.map((item) => item?.id)
+        : [],
+    };
+  };
+
+  const createdSupplier = await writeOnce(
+    origin,
+    jar,
+    'POST',
+    '/api/suppliers',
+    supplierDraft,
+  );
+  record(
+    results,
+    `${prefix}-supplier-create`,
+    createdSupplier.csrfOk &&
+      createdSupplier.status === 201 &&
+      isValidSupplierItem(createdSupplier.body),
+  );
+  const supplierId =
+    createdSupplier.status === 201 && isSafeId(createdSupplier.body?.id)
+      ? createdSupplier.body.id
+      : null;
+
+  let productId = null;
+  if (supplierId !== null) {
+    const createdProduct = await writeOnce(
+      origin,
+      jar,
+      'POST',
+      '/api/products',
+      {
+        name: `Smoke Product ${suffix}`,
+        category: 'GROCERY',
+        unit: 'PCS',
+        supplierId,
+        packageSize: 1,
+        initialDailyConsumption: 0,
+      },
+    );
+    record(
+      results,
+      `${prefix}-product-create`,
+      createdProduct.csrfOk &&
+        createdProduct.status === 201 &&
+        isValidProductSummary(createdProduct.body) &&
+        createdProduct.body.currentStock === 0 &&
+        createdProduct.body.supplierId === supplierId,
+    );
+    productId = isSafeId(createdProduct.body?.id)
+      ? createdProduct.body.id
+      : null;
+  } else {
+    record(results, `${prefix}-product-create`, false);
+  }
+
+  if (supplierId !== null) {
+    const updated = await writeOnce(
+      origin,
+      jar,
+      'PUT',
+      `/api/suppliers/${supplierId}`,
+      {
+        ...supplierDraft,
+        deliveryDays: 3,
+      },
+    );
+    record(
+      results,
+      `${prefix}-supplier-update`,
+      updated.csrfOk &&
+        updated.status === 200 &&
+        isValidSupplierItem(updated.body) &&
+        updated.body.id === supplierId,
+    );
+  } else {
+    record(results, `${prefix}-supplier-update`, false);
+  }
+
+  if (productId !== null && supplierId !== null) {
+    const updated = await writeOnce(
+      origin,
+      jar,
+      'PUT',
+      `/api/products/${productId}`,
+      {
+        name: `Smoke Product ${suffix} edited`,
+        category: 'GROCERY',
+        unit: 'PCS',
+        supplierId,
+        packageSize: 1,
+        initialDailyConsumption: 1,
+      },
+    );
+    record(
+      results,
+      `${prefix}-product-update`,
+      updated.csrfOk &&
+        updated.status === 200 &&
+        isValidProductSummary(updated.body) &&
+        updated.body.id === productId &&
+        updated.body.supplierId === supplierId,
+    );
+  } else {
+    record(results, `${prefix}-product-update`, false);
+  }
+
+  const refreshedSuppliers = await supplierIdsNow();
+  record(
+    results,
+    `${prefix}-supplier-refreshed`,
+    refreshedSuppliers.status === 200 &&
+      supplierId !== null &&
+      refreshedSuppliers.ids.includes(supplierId),
+  );
+
+  if (productId !== null) {
+    const refreshed = await getJson(origin, jar, `/api/products/${productId}`);
+    record(
+      results,
+      `${prefix}-product-refreshed-association`,
+      refreshed.status === 200 && refreshed.body?.supplier?.id === supplierId,
+    );
+  } else {
+    record(results, `${prefix}-product-refreshed-association`, false);
+  }
+
+  const invalidSupplier = await writeOnce(
+    origin,
+    jar,
+    'POST',
+    '/api/suppliers',
+    {
+      name: '',
+      phone: '',
+      deliveryDays: 0,
+    },
+  );
+  record(
+    results,
+    `${prefix}-supplier-invalid-422`,
+    invalidSupplier.csrfOk &&
+      invalidSupplier.status === 422 &&
+      invalidSupplier.body !== null,
+  );
+
+  const invalidProduct = await writeOnce(origin, jar, 'POST', '/api/products', {
+    name: '',
+    category: 'SMOKE',
+    unit: 'SMOKE',
+    supplierId: 0,
+    packageSize: 0,
+    initialDailyConsumption: -1,
+  });
+  record(
+    results,
+    `${prefix}-product-invalid-422`,
+    invalidProduct.csrfOk &&
+      invalidProduct.status === 422 &&
+      invalidProduct.body !== null,
+  );
+
+  if (supplierId !== null) {
+    const archived = await writeOnce(
+      origin,
+      jar,
+      'DELETE',
+      `/api/suppliers/${supplierId}`,
+    );
+    record(
+      results,
+      `${prefix}-supplier-archive-409`,
+      archived.csrfOk &&
+        archived.status === 409 &&
+        archived.code === 'SUPPLIER_HAS_ACTIVE_PRODUCTS',
+    );
+    const preserved = await supplierIdsNow();
+    record(
+      results,
+      `${prefix}-supplier-preserved-409`,
+      preserved.status === 200 && preserved.ids.includes(supplierId),
+    );
+  } else {
+    record(results, `${prefix}-supplier-archive-409`, false);
+    record(results, `${prefix}-supplier-preserved-409`, false);
+  }
+
+  if (productId !== null) {
+    const archived = await writeOnce(
+      origin,
+      jar,
+      'DELETE',
+      `/api/products/${productId}`,
+    );
+    record(
+      results,
+      `${prefix}-product-archive`,
+      archived.csrfOk &&
+        archived.status === 204 &&
+        archived.bytes.byteLength === 0,
+    );
+  } else {
+    record(results, `${prefix}-product-archive`, false);
+  }
+
+  if (supplierId !== null) {
+    const archived = await writeOnce(
+      origin,
+      jar,
+      'DELETE',
+      `/api/suppliers/${supplierId}`,
+    );
+    record(
+      results,
+      `${prefix}-supplier-archive`,
+      archived.csrfOk &&
+        archived.status === 204 &&
+        archived.bytes.byteLength === 0,
+    );
+  } else {
+    record(results, `${prefix}-supplier-archive`, false);
+  }
+
+  const finalSuppliers = await supplierIdsNow();
+  record(
+    results,
+    `${prefix}-supplier-archived-refreshed`,
+    finalSuppliers.status === 200 &&
+      supplierId !== null &&
+      !finalSuppliers.ids.includes(supplierId),
+  );
 }
 
 async function runAccount(origin, account, isolatedWrites, results) {
@@ -342,6 +921,31 @@ async function runAccount(origin, account, isolatedWrites, results) {
 
     const missing = await getJson(origin, jar, '/api/products/999999999');
     record(results, `${prefix}-stock-missing-404`, missing.status === 404);
+
+    if (role === 'Employee') {
+      await runEmployeeRestrictedReads(
+        origin,
+        jar,
+        prefix,
+        results,
+        checkRestricted,
+      );
+      if (isolatedWrites) {
+        await runEmployeeDenials(
+          origin,
+          jar,
+          prefix,
+          results,
+          productId,
+          detail?.body?.supplier?.id,
+        );
+      }
+    } else if (role === 'Owner') {
+      await runOwnerReads(origin, jar, prefix, results, checkRestricted);
+      if (isolatedWrites) {
+        await runOwnerWrites(origin, jar, prefix, results);
+      }
+    }
 
     if (isolatedWrites) {
       await runWrites(origin, jar, prefix, productId, checkRestricted, results);
