@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { URL } from 'node:url';
 
 const productionLikeHost = /(^|[.-])prod([.-]|$)|production/i;
+const restrictedFields = ['purchaseBanner', 'recommendedOrderQuantity'];
 
 function parseRootOrigin(value) {
   if (typeof value !== 'string' || value.trim() === '') return null;
@@ -24,6 +25,13 @@ function parseRootOrigin(value) {
     return null;
   }
   return url.origin;
+}
+
+function accountFrom(env, prefix, label, expectedRole) {
+  const username = env[`${prefix}_USERNAME`];
+  const password = env[`${prefix}_PASSWORD`];
+  if (!username || !password) return null;
+  return { label, username, password, expectedRole };
 }
 
 export function resolveLiveSmokePlan(env = process.env) {
@@ -55,8 +63,22 @@ export function resolveLiveSmokePlan(env = process.env) {
     };
   }
   const origin = parseRootOrigin(env.LIVE_ORIGIN) ?? target;
+
+  const employee = accountFrom(env, 'LIVE_EMPLOYEE', 'employee', 'Employee');
+  const owner = accountFrom(env, 'LIVE_OWNER', 'owner', 'Owner');
+  const accounts = [employee, owner].filter(Boolean);
+
+  if (accounts.length === 0 && env.LIVE_USERNAME && env.LIVE_PASSWORD) {
+    accounts.push({
+      label: 'account',
+      username: env.LIVE_USERNAME,
+      password: env.LIVE_PASSWORD,
+      expectedRole: null,
+    });
+  }
+
   if (env.LIVE_ISOLATED_WRITES === 'true') {
-    if (!env.LIVE_USERNAME || !env.LIVE_PASSWORD) {
+    if (accounts.length === 0) {
       return {
         ...base,
         action: 'refuse',
@@ -68,10 +90,22 @@ export function resolveLiveSmokePlan(env = process.env) {
       mode: 'authenticated',
       origin,
       target,
-      username: env.LIVE_USERNAME,
-      password: env.LIVE_PASSWORD,
+      accounts,
+      isolatedWrites: true,
     };
   }
+
+  if (accounts.length > 0) {
+    return {
+      action: 'authenticated',
+      mode: 'authenticated',
+      origin,
+      target,
+      accounts,
+      isolatedWrites: false,
+    };
+  }
+
   return { ...base, action: 'run', origin, target };
 }
 
@@ -82,62 +116,407 @@ const smokeRequest = (url, options = {}) =>
     ...options,
   });
 
-async function run(plan) {
-  if (plan.action === 'authenticated') {
-    const csrfResponse = await smokeRequest(`${plan.origin}/api/auth/csrf`, {
-      headers: { Accept: 'application/json' },
-    });
-    if (!csrfResponse.ok) return false;
-    const csrfBody = Buffer.from(await csrfResponse.arrayBuffer()).toString(
-      'utf8',
-    );
-    let token;
-    try {
-      token = JSON.parse(csrfBody).token;
-    } catch {
-      return false;
+function createCookieJar() {
+  const jar = new Map();
+  return {
+    absorb(response) {
+      const headers = response.headers;
+      let values = [];
+      if (headers && typeof headers.getSetCookie === 'function') {
+        values = headers.getSetCookie();
+      } else if (headers) {
+        const single = headers.get('set-cookie');
+        if (single) values = [single];
+      }
+      for (const value of values) {
+        const pair = String(value).split(';')[0].trim();
+        const eq = pair.indexOf('=');
+        if (eq <= 0) continue;
+        jar.set(pair.slice(0, eq).trim(), pair);
+      }
+    },
+    header() {
+      return [...jar.values()].join('; ');
+    },
+  };
+}
+
+async function readJson(response) {
+  const text = Buffer.from(await response.arrayBuffer()).toString('utf8');
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function countRestricted(value) {
+  let count = 0;
+  const stack = [value];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (Array.isArray(current)) {
+      stack.push(...current);
+    } else if (current !== null && typeof current === 'object') {
+      for (const field of restrictedFields) {
+        if (Object.hasOwn(current, field)) count += 1;
+      }
+      stack.push(...Object.values(current));
     }
-    if (typeof token !== 'string' || token === '') return false;
-    const loginResponse = await smokeRequest(`${plan.origin}/api/auth/login`, {
+  }
+  return count;
+}
+
+function isSafeId(value) {
+  return Number.isSafeInteger(value) && value >= 1;
+}
+
+function isFiniteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function record(results, label, ok) {
+  results.push({ label, ok: Boolean(ok) });
+  process.stdout.write(`${ok ? 'ok' : 'not-ok'} ${label}\n`);
+}
+
+async function fetchCsrf(origin, jar) {
+  const response = await smokeRequest(`${origin}/api/auth/csrf`, {
+    headers: { Accept: 'application/json', Cookie: jar.header() },
+  });
+  jar.absorb(response);
+  if (!response.ok) return null;
+  const body = await readJson(response);
+  return isNonEmptyString(body?.token) ? body.token : null;
+}
+
+function authHeaders(jar, token) {
+  const headers = { Accept: 'application/json' };
+  const cookie = jar.header();
+  if (cookie) headers.Cookie = cookie;
+  if (token) headers['X-XSRF-TOKEN'] = token;
+  return headers;
+}
+
+async function getJson(origin, jar, path) {
+  const response = await smokeRequest(`${origin}${path}`, {
+    headers: authHeaders(jar),
+  });
+  jar.absorb(response);
+  return { status: response.status, body: await readJson(response) };
+}
+
+async function runAccount(origin, account, isolatedWrites, results) {
+  const jar = createCookieJar();
+  const prefix = account.label;
+  try {
+    const csrf = await fetchCsrf(origin, jar);
+    record(results, `${prefix}-csrf`, csrf !== null);
+    if (!csrf) return;
+
+    const loginResponse = await smokeRequest(`${origin}/api/auth/login`, {
       method: 'POST',
       headers: {
-        Accept: 'application/json',
+        ...authHeaders(jar, csrf),
         'Content-Type': 'application/json',
-        'X-XSRF-TOKEN': token,
       },
       body: JSON.stringify({
-        username: plan.username,
-        password: plan.password,
+        username: account.username,
+        password: account.password,
       }),
     });
-    if (!loginResponse.ok) return false;
-    const setCookie =
-      typeof loginResponse.headers.getSetCookie === 'function'
-        ? loginResponse.headers.getSetCookie()
-        : [];
-    const cookie = setCookie
-      .map((value) => String(value).split(';')[0].trim())
-      .filter(Boolean)
-      .join('; ');
-    const meResponse = await smokeRequest(`${plan.origin}/api/auth/me`, {
-      headers: {
-        Accept: 'application/json',
-        ...(cookie ? { Cookie: cookie } : {}),
-      },
-    });
-    if (!meResponse.ok) return false;
-    const logoutResponse = await smokeRequest(
-      `${plan.origin}/api/auth/logout`,
-      {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'X-XSRF-TOKEN': token,
-          ...(cookie ? { Cookie: cookie } : {}),
-        },
-      },
+    jar.absorb(loginResponse);
+    record(results, `${prefix}-login`, loginResponse.ok);
+    if (!loginResponse.ok) return;
+
+    const me = await getJson(origin, jar, '/api/auth/me');
+    const role = me.body?.account?.role ?? null;
+    const roleOk =
+      (role === 'Employee' || role === 'Owner') &&
+      (account.expectedRole === null || role === account.expectedRole);
+    record(results, `${prefix}-me-role`, roleOk);
+    if (!roleOk) return;
+    const restrictedAllowed = role === 'Owner';
+
+    const checkRestricted = (label, body) => {
+      if (restrictedAllowed) {
+        record(results, label, true);
+      } else {
+        record(results, label, countRestricted(body) === 0);
+      }
+    };
+
+    // Today: totals, alerts, chart, restricted omission.
+    const today = await getJson(origin, jar, '/api/today');
+    record(results, `${prefix}-today-status`, today.status === 200);
+    const summary = today.body?.summary;
+    const todayOk =
+      today.body !== null &&
+      typeof today.body === 'object' &&
+      summary !== null &&
+      typeof summary === 'object' &&
+      summary.expiringTodayCount === today.body.expiringToday?.length &&
+      summary.useFirstCount === today.body.useFirst?.length &&
+      summary.lowStockCount === today.body.lowStock?.length &&
+      (today.body.alertsCount === undefined ||
+        today.body.alertsCount ===
+          summary.expiringTodayCount +
+            summary.useFirstCount +
+            summary.lowStockCount) &&
+      (today.body.consumptionChart === undefined ||
+        Array.isArray(today.body.consumptionChart));
+    record(results, `${prefix}-today-shape`, todayOk);
+    checkRestricted(`${prefix}-today-restricted-zero`, today.body);
+
+    // Stock list: counts, search, category.
+    const list = await getJson(origin, jar, '/api/products');
+    record(results, `${prefix}-stock-list-status`, list.status === 200);
+    const listOk =
+      list.body !== null &&
+      isFiniteNumber(list.body.totalCount) &&
+      isFiniteNumber(list.body.attentionCount) &&
+      Array.isArray(list.body.items) &&
+      list.body.totalCount >= list.body.items.length;
+    record(results, `${prefix}-stock-list-shape`, listOk);
+    checkRestricted(`${prefix}-stock-list-restricted-zero`, list.body);
+
+    const firstItem = list.body?.items?.[0];
+    const firstCategory = isNonEmptyString(firstItem?.category)
+      ? firstItem.category
+      : 'DAIRY';
+
+    const emptySearch = await getJson(
+      origin,
+      jar,
+      '/api/products?search=smoke-nonexistent-term-zzz',
     );
-    return logoutResponse.ok;
+    record(
+      results,
+      `${prefix}-stock-empty-search`,
+      emptySearch.status === 200 &&
+        Array.isArray(emptySearch.body?.items) &&
+        emptySearch.body.items.length === 0 &&
+        (emptySearch.body.totalCount === undefined ||
+          emptySearch.body.totalCount === 0),
+    );
+    checkRestricted(`${prefix}-stock-empty-restricted-zero`, emptySearch.body);
+
+    const category = await getJson(
+      origin,
+      jar,
+      `/api/products?category=${encodeURIComponent(firstCategory)}`,
+    );
+    record(
+      results,
+      `${prefix}-stock-category`,
+      category.status === 200 &&
+        Array.isArray(category.body?.items) &&
+        category.body.items.every((item) => item.category === firstCategory),
+    );
+    checkRestricted(`${prefix}-stock-category-restricted-zero`, category.body);
+
+    // Stock detail: supplier, batches, movements; missing ID.
+    const productId = firstItem?.id;
+    let detail = null;
+    if (isSafeId(productId)) {
+      detail = await getJson(origin, jar, `/api/products/${productId}`);
+      record(
+        results,
+        `${prefix}-stock-detail`,
+        detail.status === 200 &&
+          detail.body?.id === productId &&
+          detail.body.supplier !== null &&
+          typeof detail.body.supplier === 'object' &&
+          Array.isArray(detail.body.batches) &&
+          Array.isArray(detail.body.recentMovements),
+      );
+      checkRestricted(`${prefix}-stock-detail-restricted-zero`, detail.body);
+    } else {
+      record(results, `${prefix}-stock-detail`, false);
+      record(results, `${prefix}-stock-detail-restricted-zero`, false);
+    }
+
+    const missing = await getJson(origin, jar, '/api/products/999999999');
+    record(results, `${prefix}-stock-missing-404`, missing.status === 404);
+
+    if (isolatedWrites) {
+      await runWrites(origin, jar, prefix, productId, checkRestricted, results);
+    }
+  } finally {
+    try {
+      const token = await fetchCsrf(origin, jar);
+      if (token) {
+        const logout = await smokeRequest(`${origin}/api/auth/logout`, {
+          method: 'POST',
+          headers: authHeaders(jar, token),
+        });
+        jar.absorb(logout);
+      }
+    } catch {
+      // Best-effort cleanup must not mask earlier results.
+    }
+  }
+}
+
+async function runWrites(
+  origin,
+  jar,
+  prefix,
+  productId,
+  checkRestricted,
+  results,
+) {
+  if (!isSafeId(productId)) {
+    record(results, `${prefix}-receipt-valid`, false);
+    record(results, `${prefix}-receipt-invalid-422`, false);
+    record(results, `${prefix}-shift-valid`, false);
+    return;
+  }
+
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const expiry = new Date(Date.now() + 30 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+
+  // Exactly one valid receipt dispatch.
+  let receiptToken = await fetchCsrf(origin, jar);
+  record(results, `${prefix}-receipt-csrf`, receiptToken !== null);
+  let confirmation = null;
+  if (receiptToken) {
+    const response = await smokeRequest(`${origin}/api/receipts`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(jar, receiptToken),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        productId,
+        quantity: 1,
+        receivedDate: todayISO,
+        expiryDate: expiry,
+      }),
+    });
+    jar.absorb(response);
+    confirmation = await readJson(response);
+    record(
+      results,
+      `${prefix}-receipt-valid`,
+      response.status === 201 &&
+        isSafeId(confirmation?.batchId) &&
+        isSafeId(confirmation?.movementId) &&
+        confirmation?.productId === productId &&
+        isFiniteNumber(confirmation?.newStock) &&
+        isFiniteNumber(confirmation?.daysRemaining) &&
+        isNonEmptyString(confirmation?.status),
+    );
+    checkRestricted(`${prefix}-receipt-restricted-zero`, confirmation);
+  } else {
+    record(results, `${prefix}-receipt-valid`, false);
+    record(results, `${prefix}-receipt-restricted-zero`, false);
+  }
+
+  // Refreshed detail must expose the created batch and movement.
+  if (confirmation && isSafeId(confirmation.batchId)) {
+    const refreshed = await getJson(origin, jar, `/api/products/${productId}`);
+    const batchIds = Array.isArray(refreshed.body?.batches)
+      ? refreshed.body.batches.map((batch) => batch?.id)
+      : [];
+    const movementIds = Array.isArray(refreshed.body?.recentMovements)
+      ? refreshed.body.recentMovements.map((movement) => movement?.id)
+      : [];
+    record(
+      results,
+      `${prefix}-receipt-refreshed`,
+      refreshed.status === 200 &&
+        batchIds.includes(confirmation.batchId) &&
+        movementIds.includes(confirmation.movementId),
+    );
+    checkRestricted(
+      `${prefix}-receipt-refreshed-restricted-zero`,
+      refreshed.body,
+    );
+  } else {
+    record(results, `${prefix}-receipt-refreshed`, false);
+    record(results, `${prefix}-receipt-refreshed-restricted-zero`, false);
+  }
+
+  // Exactly one invalid receipt dispatch; validation error, no retry.
+  let invalidToken = await fetchCsrf(origin, jar);
+  record(results, `${prefix}-receipt-invalid-csrf`, invalidToken !== null);
+  if (invalidToken) {
+    const response = await smokeRequest(`${origin}/api/receipts`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(jar, invalidToken),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        productId,
+        quantity: 0,
+        receivedDate: todayISO,
+      }),
+    });
+    jar.absorb(response);
+    const body = await readJson(response);
+    record(
+      results,
+      `${prefix}-receipt-invalid-422`,
+      response.status === 422 && body !== null,
+    );
+    checkRestricted(`${prefix}-receipt-invalid-restricted-zero`, body);
+  } else {
+    record(results, `${prefix}-receipt-invalid-422`, false);
+    record(results, `${prefix}-receipt-invalid-restricted-zero`, false);
+  }
+
+  // Exactly one valid shift dispatch; quantities zero so stock is unchanged.
+  let shiftToken = await fetchCsrf(origin, jar);
+  record(results, `${prefix}-shift-csrf`, shiftToken !== null);
+  if (shiftToken) {
+    const response = await smokeRequest(`${origin}/api/shift-close`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(jar, shiftToken),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        items: [{ productId, usedQuantity: 0, spoiledQuantity: 0 }],
+      }),
+    });
+    jar.absorb(response);
+    const body = await readJson(response);
+    record(
+      results,
+      `${prefix}-shift-valid`,
+      response.status === 200 &&
+        isNonEmptyString(body?.closedAt) &&
+        !Number.isNaN(Date.parse(body.closedAt)) &&
+        isNonEmptyString(body?.performedBy) &&
+        body?.processedItemsCount === 1 &&
+        body?.spoiledItemsCount === 0,
+    );
+    checkRestricted(`${prefix}-shift-restricted-zero`, body);
+  } else {
+    record(results, `${prefix}-shift-valid`, false);
+    record(results, `${prefix}-shift-restricted-zero`, false);
+  }
+}
+
+async function run(plan) {
+  const results = [];
+  if (plan.action === 'authenticated') {
+    for (const account of plan.accounts) {
+      try {
+        await runAccount(plan.origin, account, plan.isolatedWrites, results);
+      } catch {
+        record(results, `${account.label}-error`, false);
+      }
+    }
+    return results.every((result) => result.ok);
   }
 
   const response = await smokeRequest(`${plan.origin}/api/auth/me`, {

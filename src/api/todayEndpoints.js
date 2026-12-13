@@ -166,13 +166,14 @@ function validateUseFirstAlert(alert) {
   );
 }
 
-function validateLowStockAlert(alert) {
+function validateLowStockAlert(alert, restricted) {
   requireContract(
     hasOnlyFields(
       alert,
       ['productId', 'productName', 'unit', 'status'],
       ['daysRemaining', 'recommendedOrderQuantity'],
     ) &&
+      (!restricted || !Object.hasOwn(alert, 'recommendedOrderQuantity')) &&
       isNonNegativeSafeInteger(alert.productId) &&
       isProductName(alert.productName) &&
       units.has(alert.unit) &&
@@ -235,7 +236,7 @@ function validateConsumptionChart(chart) {
   }
 }
 
-function validateToday(payload) {
+function validateToday(payload, restricted) {
   requireContract(
     hasOnlyFields(
       payload,
@@ -250,6 +251,7 @@ function validateToday(payload) {
       ],
       ['updatedAt', 'purchaseBanner', 'consumptionChart'],
     ) &&
+      (!restricted || !Object.hasOwn(payload, 'purchaseBanner')) &&
       isCalendarDate(payload.businessDate) &&
       isTimeZone(payload.businessTimeZone) &&
       isNonNegativeSafeInteger(payload.alertsCount) &&
@@ -263,7 +265,7 @@ function validateToday(payload) {
   );
   payload.expiringToday.forEach(validateExpiringBatchAlert);
   payload.useFirst.forEach(validateUseFirstAlert);
-  payload.lowStock.forEach(validateLowStockAlert);
+  payload.lowStock.forEach((alert) => validateLowStockAlert(alert, restricted));
   requireContract(
     payload.summary.expiringTodayCount === payload.expiringToday.length &&
       payload.summary.useFirstCount === payload.useFirst.length &&
@@ -282,7 +284,7 @@ function validateToday(payload) {
   return payload;
 }
 
-function decodeToday(bytes, response) {
+function decodeToday(bytes, response, restricted) {
   requireContract(
     response.status === 200 &&
       response.mediaType === 'application/json' &&
@@ -291,7 +293,7 @@ function decodeToday(bytes, response) {
   const body = utf8.decode(bytes);
   const payload = JSON.parse(body);
   requireUniqueJsonMembers(body);
-  return validateToday(payload);
+  return validateToday(payload, restricted);
 }
 
 function decodeProblem(bytes) {
@@ -314,15 +316,27 @@ function decodeTodayProblem(bytes, { status, mediaType, headers }) {
   return decodeProblem(bytes);
 }
 
-export function createTodayEndpoints(request) {
+export function createTodayEndpoints(request, { getRole } = {}) {
   return {
     // No authProof and no unauthorizedContext override: a 401 follows the
     // normal protected-path invalidation. GET needs no CSRF proof.
     getToday({ signal } = {}) {
+      // When a role source is supplied, Owner-only fields are rejected for
+      // every non-Owner role before the payload is returned. Without a
+      // role source the wire-shape validation above is unchanged; the
+      // AuthProvider boundary applies the same rejection in production.
+      const restricted =
+        getRole !== undefined && getRole !== null
+          ? getRole() !== 'Owner'
+          : false;
       return request(
         '/api/today',
         { method: 'GET', signal, redirect: 'error', cache: 'no-store' },
-        { decodeSuccess: decodeToday, decodeProblem: decodeTodayProblem },
+        {
+          decodeSuccess: (bytes, response) =>
+            decodeToday(bytes, response, restricted),
+          decodeProblem: decodeTodayProblem,
+        },
       );
     },
   };

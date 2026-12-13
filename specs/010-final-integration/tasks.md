@@ -29,7 +29,7 @@ Use [ralph.json](ralph.json) for exact test paths. Extend existing tests and pre
 
 ## Phase 5 — US3 · Shared inventory (P1)
 
-- [ ] T003 [US3] Verify shared inventory workflow compatibility in `src/api/{today,stock,receipt,shift}Endpoints.js` and `src/auth/AuthProvider.jsx`. Extend `tests/live/integration.smoke.js`.
+- [x] T003 [US3] Verify shared inventory workflow compatibility in `src/api/{today,stock,receipt,shift}Endpoints.js` and `src/auth/AuthProvider.jsx`. Extend `tests/live/integration.smoke.js`.
   - Prerequisites — T002.
   - Extend inventory checks against docs/api/{today,stock,receipt,shift}.openapi.yaml. For both roles check Today totals, alerts and chart, Stock search/category, counts, detail, batches, movements, empty and missing results. Verify one receipt and shift dispatch, IDs, metrics, operator, timestamp, counts, refreshed reads, validation and uncertain outcomes.
   - Inject restricted fields at multiple depths. Reject Employee responses containing purchaseBanner or recommendedOrderQuantity before use and preserve valid Owner results. Check raw live omissions without saving bodies. Any disclosure blocks secure live acceptance under A1 even when the UI rejects it.

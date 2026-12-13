@@ -35,3 +35,19 @@ Evidence: `.sdd/logs/010-final-integration/runs/c33c9594e37c40dda5fb55751e995561
 - .sdd/logs/010-final-integration/runs/c33c9594e37c40dda5fb55751e995561/T002/attempt-1/smoke-refusal-probes.json — subprocess probes against loopback fixture targets A/B: no opt-in refused (exit 2, zero /api hits), mismatched BACKEND_TARGET vs VERIFIED_TEST_UPSTREAM refused with zero credential/write dispatch, production-like target refused, anonymous matched run exit 0 with exactly GET /api/auth/me, isolated-writes without credentials refused pre-dispatch
 - npm run lint — passed (--max-warnings 0)
 - npm run format:check — passed
+
+## T003 — 2026-12-13T04:05:59+00:00
+
+Developer: Shared inventory compatibility verified for both roles against docs/api/{today,stock,receipt,shift} contracts: Employee restricted fields (purchaseBanner/recommendedOrderQuantity) rejected before use at AuthProvider protected-request boundary and today endpoint gate; valid Owner results preserved; stock/receipt/shift exact-shape and uncertain-outcome paths covered; live smoke extended with per-account cookie jars, fresh CSRF, one-shot writes and raw restricted-field scan. Evidence is controlled mocks/loopback only: live secure acceptance, A1 backend omission agreement, and R1 guarantees remain unverified against a real service — any Employee raw disclosure still blocks secure live acceptance per SC-004/FR-007.
+
+Reviewer: PASS: AuthProvider protectedRequest deep-rejects purchaseBanner/recommendedOrderQuantity for non-Owner (fail-closed) before use, covered at multiple depths with Owner preserved; Today endpoint gate adds defense-in-depth (TodayPage relies on AuthProvider boundary, informational only). Unit/component suites: 235 inventory tests and 48 AuthProvider tests pass, lint/format pass. Live smoke retains opt-in/loopback/production-refusal gates, per-role Today/Stock checks, single dispatch receipt/shift with refreshed reads and no retry on uncertain outcomes, raw restricted-field scan without saving bodies; injected Employee disclosure correctly fails probe. Live secure acceptance/A1/R1 remain backend-unverified by design and are not claimed; any live disclosure blocks acceptance per SC-004. No scope, security, or accessibility regressions; no weakened tests.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/010-final-integration/runs/43165100c50e403a9f6009e1fccb6599/T003/attempt-1` (local logs)
+
+- Ralph inventory command: npm run test:unit -- tests/unit/todayEndpoints.test.js tests/unit/stockEndpoints.test.js tests/unit/receiptEndpoints.test.js tests/unit/shiftEndpoints.test.js tests/component/ReceiveSave.test.jsx tests/component/ShiftSave.test.jsx -> exit 0, 6 files / 235 tests passed
+- tests/component/AuthProvider.test.jsx -> 48 passed (nested restricted-field rejection for Employee at 4 depths, clean Employee pass, Owner preserve, pending-role fail-closed)
+- npm run lint -> exit 0; npm run format:check -> pass (All matched files use Prettier code style)
+- Refusal probes: LIVE_SMOKE unset -> exit 2; target/verified mismatch -> exit 2; missing verified upstream -> exit 2; production-like host -> exit 2
+- Loopback probe results (sanitized): /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/43165100c50e403a9f6009e1fccb6599/T003/attempt-1/probe-results.json — both-roles-valid-run exit 0 with 54 ok checks and exactly 1 valid receipt + 1 invalid receipt + 1 shift per role; employee-restricted-injected exit 1 flagging employee-today-restricted-zero; both-roles-read-only exit 0 with 0 writes dispatched
