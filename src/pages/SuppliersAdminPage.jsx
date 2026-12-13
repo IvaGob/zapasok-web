@@ -29,7 +29,7 @@ function formatDeliveryDays(deliveryDays) {
   return pluralCount(deliveryDays, ['день', 'дні', 'днів']);
 }
 
-function SupplierRow({ supplier }) {
+function SupplierRow({ supplier, onEdit, disabled }) {
   const note = supplier.deliveryNote ?? '';
   const mobileDetail = [
     supplier.phone,
@@ -51,6 +51,17 @@ function SupplierRow({ supplier }) {
         {formatDeliveryDays(supplier.deliveryDays)}
       </td>
       <td className={`${styles.desktopOnly} ${styles.mutedCell}`}>{note}</td>
+      <td className={styles.actionsCell}>
+        <button
+          type="button"
+          className={styles.editButton}
+          aria-label={`Редагувати ${supplier.name}`}
+          disabled={disabled}
+          onClick={() => onEdit(supplier)}
+        >
+          Редагувати
+        </button>
+      </td>
     </tr>
   );
 }
@@ -73,7 +84,9 @@ export default function SuppliersAdminPage() {
   });
   const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState(null);
   const [created, setCreated] = useState(false);
+  const [updated, setUpdated] = useState(false);
   const suppliersHeadingRef = useRef(null);
   const addSupplierRef = useRef(null);
   const returnFocus = useRef(null);
@@ -101,12 +114,12 @@ export default function SuppliersAdminPage() {
   }, [attempt, endpoints]);
 
   useLayoutEffect(() => {
-    if (creating || !returnFocus.current) return;
+    if (creating || editingSupplier || !returnFocus.current) return;
     const target =
       returnFocus.current === 'add' ? addSupplierRef.current : null;
     returnFocus.current = null;
     (target ?? suppliersHeadingRef.current)?.focus();
-  }, [creating]);
+  }, [creating, editingSupplier]);
 
   const denied =
     state.status === 'error' &&
@@ -121,17 +134,29 @@ export default function SuppliersAdminPage() {
   function refreshSuppliers() {
     returnFocus.current = 'catalog';
     setCreating(false);
+    setEditingSupplier(null);
     handleRetry();
   }
 
   function handleCancel() {
     returnFocus.current = 'add';
     setCreating(false);
+    setEditingSupplier(null);
   }
 
   function handleCreated() {
     setCreated(true);
     refreshSuppliers();
+  }
+
+  function handleUpdated() {
+    setUpdated(true);
+    refreshSuppliers();
+  }
+
+  function handleEdit(supplier) {
+    setUpdated(false);
+    setEditingSupplier(supplier);
   }
 
   const data = state.data;
@@ -154,13 +179,14 @@ export default function SuppliersAdminPage() {
             </p>
           )}
         </div>
-        {!creating && state.status === 'ready' && (
+        {!creating && !editingSupplier && state.status === 'ready' && (
           <button
             ref={addSupplierRef}
             type="button"
             className={styles.primaryButton}
             onClick={() => {
               setCreated(false);
+              setUpdated(false);
               setCreating(true);
             }}
           >
@@ -170,11 +196,22 @@ export default function SuppliersAdminPage() {
       </div>
 
       {created && <p role="status">Постачальника створено.</p>}
+      {updated && <p role="status">Постачальника оновлено.</p>}
       {creating && (
         <SupplierForm
           endpoints={supplierEndpoints}
           onCancel={handleCancel}
           onCreated={handleCreated}
+          onCheckCatalog={refreshSuppliers}
+        />
+      )}
+      {editingSupplier && (
+        <SupplierForm
+          key={editingSupplier.id}
+          supplier={editingSupplier}
+          endpoints={supplierEndpoints}
+          onCancel={handleCancel}
+          onUpdated={handleUpdated}
           onCheckCatalog={refreshSuppliers}
         />
       )}
@@ -228,11 +265,17 @@ export default function SuppliersAdminPage() {
                       <th scope="col" className={styles.desktopOnly}>
                         Примітка
                       </th>
+                      <th scope="col">Дії</th>
                     </tr>
                   </thead>
                   <tbody className={styles.tableBody}>
                     {data.map((supplier) => (
-                      <SupplierRow key={supplier.id} supplier={supplier} />
+                      <SupplierRow
+                        key={supplier.id}
+                        supplier={supplier}
+                        onEdit={handleEdit}
+                        disabled={Boolean(creating || editingSupplier)}
+                      />
                     ))}
                   </tbody>
                 </table>

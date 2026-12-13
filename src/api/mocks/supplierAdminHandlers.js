@@ -1,7 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { validateSupplierDraft } from '../supplierAdminEndpoints.js';
 import { mockAuthProblem, sessionCookieName } from './authHandlers.js';
-import { createMockInventory, mockSuppliers } from './receiptHandlers.js';
+import {
+  createMockInventory,
+  mockSuppliers,
+  productNotFound,
+} from './receiptHandlers.js';
 
 const headers = { 'Cache-Control': 'no-store' };
 
@@ -77,5 +81,89 @@ export function createSupplierAdminHandlers(
       suppliers.push(supplier);
       return HttpResponse.json(supplier, { status: 201, headers });
     }),
+    http.put(
+      `${origin}/api/suppliers/:id`,
+      async ({ cookies, params, request }) => {
+        const sessionId = cookies[sessionCookieName];
+        const denied = ownerProblem(sessionId);
+        if (denied) return denied;
+        if (
+          !scenario.allowsCsrf(
+            sessionId,
+            cookies['__Host-zapasok-csrf'],
+            request.headers.get('X-XSRF-TOKEN'),
+          )
+        )
+          return mockAuthProblem('CSRF_REJECTED');
+
+        if (request.url.includes('?')) return mockAuthProblem('BAD_REQUEST');
+        if (
+          request.headers
+            .get('Content-Type')
+            ?.split(';')[0]
+            .trim()
+            .toLowerCase() !== 'application/json'
+        ) {
+          return mockAuthProblem('UNSUPPORTED_MEDIA_TYPE');
+        }
+        let draft;
+        try {
+          draft = await request.json();
+        } catch {
+          return mockAuthProblem('BAD_REQUEST');
+        }
+        if (!draft || typeof draft !== 'object' || Array.isArray(draft)) {
+          return mockAuthProblem('BAD_REQUEST');
+        }
+        const errors = validateSupplierDraft(draft);
+        if (Object.keys(errors).length > 0) {
+          return HttpResponse.json(
+            {
+              type: 'about:blank',
+              title: 'Validation failed',
+              status: 422,
+              code: 'VALIDATION_FAILED',
+              fieldErrors: Object.fromEntries(
+                Object.keys(errors).map((field) => [field, ['INVALID']]),
+              ),
+            },
+            { status: 422, headers },
+          );
+        }
+        const supplierId = Number(params.id);
+        if (
+          !Number.isSafeInteger(supplierId) ||
+          supplierId < 1 ||
+          String(supplierId) !== params.id
+        ) {
+          return productNotFound();
+        }
+        const suppliers = inventory.suppliers ?? mockSuppliers(inventory);
+        inventory.suppliers = suppliers;
+        const supplier = suppliers.find((item) => item.id === supplierId);
+        if (!supplier) return productNotFound();
+        supplier.name = draft.name.trim();
+        supplier.phone = draft.phone.trim();
+        supplier.deliveryDays = draft.deliveryDays;
+        supplier.deliveryNote = draft.deliveryNote ?? null;
+        for (const product of inventory.products ?? []) {
+          if (product.supplierId === supplier.id) {
+            product.supplierName = supplier.name;
+          }
+        }
+        for (const product of inventory.products ?? []) {
+          if (product.supplierId !== supplier.id) continue;
+          const detail = inventory.details?.[product.id];
+          if (detail) {
+            detail.supplier = {
+              id: supplier.id,
+              name: supplier.name,
+              deliveryDays: supplier.deliveryDays,
+            };
+          }
+        }
+        return HttpResponse.json(supplier, { status: 200, headers });
+      },
+    ),
   ];
 }

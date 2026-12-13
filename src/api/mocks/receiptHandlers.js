@@ -150,8 +150,10 @@ export function sortBatches(batches) {
     .map(({ batch }) => batch);
 }
 
-function synthesizeDetail(product, batch, movement) {
-  const supplier = suppliersById[product.supplierId];
+function synthesizeDetail(product, batch, movement, inventory) {
+  const supplier =
+    mockSuppliers(inventory).find((item) => item.id === product.supplierId) ??
+    suppliersById[product.supplierId];
   const detail = {
     id: product.id,
     name: product.name,
@@ -162,7 +164,11 @@ function synthesizeDetail(product, batch, movement) {
     detail.defaultShelfLifeDays = product.defaultShelfLifeDays;
   }
   detail.packageSize = product.packageSize;
-  detail.supplier = globalThis.structuredClone(supplier);
+  detail.supplier = {
+    id: supplier.id,
+    name: supplier.name,
+    deliveryDays: supplier.deliveryDays,
+  };
   detail.currentStock = product.currentStock;
   detail.dailyConsumption = product.dailyConsumption;
   detail.daysRemaining = product.daysRemaining;
@@ -329,6 +335,7 @@ export function createReceiptHandlers(
           { ...product, currentStock: newStock },
           batch,
           movement,
+          inventory,
         );
         inventory.details[product.id] = detail;
       } else {

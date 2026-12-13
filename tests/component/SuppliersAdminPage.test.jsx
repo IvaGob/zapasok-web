@@ -226,6 +226,50 @@ function fillCreationForm({ name, phone, deliveryDays, deliveryNote } = {}) {
     });
 }
 
+function editRequestFn({ onUpdate, onRead } = {}) {
+  const state = { updated: null, readCount: 0 };
+  return vi.fn(async (url, options) => {
+    if (options?.method === 'PUT') {
+      const id = Number(url.split('/').pop());
+      const body = JSON.parse(options.body);
+      const result = await onUpdate();
+      state.updated = { id, ...body, deliveryNote: body.deliveryNote ?? null };
+      return result;
+    }
+    state.readCount += 1;
+    if (state.readCount > 1 && onRead) {
+      await onRead(state.readCount);
+    }
+    return {
+      items: globalThis.structuredClone(
+        suppliersFixture.map((supplier) =>
+          state.updated && supplier.id === state.updated.id
+            ? state.updated
+            : supplier,
+        ),
+      ),
+    };
+  });
+}
+
+async function openEditForm(name) {
+  expect(
+    await screen.findByRole('button', { name: `Редагувати ${name}` }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: `Редагувати ${name}` }));
+  return screen.getByRole('heading', { name: 'Редагувати постачальника' });
+}
+
+function fillEditForm({ name, phone, deliveryDays, deliveryNote } = {}) {
+  fillCreationForm({ name, phone, deliveryDays, deliveryNote });
+}
+
+function putCalls(requestFn) {
+  return requestFn.mock.calls.filter(
+    ([, options]) => options?.method === 'PUT',
+  );
+}
+
 test('opens the creation form with focus on its heading', async () => {
   const requestFn = creationRequestFn({
     onCreate: async () => createdSupplier,
@@ -389,4 +433,252 @@ test('blocks duplicate submissions while creation is pending', async () => {
 
   pending.resolve(createdSupplier);
   expect(await screen.findByText('Постачальника створено.')).toBeTruthy();
+});
+
+test('shows an actions column with an edit button for every supplier', async () => {
+  const requestFn = editRequestFn({
+    onUpdate: async () => ({ ...suppliersFixture[0] }),
+  });
+  renderSuppliers(requestFn);
+
+  expect(await screen.findByRole('columnheader', { name: 'Дії' })).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Редагувати Молочний Двір' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Редагувати Фруктовий Світ' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Редагувати Кава Плюс' }),
+  ).toBeTruthy();
+});
+
+test('opens the edit form prefilled from the selected supplier row', async () => {
+  const requestFn = editRequestFn({
+    onUpdate: async () => ({ ...suppliersFixture[0] }),
+  });
+  renderSuppliers(requestFn);
+
+  const heading = await openEditForm('Кава Плюс');
+
+  expect(document.activeElement).toBe(heading);
+  expect(screen.getByLabelText('Назва постачальника').value).toBe('Кава Плюс');
+  expect(screen.getByLabelText('Телефон').value).toBe('+380443000003');
+  expect(screen.getByLabelText('Термін доставки (днів)').value).toBe('5');
+  expect(screen.getByLabelText('Примітка (необов’язково)').value).toBe(
+    'Щопʼятниці',
+  );
+  expect(document.getElementById('edit-supplier-name')).toBeTruthy();
+  expect(document.getElementById('edit-supplier-phone')).toBeTruthy();
+  expect(document.getElementById('edit-supplier-deliveryDays')).toBeTruthy();
+  expect(document.getElementById('edit-supplier-deliveryNote')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Додати постачальника' }),
+  ).toBeNull();
+});
+
+test('opens the edit form with an empty note for a supplier without one', async () => {
+  const requestFn = editRequestFn({
+    onUpdate: async () => ({ ...suppliersFixture[1] }),
+  });
+  renderSuppliers(requestFn);
+
+  await openEditForm('Молочний Двір');
+
+  expect(screen.getByLabelText('Назва постачальника').value).toBe(
+    'Молочний Двір',
+  );
+  expect(screen.getByLabelText('Примітка (необов’язково)').value).toBe('');
+});
+
+test('updates a supplier, reloads the catalog and confirms the result', async () => {
+  const updatedSupplier = {
+    id: 3,
+    name: 'Кава Плюс Оновлено',
+    phone: '+380449999999',
+    deliveryDays: 4,
+    deliveryNote: null,
+  };
+  const requestFn = editRequestFn({
+    onUpdate: async () => updatedSupplier,
+  });
+  renderSuppliers(requestFn);
+  await openEditForm('Кава Плюс');
+  fillEditForm({
+    name: ' Кава Плюс Оновлено ',
+    phone: ' +380449999999 ',
+    deliveryDays: 4,
+    deliveryNote: '',
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+  expect(await screen.findByText('Постачальника оновлено.')).toBeTruthy();
+  expect(await screen.findByText('Кава Плюс Оновлено')).toBeTruthy();
+  expect(screen.queryByText('Щопʼятниці')).toBeNull();
+  expect(screen.getByText('+380449999999 · 4 дні')).toBeTruthy();
+  expect(
+    screen.queryByRole('heading', { name: 'Редагувати постачальника' }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Постачальники' }),
+  );
+
+  const puts = putCalls(requestFn);
+  expect(puts).toHaveLength(1);
+  expect(puts[0][0]).toBe('/api/suppliers/3');
+  const body = JSON.parse(puts[0][1].body);
+  expect(body).toEqual({
+    name: 'Кава Плюс Оновлено',
+    phone: '+380449999999',
+    deliveryDays: 4,
+  });
+  expect(Object.hasOwn(body, 'deliveryNote')).toBe(false);
+});
+
+test('keeps the edit draft after a 422 and allows correcting the flagged field', async () => {
+  let attempt = 0;
+  const requestFn = editRequestFn({
+    onUpdate: async () => {
+      attempt += 1;
+      if (attempt === 1) {
+        throw Object.assign(new Error('validation'), {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          fieldErrors: { phone: 'Введіть телефон до 40 символів.' },
+          message: 'Перевірте дані постачальника.',
+        });
+      }
+      return {
+        id: 1,
+        name: 'Молочний Двір',
+        phone: '+380442010002',
+        deliveryDays: 1,
+        deliveryNote: null,
+      };
+    },
+  });
+  renderSuppliers(requestFn);
+  await openEditForm('Молочний Двір');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+  expect(
+    await screen.findByText('Введіть телефон до 40 символів.'),
+  ).toBeTruthy();
+  expect(await screen.findByText(/повторіть збереження/)).toBeTruthy();
+  expect(screen.getByLabelText('Телефон').value).toBe('+380442010001');
+  expect(screen.getByRole('button', { name: 'Зберегти зміни' })).toBeTruthy();
+
+  fillEditForm({ phone: '+380442010002' });
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+  expect(await screen.findByText('Постачальника оновлено.')).toBeTruthy();
+});
+
+test('blocks resubmission after a stale edit 404 and offers a catalog review', async () => {
+  const requestFn = editRequestFn({
+    onUpdate: async () => {
+      throw Object.assign(new Error('not found'), { status: 404 });
+    },
+  });
+  renderSuppliers(requestFn);
+  await openEditForm('Фруктовий Світ');
+  fillEditForm({ name: 'Застаріла назва' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+  expect(
+    await screen.findByText(/міг застаріти або більше недоступний/),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Перевірити каталог' }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Зберегти зміни' })).toBeNull();
+  expect(putCalls(requestFn)).toHaveLength(1);
+});
+
+test('treats a failed update dispatch as uncertain and blocks resubmission', async () => {
+  const requestFn = editRequestFn({
+    onUpdate: async () => {
+      throw Object.assign(new Error('server error'), { status: 500 });
+    },
+  });
+  renderSuppliers(requestFn);
+  await openEditForm('Кава Плюс');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+  expect(
+    await screen.findByText(
+      'Постачальник міг бути оновлений. Перевірте каталог перед новою спробою.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Перевірити каталог' }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Зберегти зміни' })).toBeNull();
+  expect(putCalls(requestFn)).toHaveLength(1);
+});
+
+test('confirmed update with a failed refresh offers read retry only', async () => {
+  const updatedSupplier = {
+    id: 2,
+    name: 'Фруктовий Світ Оновлено',
+    phone: '+380442000099',
+    deliveryDays: 3,
+    deliveryNote: 'Нова примітка',
+  };
+  let refreshAttempt = 0;
+  const requestFn = editRequestFn({
+    onUpdate: async () => updatedSupplier,
+    onRead: async () => {
+      refreshAttempt += 1;
+      if (refreshAttempt === 1) {
+        throw Object.assign(new Error('boom'), { status: 500 });
+      }
+    },
+  });
+  renderSuppliers(requestFn);
+  await openEditForm('Фруктовий Світ');
+  fillEditForm({
+    name: 'Фруктовий Світ Оновлено',
+    phone: '+380442000099',
+    deliveryDays: 3,
+    deliveryNote: 'Нова примітка',
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+  expect(
+    await screen.findByText('Не вдалося завантажити дані. Спробуйте ще раз.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Не вдалося завантажити дані',
+  );
+  expect(putCalls(requestFn)).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Повторити' }));
+
+  expect(await screen.findByText('Фруктовий Світ Оновлено')).toBeTruthy();
+  expect(putCalls(requestFn)).toHaveLength(1);
+});
+
+test('cancels editing without sending a request and returns focus to the add button', async () => {
+  const requestFn = editRequestFn({
+    onUpdate: async () => ({ ...suppliersFixture[0] }),
+  });
+  renderSuppliers(requestFn);
+  await openEditForm('Кава Плюс');
+  fillEditForm({ name: 'Не зберігати' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
+
+  expect(
+    screen.queryByRole('heading', { name: 'Редагувати постачальника' }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Додати постачальника' }),
+  );
+  expect(putCalls(requestFn)).toHaveLength(0);
 });

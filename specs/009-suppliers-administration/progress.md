@@ -31,3 +31,19 @@ Evidence: `.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-2/t002-eslint.log (exit 0)
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-2/t002-build.log (exit 0)
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-1/failure.json (format:check failure repaired)
+
+## T003 — 2026-12-13T01:42:02+00:00
+
+Developer: Implemented supplier edit: prefilled SupplierForm from SuppliersAdminPage, full PUT /api/suppliers/{id} through endpoint, protected-write client proof (PUT only, DELETE excluded), MSW handler with validation/404/stale handling and sync to product summaries, existing details and first-receipt fallback. Verified purchase mock reads current suppliers dynamically. Matching 200 identity, omitted-note clearing, stale 404, failed refresh and uncertain responses covered. Focused tests, lint, format check and build pass; full verify left to Ralph.
+
+Reviewer: T003 implementation satisfies acceptance criteria: SupplierForm prefilled from selected row, full PUT /api/suppliers/{id} wired through client exact-target gate, endpoints (matching-200 identity decode, no replay), MSW handler (owner/CSRF/canonical-ID/422-before-404, omitted deliveryNote clears, linked product summaries and detail projections synchronized), receipt first-receipt fallback resolves current supplier, purchase plan reads current directory. Tests cover prefill, clearing, stale 404 blocking resubmission, uncertain response, confirmed update with failed refresh (read-retry only, single PUT), and unchanged stock/batches/movements. All six independent verification checks exit 0 (301 tests total across writes/links/inventory suites plus build/lint/format). No scope creep into DELETE (T004), no weakened tests, route guards untouched. Informational: Products/Stock/Receiving reflection is evidenced by the receipt/purchase handler next-read tests plus the passing component suites in check-03 rather than edit-specific UI tests for each page; this matches the task's verification approach and leaves no actionable gap.
+
+Independent checks: 6 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/vitest-component.log (22 passed)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/vitest-focused.log (184 passed across supplierAdmin/client/client.http/receiptHandlers/purchaseHandlers/SuppliersAdminPage)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/lint-focused.log (eslint exit 0, empty)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/format-focused.log (prettier check exit 0)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/build.log (vite build exit 0)

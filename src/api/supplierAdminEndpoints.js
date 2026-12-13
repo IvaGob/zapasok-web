@@ -81,6 +81,31 @@ function mapSupplierProblem(problem, { status }) {
 
 export function createSupplierAdminEndpoints(request) {
   return {
+    updateSupplier(supplierId, draft) {
+      return request(
+        `/api/suppliers/${supplierId}`,
+        {
+          method: 'PUT',
+          redirect: 'error',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(draft),
+        },
+        {
+          protectedWrite: true,
+          mapProblem: mapSupplierProblem,
+          decodeSuccess(bytes, metadata) {
+            const supplier = decodeJson(bytes, metadata, 200);
+            if (!validSupplier(supplier)) {
+              throw new TypeError('Invalid updated supplier');
+            }
+            if (supplier.id !== supplierId) {
+              throw new TypeError('Supplier id mismatch');
+            }
+            return supplier;
+          },
+        },
+      );
+    },
     createSupplier(draft) {
       return request(
         '/api/suppliers',

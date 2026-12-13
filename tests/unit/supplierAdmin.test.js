@@ -164,7 +164,12 @@ test.each([
   ['/api/suppliers?', 'POST', false],
   ['/api/suppliers?debug=1', 'POST', false],
   ['/api/suppliers/', 'POST', false],
-  ['/api/suppliers/1', 'PUT', false],
+  ['/api/suppliers/1', 'PUT', true],
+  ['/api/suppliers/1?debug=1', 'PUT', false],
+  ['/api/suppliers/1/', 'PUT', false],
+  ['/api/suppliers/01', 'PUT', false],
+  ['/api/suppliers/0', 'PUT', false],
+  ['https://foreign.test/api/suppliers/1', 'PUT', false],
   ['/api/suppliers/1', 'DELETE', false],
   ['https://foreign.test/api/suppliers', 'POST', false],
   ['/api/suppliers', 'GET', false],
@@ -183,4 +188,132 @@ test.each([
     expect(fetchImpl.mock.calls[0][1].headers.has('X-XSRF-TOKEN')).toBe(false);
   }
   expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
+
+test('owner updates a supplier and the update is visible in the Products supplier list', async () => {
+  const { open } = setup();
+  const owner = open('Owner');
+
+  const updated = await owner.suppliers.updateSupplier(1, {
+    name: '  Оновлений постачальник  ',
+    phone: '  +380449999999  ',
+    deliveryDays: 4,
+    deliveryNote: 'Нова примітка',
+  });
+
+  expect(updated).toEqual({
+    id: 1,
+    name: 'Оновлений постачальник',
+    phone: '+380449999999',
+    deliveryDays: 4,
+    deliveryNote: 'Нова примітка',
+  });
+  const listed = await owner.admin.listSuppliers();
+  expect(listed.find((supplier) => supplier.id === 1)).toEqual(updated);
+});
+
+test('omitting deliveryNote on update clears the stored note', async () => {
+  const { open } = setup();
+  const owner = open('Owner');
+
+  await owner.suppliers.updateSupplier(1, {
+    name: 'Постачальник',
+    phone: '+380440000001',
+    deliveryDays: 2,
+    deliveryNote: 'Тимчасова примітка',
+  });
+  const cleared = await owner.suppliers.updateSupplier(1, {
+    name: 'Постачальник',
+    phone: '+380440000001',
+    deliveryDays: 2,
+  });
+
+  expect(cleared.deliveryNote).toBeNull();
+  const listed = await owner.admin.listSuppliers();
+  expect(listed.find((supplier) => supplier.id === 1).deliveryNote).toBeNull();
+});
+
+test('treats an update for a missing supplier as 404 without changing inventory', async () => {
+  const { inventory, open } = setup();
+  const original = globalThis.structuredClone(inventory);
+
+  await expect(
+    open('Owner').suppliers.updateSupplier(9999, draft),
+  ).rejects.toMatchObject({ status: 404 });
+  expect(inventory).toEqual(original);
+});
+
+test('maps a 422 update to field errors without storing changes', async () => {
+  const { inventory, open } = setup();
+  const original = globalThis.structuredClone(inventory);
+
+  const submission = open('Owner').suppliers.updateSupplier(1, {
+    ...draft,
+    phone: '1'.repeat(41),
+  });
+
+  await expect(submission).rejects.toHaveProperty('status', 422);
+  await expect(submission).rejects.toHaveProperty('fieldErrors', {
+    phone: 'Введіть телефон до 40 символів.',
+  });
+  expect(inventory).toEqual(original);
+});
+
+test('requires a session and Owner role for updates', async () => {
+  const { open } = setup();
+  await expect(open().suppliers.updateSupplier(1, draft)).rejects.toMatchObject(
+    { status: 401 },
+  );
+  await expect(
+    open('Employee').suppliers.updateSupplier(1, draft),
+  ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+});
+
+test('treats a malformed 200 update response as unconfirmed and does not replay', async () => {
+  const { fetchImpl } = setup().open('Owner');
+  const transport = vi.fn((url, options) =>
+    url === '/api/suppliers/1'
+      ? Promise.resolve(globalThis.Response.json({}, { status: 200 }))
+      : fetchImpl(url, options),
+  );
+  const suppliers = createSupplierAdminEndpoints(
+    createApiClient({ fetchImpl: transport }),
+  );
+  await expect(suppliers.updateSupplier(1, draft)).rejects.toMatchObject({
+    kind: 'decode',
+  });
+  expect(transport.mock.calls.map(([url]) => url)).toEqual([
+    '/api/auth/csrf',
+    '/api/suppliers/1',
+  ]);
+});
+
+test('treats a mismatched id in a 200 update response as unconfirmed and does not replay', async () => {
+  const { fetchImpl } = setup().open('Owner');
+  const transport = vi.fn((url, options) =>
+    url === '/api/suppliers/1'
+      ? Promise.resolve(
+          globalThis.Response.json(
+            {
+              id: 2,
+              name: 'Інший постачальник',
+              phone: '+380440000000',
+              deliveryDays: 3,
+              deliveryNote: null,
+            },
+            { status: 200 },
+          ),
+        )
+      : fetchImpl(url, options),
+  );
+  const suppliers = createSupplierAdminEndpoints(
+    createApiClient({ fetchImpl: transport }),
+  );
+  await expect(suppliers.updateSupplier(1, draft)).rejects.toMatchObject({
+    kind: 'decode',
+  });
+  expect(transport.mock.calls.map(([url]) => url)).toEqual([
+    '/api/auth/csrf',
+    '/api/suppliers/1',
+  ]);
 });

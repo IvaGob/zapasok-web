@@ -28,10 +28,21 @@ function readDraft(form) {
 
 export default function SupplierForm({
   endpoints,
+  supplier,
   onCancel,
   onCreated,
+  onUpdated,
   onCheckCatalog,
 }) {
+  const editing = supplier != null;
+  const initialValues = editing
+    ? {
+        name: supplier.name,
+        phone: supplier.phone,
+        deliveryDays: supplier.deliveryDays,
+        deliveryNote: supplier.deliveryNote ?? '',
+      }
+    : {};
   const [fieldErrors, setFieldErrors] = useState({});
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
@@ -59,11 +70,16 @@ export default function SupplierForm({
     setPending(true);
     let confirmed = false;
     try {
-      await endpoints.createSupplier({
+      const trimmed = {
         ...draft,
         name: draft.name.trim(),
         phone: draft.phone.trim(),
-      });
+      };
+      if (editing) {
+        await endpoints.updateSupplier(supplier.id, trimmed);
+      } else {
+        await endpoints.createSupplier(trimmed);
+      }
       confirmed = true;
     } catch (error) {
       if (error?.beforeDispatch) {
@@ -71,6 +87,11 @@ export default function SupplierForm({
       } else if (error?.status === 422) {
         setFieldErrors(error.fieldErrors ?? {});
         setMessage('Перевірте дані постачальника та повторіть збереження.');
+      } else if (editing && error?.status === 404) {
+        setUncertain(true);
+        setMessage(
+          'Не вдалося зберегти зміни: постачальник міг застаріти або більше недоступний. Перевірте каталог перед новою спробою.',
+        );
       } else if (error?.status === 403) {
         setMessage('Доступ заборонено або не вдалося підтвердити запит.');
       } else if (error?.status === 400 || error?.status === 415) {
@@ -78,20 +99,25 @@ export default function SupplierForm({
       } else if (error?.status !== 401) {
         setUncertain(true);
         setMessage(
-          'Постачальник міг бути створений. Перевірте каталог перед новою спробою.',
+          editing
+            ? 'Постачальник міг бути оновлений. Перевірте каталог перед новою спробою.'
+            : 'Постачальник міг бути створений. Перевірте каталог перед новою спробою.',
         );
       }
     } finally {
       locked.current = false;
       setPending(false);
     }
-    if (confirmed) onCreated();
+    if (confirmed) {
+      if (editing) onUpdated?.();
+      else onCreated();
+    }
   }
 
   return (
     <form className={styles.supplierForm} onSubmit={submit} noValidate>
       <h2 ref={heading} tabIndex={-1}>
-        Новий постачальник
+        {editing ? 'Редагувати постачальника' : 'Новий постачальник'}
       </h2>
       <fieldset
         className={styles.formFields}
@@ -99,7 +125,7 @@ export default function SupplierForm({
         aria-label="Дані постачальника"
       >
         {fields.map(({ name, label, min, step, optional }) => {
-          const id = `new-supplier-${name}`;
+          const id = `${editing ? 'edit' : 'new'}-supplier-${name}`;
           const error = fieldErrors[name];
           return (
             <div className={styles.supplierField} key={name}>
@@ -107,6 +133,7 @@ export default function SupplierForm({
               <input
                 id={id}
                 name={name}
+                defaultValue={initialValues[name]}
                 required={!optional}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${id}-error` : undefined}
@@ -148,7 +175,11 @@ export default function SupplierForm({
               className={styles.primaryButton}
               disabled={pending}
             >
-              {pending ? 'Збереження…' : 'Зберегти постачальника'}
+              {pending
+                ? 'Збереження…'
+                : editing
+                  ? 'Зберегти зміни'
+                  : 'Зберегти постачальника'}
             </button>
             <button
               type="button"
