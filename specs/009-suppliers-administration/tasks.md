@@ -12,7 +12,7 @@ Use one credentialed client. Test exact same-origin method/path matching and nea
 
 ## Phase 3 — US1 · Review active suppliers (P1)
 
-- [ ] T001 [US1] Replace only the Owner /suppliers placeholder in `src/routing/AppRouter.jsx` with `src/pages/SuppliersAdminPage.jsx` and `src/pages/SuppliersAdminPage.module.css`.
+- [x] T001 [US1] Replace only the Owner /suppliers placeholder in `src/routing/AppRouter.jsx` with `src/pages/SuppliersAdminPage.jsx` and `src/pages/SuppliersAdminPage.module.css`.
   - Prerequisites — Maintainer approval for mock-first work as described above.
   - Follow `src/pages/ProductsAdminPage.jsx` and `src/pages/ProductsAdminPage.module.css`. Reuse listSuppliers in `src/api/productAdminEndpoints.js` and GET in `src/api/mocks/productAdminHandlers.js`. Show all four fields ordered by [Supplier.id](data-model.md#supplier-data-and-transitions) ascending, without search or filters.
   - Test in `tests/component/SuppliersAdminPage.test.jsx`, `tests/component/AppRouter.test.jsx` and `tests/unit/productAdmin.test.js`. Verify active-only desktop/mobile results, loading, empty, malformed/error and retry. Confirm hidden Employee navigation, redirect to Today, retained Stock access, signed-out login and direct API denial.
