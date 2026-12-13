@@ -20,7 +20,7 @@ Use [ralph.json](ralph.json) for exact test paths. Extend existing tests and pre
 
 ## Phase 4 — US2 · Secure sessions (P1)
 
-- [ ] T002 [US2] Verify authentication and security compatibility in `src/api/{client,authEndpoints,authErrors}.js`, `src/auth/{AuthProvider.jsx,validation.js}` and `src/routing/RequireAuth.jsx`. Create `tests/live/integration.smoke.js`.
+- [x] T002 [US2] Verify authentication and security compatibility in `src/api/{client,authEndpoints,authErrors}.js`, `src/auth/{AuthProvider.jsx,validation.js}` and `src/routing/RequireAuth.jsx`. Create `tests/live/integration.smoke.js`.
   - Prerequisites — T001.
   - Extend session and authentication checks for all seven authentication operations under docs/api/authentication.openapi.yaml. Exercise both roles, credentialed cookies, original username case and unchanged password, exact identity and UTC expiry, reload, failed login/logout, rotation, session loss, role change and public routes without loops. Check recovery privacy, cooldown, masked hints, reset, supersession, expiry and reuse.
   - Follow [data-model.md](data-model.md) fields Session.provider generation, Session.identity, Session.account username, Session.role, Session.UTC deadline, Session.session-bound in-memory proof and Write attempt.Operation, Write attempt.session generation, Write attempt.proof availability, Write attempt.dispatch state, Write attempt.validated outcome. Require current X-XSRF-TOKEN for every POST/PUT/DELETE including public calls. Renew after rotation/reset. Distinguish 401 and 403 codes. Block missing proof and never replay uncertain writes.

@@ -769,4 +769,96 @@ describe('authentication errors over HTTP', () => {
     await rejected;
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
+  it.each([
+    ['POST', '/api/receipts'],
+    ['POST', '/api/shift-close'],
+    ['POST', '/api/products'],
+    ['POST', '/api/suppliers'],
+    ['PUT', '/api/products/7'],
+    ['DELETE', '/api/products/7'],
+    ['PUT', '/api/suppliers/7'],
+    ['DELETE', '/api/suppliers/7'],
+  ])(
+    'never retries a protected %s write rejected with CSRF_REJECTED on %s',
+    async (method, path) => {
+      const protectedOrigin = 'https://frontend-fixture.test';
+      const bootstrap = vi.fn(() =>
+        HttpResponse.json({ token: 'protected-proof' }),
+      );
+      const mutate = vi.fn(
+        () =>
+          new HttpResponse(
+            JSON.stringify({
+              type: 'about:blank',
+              title: 'Request rejected',
+              status: 403,
+              code: 'CSRF_REJECTED',
+            }),
+            {
+              status: 403,
+              headers: { 'Content-Type': 'application/problem+json' },
+            },
+          ),
+      );
+      server.use(
+        http.get(`${protectedOrigin}/api/auth/csrf`, bootstrap),
+        http[method.toLowerCase()](`${protectedOrigin}${path}`, mutate),
+      );
+      const fetchImpl = vi.fn((target, options) =>
+        globalThis.fetch(new globalThis.URL(target, protectedOrigin), options),
+      );
+      const request = createApiClient({ fetchImpl });
+
+      await expect(
+        request(path, { method }, { protectedWrite: true }),
+      ).rejects.toMatchObject({
+        kind: 'http',
+        status: 403,
+        code: 'CSRF_REJECTED',
+      });
+      expect(bootstrap).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not dispatch a protected write when proof acquisition fails', async () => {
+    const protectedOrigin = 'https://frontend-fixture.test';
+    const bootstrap = vi.fn(
+      () =>
+        new HttpResponse(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Request rejected',
+            status: 500,
+            code: 'INTERNAL_ERROR',
+          }),
+          {
+            status: 500,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+    );
+    const mutate = vi.fn(() => HttpResponse.json({ ok: true }));
+    server.use(
+      http.get(`${protectedOrigin}/api/auth/csrf`, bootstrap),
+      http.post(`${protectedOrigin}/api/receipts`, mutate),
+    );
+    const fetchImpl = vi.fn((target, options) =>
+      globalThis.fetch(new globalThis.URL(target, protectedOrigin), options),
+    );
+    const request = createApiClient({ fetchImpl });
+
+    const error = await request(
+      '/api/receipts',
+      { method: 'POST' },
+      { protectedWrite: true },
+    ).catch((failure) => failure);
+    expect(error).toMatchObject({
+      kind: 'http',
+      status: 500,
+      beforeDispatch: true,
+    });
+    expect(bootstrap).toHaveBeenCalledTimes(1);
+    expect(mutate).not.toHaveBeenCalled();
+  });
 });
