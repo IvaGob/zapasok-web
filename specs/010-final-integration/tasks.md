@@ -43,7 +43,7 @@ Use [ralph.json](ralph.json) for exact test paths. Extend existing tests and pre
 
 ## Phase 7 — US5 · Final verification, integration report and documentation (P2)
 
-- [ ] T005 [US5] Create `README.md` and return the integration report through Ralph’s evidence field for controller publication in `specs/010-final-integration/progress.md`. Check [quickstart.md](quickstart.md) against [contracts/integration.md](contracts/integration.md).
+- [x] T005 [US5] Create `README.md` and return the integration report through Ralph’s evidence field for controller publication in `specs/010-final-integration/progress.md`. Check [quickstart.md](quickstart.md) against [contracts/integration.md](contracts/integration.md).
   - Prerequisites — T004.
   - Document npm ci, browser setup, secret-free .env.example to .env.local setup, mock/live commands, BACKEND_TARGET and restart, automated checks, opt-in smoke safety and links to blockers and evidence. Explain same-origin HTTPS, cookie and recovery configuration, API forwarding, deep links excluding /api and reset no-referrer/no-store headers.
   - Use [data-model.md](data-model.md) fields Finding.ID, Finding.operation, Finding.role, Finding.expected vs documented or observed behavior, Finding.source, Finding.reproduction, Finding.impact, Finding.classification, Finding.owner and Finding.required resolution. Separate frontend fixes, backend configuration, backend code, agreements and runtime gaps.

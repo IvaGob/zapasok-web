@@ -64,3 +64,21 @@ Evidence: `.sdd/logs/010-final-integration/runs/8a3c2e7f813a4f56984a7c332279e445
 
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/8a3c2e7f813a4f56984a7c332279e445/T004/attempt-2/probe-results.json
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/8a3c2e7f813a4f56984a7c332279e445/T004/attempt-2/lint-check.log
+
+## T005 — 2026-12-13T04:30:57+00:00
+
+Developer: Created repo-root README.md covering npm ci/browser setup, secret-free .env.example to .env.local, mock/live commands with BACKEND_TARGET restart, automated checks, opt-in smoke safety, blockers/evidence links, same-origin HTTPS deployment, cookie/recovery config, /api forwarding, deep links excluding /api, and reset no-referrer/no-store. Checked quickstart.md against contracts/integration.md (commands/env match; stale 'planned' header noted informationally, specs left unedited). Integration report uses all Finding and Check result data-model fields across the eight areas by role, preserving T001-T004 controlled results; live rows blocked/unverified (C1, B1-B3, A1, R1 open, F1 resolved). Ralph full npm run verify gate reported PENDING with baselines unchanged; no live pass claimed.
+
+Reviewer: README.md (sole change, untracked) covers npm ci/browser setup, secret-free .env.example->.env.local, mock/live commands with BACKEND_TARGET restart, automated checks, opt-in smoke safety, blockers/evidence links, same-origin HTTPS, cookie/recovery config, /api forwarding, deep links excluding /api, and reset no-referrer/no-store; verified against quickstart.md, contracts/integration.md, package.json and .env.example. Integration report uses all Finding fields separated into frontend (F1 resolved), backend config (C1), backend code (B1-B3), agreements (A1) and runtime gaps (R1), and all Check result fields for eight areas (controlled T001-T004 preserved, live rows blocked/unverified, no live launch in Ralph, sanitized refs only). Ralph verify gate correctly reported PENDING with baselines unchanged; controller check-01 full verify passed (lint/format/1206 unit/build/230 e2e/14 visual), progress.md untouched.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/010-final-integration/runs/9ee60d5e707843d88c4f28f0ceb3e307/T005/attempt-1` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/README.md
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/9ee60d5e707843d88c4f28f0ceb3e307/T005/attempt-1/integration-report.md
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/9ee60d5e707843d88c4f28f0ceb3e307/T005/attempt-1/smoke-refusal-probes.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/9ee60d5e707843d88c4f28f0ceb3e307/T005/attempt-1/lint.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/9ee60d5e707843d88c4f28f0ceb3e307/T005/attempt-1/format-check.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/9ee60d5e707843d88c4f28f0ceb3e307/T005/attempt-1/mockBootstrap-unit.log
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/010-final-integration/runs/9ee60d5e707843d88c4f28f0ceb3e307/T005/attempt-1/build.log
