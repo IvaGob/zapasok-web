@@ -32,6 +32,13 @@ function isExactProductTarget(url) {
   return target?.href === new globalThis.URL('/api/products', base).href;
 }
 
+function isExactSupplierTarget(url) {
+  const value = url instanceof globalThis.Request ? url.url : url;
+  const base = globalThis.location?.href ?? 'http://localhost/';
+  const target = globalThis.URL.parse(value, base);
+  return target?.href === new globalThis.URL('/api/suppliers', base).href;
+}
+
 function isExactProductUpdateTarget(url) {
   const value = url instanceof globalThis.Request ? url.url : url;
   const base = globalThis.location?.href ?? 'http://localhost/';
@@ -42,6 +49,18 @@ function isExactProductUpdateTarget(url) {
   const id = Number(match[1]);
   if (!Number.isSafeInteger(id) || String(id) !== match[1]) return false;
   return target.href === new globalThis.URL(`/api/products/${id}`, base).href;
+}
+
+function isExactSupplierUpdateTarget(url) {
+  const value = url instanceof globalThis.Request ? url.url : url;
+  const base = globalThis.location?.href ?? 'http://localhost/';
+  const target = globalThis.URL.parse(value, base);
+  if (!target) return false;
+  const match = /^\/api\/suppliers\/([1-9]\d*)$/.exec(target.pathname);
+  if (!match) return false;
+  const id = Number(match[1]);
+  if (!Number.isSafeInteger(id) || String(id) !== match[1]) return false;
+  return target.href === new globalThis.URL(`/api/suppliers/${id}`, base).href;
 }
 
 export class ApiError extends Error {
@@ -109,9 +128,12 @@ export function createApiClient({
       protectedWrite === true &&
       ((requestMethod === 'POST' &&
         (protectedWritePaths.has(targetPath(url)) ||
-          isExactProductTarget(url))) ||
+          isExactProductTarget(url) ||
+          isExactSupplierTarget(url))) ||
         ((requestMethod === 'PUT' || requestMethod === 'DELETE') &&
-          isExactProductUpdateTarget(url))) &&
+          isExactProductUpdateTarget(url)) ||
+        ((requestMethod === 'PUT' || requestMethod === 'DELETE') &&
+          isExactSupplierUpdateTarget(url))) &&
       !isAuthTarget(url);
     if (isProtectedWrite) {
       // Acquire same-session proof before dispatch. A proof failure or abort

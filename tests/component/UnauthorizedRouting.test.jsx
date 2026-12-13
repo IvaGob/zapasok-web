@@ -64,6 +64,21 @@ vi.mock('../../src/pages/ShiftClosePage.jsx', () => ({
   },
 }));
 
+// T001 (009-suppliers-administration) replaced the '/suppliers'
+// placeholder with SuppliersAdminPage, which owns its own requests.
+// Stub the page with the probe (and no fetch of its own) so this suite
+// keeps exercising '/suppliers'.
+vi.mock('../../src/pages/SuppliersAdminPage.jsx', () => ({
+  default: function FixtureSuppliersAdminPage() {
+    return (
+      <>
+        <h1>Постачальники</h1>
+        <RequestProbe />
+      </>
+    );
+  },
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

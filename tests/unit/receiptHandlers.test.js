@@ -12,6 +12,7 @@ import { createApiClient } from '../../src/api/client.js';
 import { createReceiptEndpoints } from '../../src/api/receiptEndpoints.js';
 import { createStockEndpoints } from '../../src/api/stockEndpoints.js';
 import { createTodayEndpoints } from '../../src/api/todayEndpoints.js';
+import { createSupplierAdminEndpoints } from '../../src/api/supplierAdminEndpoints.js';
 import {
   createAuthHandlers,
   sessionCookieName,
@@ -26,6 +27,7 @@ import {
   populatedProducts,
 } from '../../src/api/mocks/stockHandlers.js';
 import { createTodayHandlers } from '../../src/api/mocks/todayHandlers.js';
+import { createSupplierAdminHandlers } from '../../src/api/mocks/supplierAdminHandlers.js';
 import { createMockBrowser, server } from '../fixtures/mswServer.js';
 
 const origin = 'https://receipt-fixture.test';
@@ -48,6 +50,7 @@ function setup({ adjustInventory } = {}) {
     ...createTodayHandlers(scenario, { origin, inventory }),
     ...createStockHandlers(scenario, { origin, inventory }),
     ...createReceiptHandlers(scenario, { origin, inventory }),
+    ...createSupplierAdminHandlers(scenario, { origin, inventory }),
   );
   const onUnauthorized = vi.fn();
 
@@ -62,6 +65,7 @@ function setup({ adjustInventory } = {}) {
       jar,
       receipts: createReceiptEndpoints(request),
       stock: createStockEndpoints(request),
+      suppliers: createSupplierAdminEndpoints(request),
       today: createTodayEndpoints(request),
     };
   }
@@ -550,5 +554,61 @@ describe('session-aware receipt mock handlers', () => {
     expect(afterToday.lowStock.find((alert) => alert.productId === 15)).toEqual(
       beforeToday.lowStock.find((alert) => alert.productId === 15),
     );
+  });
+
+  it('reflects a supplier edit in product summaries, details and first-receipt details', async () => {
+    const { open } = setup();
+    const owner = open('Owner');
+
+    const detailBefore = await owner.stock.getProduct(42);
+    const listBefore = await owner.stock.listProducts();
+    const milkBefore = listBefore.items.find((item) => item.id === 42);
+    expect(milkBefore.supplierName).toBe('Молочна ферма «Луг»');
+
+    const updated = await owner.suppliers.updateSupplier(1, {
+      name: 'Оновлена молочна ферма',
+      phone: '+380449999999',
+      deliveryDays: 4,
+    });
+    expect(updated).toEqual({
+      id: 1,
+      name: 'Оновлена молочна ферма',
+      phone: '+380449999999',
+      deliveryDays: 4,
+      deliveryNote: null,
+    });
+
+    const listAfter = await owner.stock.listProducts();
+    for (const id of [42, 11, 12]) {
+      const product = listAfter.items.find((item) => item.id === id);
+      expect(product.supplierName).toBe('Оновлена молочна ферма');
+      expect(product.supplierId).toBe(1);
+    }
+    expect(listAfter.items.find((item) => item.id === 13).supplierName).toBe(
+      'Кава Плюс',
+    );
+
+    const detailAfter = await owner.stock.getProduct(42);
+    expect(detailAfter.supplier).toEqual({
+      id: 1,
+      name: 'Оновлена молочна ферма',
+      deliveryDays: 4,
+    });
+    expect(detailAfter.currentStock).toBe(detailBefore.currentStock);
+    expect(detailAfter.batches).toEqual(detailBefore.batches);
+    expect(detailAfter.recentMovements).toEqual(detailBefore.recentMovements);
+
+    await owner.receipts.createReceipt({
+      productId: 12,
+      quantity: 10,
+      receivedDate: '2026-12-12',
+      expiryDate: '2026-12-20',
+    });
+    const yogurtDetail = await owner.stock.getProduct(12);
+    expect(yogurtDetail.supplier).toEqual({
+      id: 1,
+      name: 'Оновлена молочна ферма',
+      deliveryDays: 4,
+    });
   });
 });

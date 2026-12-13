@@ -1,0 +1,127 @@
+openapi: 3.1.0
+info:
+  title: zapasOk Supplier Administration writes
+  version: 0.1.0
+  description: |
+    Provisional for mocks only. Backend agreement pending. Owner session and CSRF required.
+    No query parameters. GET remains in products.openapi.yaml. No automatic replay.
+security:
+  - SessionCookie: []
+    CsrfHeader: []
+paths:
+  /api/suppliers:
+    post:
+      operationId: createSupplier
+      requestBody:
+        $ref: '#/components/requestBodies/Supplier'
+      responses:
+        '201':
+          $ref: '#/components/responses/Saved'
+        '400':
+          $ref: './products.openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './products.openapi.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './products.openapi.yaml#/components/responses/Forbidden'
+        '415':
+          $ref: './products.openapi.yaml#/components/responses/Unsupported'
+        '422':
+          $ref: './products.openapi.yaml#/components/responses/Invalid'
+        '500':
+          $ref: './products.openapi.yaml#/components/responses/Failure'
+  /api/suppliers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    put:
+      operationId: updateSupplier
+      requestBody:
+        $ref: '#/components/requestBodies/Supplier'
+      responses:
+        '200':
+          $ref: '#/components/responses/Saved'
+        '400':
+          $ref: './products.openapi.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './products.openapi.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './products.openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './products.openapi.yaml#/components/responses/Missing'
+        '415':
+          $ref: './products.openapi.yaml#/components/responses/Unsupported'
+        '422':
+          $ref: './products.openapi.yaml#/components/responses/Invalid'
+        '500':
+          $ref: './products.openapi.yaml#/components/responses/Failure'
+    delete:
+      operationId: archiveSupplier
+      description: No request body. Only active product links block archival, regardless of stock.
+      responses:
+        '204':
+          description: Supplier archived. No response body.
+        '401':
+          $ref: './products.openapi.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './products.openapi.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './products.openapi.yaml#/components/responses/Missing'
+        '409':
+          $ref: '#/components/responses/Linked'
+        '500':
+          $ref: './products.openapi.yaml#/components/responses/Failure'
+components:
+  securitySchemes:
+    SessionCookie:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/SessionCookie
+    CsrfHeader:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/CsrfHeader
+  requestBodies:
+    Supplier:
+      required: true
+      description: Full supplier details. Omission clears the note on PUT provisionally.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name, phone, deliveryDays]
+            properties:
+              name:
+                type: string
+                pattern: '.*\S.*'
+                maxLength: 120
+              phone:
+                type: string
+                pattern: '.*\S.*'
+                maxLength: 40
+              deliveryDays:
+                type: integer
+                minimum: 1
+              deliveryNote:
+                type: string
+                maxLength: 255
+  responses:
+    Saved:
+      description: Confirmed active supplier with assigned or unchanged ID.
+      content:
+        application/json:
+          schema:
+            $ref: ./products.openapi.yaml#/components/schemas/SupplierList/properties/items/items
+    Linked:
+      description: Active products still reference this supplier. No change.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: ./products.openapi.yaml#/components/schemas/Problem
+              - type: object
+                properties:
+                  status:
+                    const: 409
+                  code:
+                    const: SUPPLIER_HAS_ACTIVE_PRODUCTS

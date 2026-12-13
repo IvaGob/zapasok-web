@@ -175,7 +175,7 @@ test.each([
   ['https://foreign.test/api/products', 'POST', false],
   ['/api/products', 'GET', false],
   ['/api/products', 'PUT', false],
-  ['/api/suppliers', 'POST', false],
+  ['/api/suppliers', 'POST', true],
 ])('scopes proof for %s %s', async (url, method, withProof) => {
   const fetchImpl = vi.fn(
     async () => new globalThis.Response(null, { status: 204 }),
@@ -740,4 +740,53 @@ test('excludes an archived product from Purchase groups and CSV', async () => {
     .flatMap(({ items }) => items)
     .find(({ productId }) => productId !== 14);
   expect(csvAfter).toContain(unrelated.productName);
+});
+
+test('excludes an archived supplier from product choices and writes', async () => {
+  const { createSupplierAdminHandlers } =
+    await import('../../src/api/mocks/supplierAdminHandlers.js');
+  const { createSupplierAdminEndpoints } =
+    await import('../../src/api/supplierAdminEndpoints.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createSupplierAdminHandlers(scenario, { origin, inventory }));
+  const { admin, client } = open('Owner');
+  const suppliers = createSupplierAdminEndpoints(client);
+  const beforeList = await admin.listSuppliers();
+  await expect(suppliers.archiveSupplier(5)).resolves.toBeNull();
+  expect(inventory.archivedSupplierIds.has(5)).toBe(true);
+  const afterList = await admin.listSuppliers();
+  expect(afterList.map(({ id }) => id)).not.toContain(5);
+  expect(afterList).toEqual(beforeList.filter(({ id }) => id !== 5));
+  const beforeWrites = globalThis.structuredClone(inventory);
+  await expect(
+    admin.createProduct({ ...draft, supplierId: 5 }),
+  ).rejects.toMatchObject({ status: 404 });
+  const product14 = inventory.products.find(({ id }) => id === 14);
+  await expect(
+    admin.updateProduct(14, {
+      ...editDraftFor(product14),
+      supplierId: 5,
+    }),
+  ).rejects.toMatchObject({ status: 404 });
+  expect(inventory).toEqual(beforeWrites);
+});
+
+test('excludes a supplier of only archived products from product writes', async () => {
+  const { createSupplierAdminHandlers } =
+    await import('../../src/api/mocks/supplierAdminHandlers.js');
+  const { createSupplierAdminEndpoints } =
+    await import('../../src/api/supplierAdminEndpoints.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createSupplierAdminHandlers(scenario, { origin, inventory }));
+  const { admin, client } = open('Owner');
+  const suppliers = createSupplierAdminEndpoints(client);
+  await admin.archiveProduct(15);
+  await expect(suppliers.archiveSupplier(4)).resolves.toBeNull();
+  const listed = await admin.listSuppliers();
+  expect(listed.map(({ id }) => id)).not.toContain(4);
+  const beforeWrites = globalThis.structuredClone(inventory);
+  await expect(
+    admin.createProduct({ ...draft, supplierId: 4 }),
+  ).rejects.toMatchObject({ status: 404 });
+  expect(inventory).toEqual(beforeWrites);
 });

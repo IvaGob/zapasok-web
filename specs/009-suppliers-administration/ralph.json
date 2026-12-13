@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": [
+      "lint",
+      "format"
+    ],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "format": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "directory": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/SuppliersAdminPage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/unit/productAdmin.test.js"
+        ],
+        "required_files": [
+          "tests/component/SuppliersAdminPage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/unit/productAdmin.test.js"
+        ]
+      },
+      "writes": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/supplierAdmin.test.js",
+          "tests/component/SuppliersAdminPage.test.jsx",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js"
+        ],
+        "required_files": [
+          "tests/unit/supplierAdmin.test.js",
+          "tests/component/SuppliersAdminPage.test.jsx",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js"
+        ]
+      },
+      "links": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/productAdmin.test.js",
+          "tests/unit/purchaseHandlers.test.js"
+        ],
+        "required_files": [
+          "tests/unit/productAdmin.test.js",
+          "tests/unit/purchaseHandlers.test.js"
+        ]
+      },
+      "inventory": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/component/ProductsAdminPage.test.jsx",
+          "tests/component/StockPage.test.jsx",
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/PurchasePage.test.jsx"
+        ],
+        "required_files": [
+          "tests/unit/receiptHandlers.test.js",
+          "tests/component/ProductsAdminPage.test.jsx",
+          "tests/component/StockPage.test.jsx",
+          "tests/component/ReceivePage.test.jsx",
+          "tests/component/PurchasePage.test.jsx"
+        ]
+      }
+    },
+    "task_checks": {
+      "T001": [
+        "directory"
+      ],
+      "T002": [
+        "writes"
+      ],
+      "T003": [
+        "writes",
+        "links",
+        "inventory",
+        "build"
+      ],
+      "T004": [
+        "writes",
+        "links"
+      ]
+    }
+  },
+  "images": {
+    "default": [
+      "docs/design/screens/00_styli_ta_komponenty 1.png"
+    ]
+  }
+}

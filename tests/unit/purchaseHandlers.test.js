@@ -6,6 +6,7 @@ import {
   describe,
   expect,
   it,
+  test,
   vi,
 } from 'vitest';
 import { createApiClient } from '../../src/api/client.js';
@@ -14,6 +15,7 @@ import { createReceiptEndpoints } from '../../src/api/receiptEndpoints.js';
 import { createShiftEndpoints } from '../../src/api/shiftEndpoints.js';
 import { createStockEndpoints } from '../../src/api/stockEndpoints.js';
 import { createTodayEndpoints } from '../../src/api/todayEndpoints.js';
+import { createSupplierAdminEndpoints } from '../../src/api/supplierAdminEndpoints.js';
 import {
   createAuthHandlers,
   sessionCookieName,
@@ -27,6 +29,7 @@ import {
 import { createShiftHandlers } from '../../src/api/mocks/shiftHandlers.js';
 import { createStockHandlers } from '../../src/api/mocks/stockHandlers.js';
 import { createTodayHandlers } from '../../src/api/mocks/todayHandlers.js';
+import { createSupplierAdminHandlers } from '../../src/api/mocks/supplierAdminHandlers.js';
 import { createMockBrowser, server } from '../fixtures/mswServer.js';
 
 const origin = 'https://purchase-fixture.test';
@@ -53,6 +56,7 @@ function setup({ adjustInventory } = {}) {
     ...createReceiptHandlers(scenario, { origin, inventory }),
     ...createShiftHandlers(scenario, { origin, inventory }),
     ...createPurchaseHandlers(scenario, { origin, inventory }),
+    ...createSupplierAdminHandlers(scenario, { origin, inventory }),
   );
   const onUnauthorized = vi.fn();
 
@@ -69,6 +73,7 @@ function setup({ adjustInventory } = {}) {
       receipts: createReceiptEndpoints(request),
       shift: createShiftEndpoints(request),
       stock: createStockEndpoints(request),
+      suppliers: createSupplierAdminEndpoints(request),
       today: createTodayEndpoints(request),
     };
   }
@@ -460,4 +465,82 @@ describe('session-aware purchase mock handlers', () => {
     });
     expect(await purchaseCsvText(owner)).toBe(`${csvHeader}\n`);
   });
+});
+
+test('reflects a supplier edit in the next purchase plan and CSV export', async () => {
+  const { open } = setup();
+  const owner = open('Owner');
+
+  const before = await owner.purchase.getPurchasePlan();
+  expect(planItem(before, 12).supplier).toMatchObject({
+    supplierId: 1,
+    supplierName: 'Молочна ферма «Луг»',
+    phone: '+380442010001',
+    deliveryDays: 2,
+  });
+
+  await owner.suppliers.updateSupplier(1, {
+    name: 'Оновлена молочна ферма',
+    phone: '+380449999999',
+    deliveryDays: 4,
+  });
+
+  const after = await owner.purchase.getPurchasePlan();
+  expect(planItem(after, 12).supplier).toMatchObject({
+    supplierId: 1,
+    supplierName: 'Оновлена молочна ферма',
+    phone: '+380449999999',
+    deliveryDays: 4,
+  });
+  expect(planItem(after, 12).item).toEqual(planItem(before, 12).item);
+  expect(after.suppliersCount).toBe(before.suppliersCount);
+  expect(after.itemsCount).toBe(before.itemsCount);
+
+  const csv = await purchaseCsvText(owner);
+  expect(csv).toContain('+380449999999');
+  expect(csv).not.toContain('+380442010001');
+});
+
+test('keeps the purchase plan unchanged when supplier archive is refused', async () => {
+  const { open } = setup();
+  const owner = open('Owner');
+  const error = await captureError(owner.suppliers.archiveSupplier(2));
+  expect(error).toMatchObject({
+    status: 409,
+    code: 'SUPPLIER_HAS_ACTIVE_PRODUCTS',
+  });
+  expect(await owner.purchase.getPurchasePlan()).toEqual(baselinePlan);
+  expect(await purchaseCsvText(owner)).toBe(baselineCsv);
+});
+
+test('excludes an archived supplier and its archived-only items from the purchase plan', async () => {
+  const { createProductAdminHandlers } =
+    await import('../../src/api/mocks/productAdminHandlers.js');
+  const { createProductAdminEndpoints } =
+    await import('../../src/api/productAdminEndpoints.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createProductAdminHandlers(scenario, { origin, inventory }));
+  const opened = open('Owner');
+  const admin = createProductAdminEndpoints(
+    createApiClient({ fetchImpl: opened.jar.fetch }),
+  );
+  await admin.archiveProduct(13);
+  await expect(opened.suppliers.archiveSupplier(2)).resolves.toBeNull();
+  const plan = await opened.purchase.getPurchasePlan();
+  expect(plan.suppliers.map(({ supplierId }) => supplierId)).toEqual([1, 3]);
+  expect(plan.itemsCount).toBe(2);
+  expect(planItem(plan, 13)).toBeUndefined();
+  const csv = await purchaseCsvText(opened);
+  expect(csv).not.toContain('Кава Плюс');
+  expect(csv).not.toContain('Кава мелена');
+  expect(csv).toContain('Йогурт натуральний');
+  expect(csv).toContain('Борошно пшеничне');
+});
+
+test('keeps the purchase plan unchanged when an unused supplier is archived', async () => {
+  const { open } = setup();
+  const owner = open('Owner');
+  await expect(owner.suppliers.archiveSupplier(5)).resolves.toBeNull();
+  expect(await owner.purchase.getPurchasePlan()).toEqual(baselinePlan);
+  expect(await purchaseCsvText(owner)).toBe(baselineCsv);
 });
