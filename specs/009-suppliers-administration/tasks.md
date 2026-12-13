@@ -38,7 +38,7 @@ Use one credentialed client. Test exact same-origin method/path matching and nea
 
 ## Phase 6 — Integrated journey and final regression
 
-- [ ] T005 Exercise the authenticated Owner journey in `tests/e2e/suppliers.spec.js` following `tests/e2e/products.spec.js` and [quickstart](quickstart.md#browser-journey).
+- [x] T005 Exercise the authenticated Owner journey in `tests/e2e/suppliers.spec.js` following `tests/e2e/products.spec.js` and [quickstart](quickstart.md#browser-journey).
   - Prerequisites — T004.
   - Verify create, edit, note clearing, shared reads, blocked and successful archival, focus and role boundaries. Inspect temporary desktop/mobile screenshots. Preserve existing tests, baselines and manifests. Run only the focused journey as Developer. Ralph independently runs the full `npm run verify` once.
 

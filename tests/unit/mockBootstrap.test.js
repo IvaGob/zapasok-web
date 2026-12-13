@@ -34,6 +34,8 @@ describe('browser mock bootstrap', () => {
       'POST /api/products',
       'GET /api/suppliers',
       'POST /api/suppliers',
+      'PUT /api/suppliers/:id',
+      'DELETE /api/suppliers/:id',
       'GET /api/products/:id',
       'PUT /api/products/:id',
       'DELETE /api/products/:id',

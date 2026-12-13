@@ -63,3 +63,19 @@ Evidence: `.sdd/logs/009-suppliers-administration/runs/64681c43a347457586c3e744a
 - npx eslint --max-warnings 0 on 12 touched files -> exit 0
 - npx prettier --check on 12 touched files -> all clean after formatting the 5 flagged touched files
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/64681c43a347457586c3e744a00fe0aa/T004/attempt-1/T004-evidence.md
+
+## T005 — 2026-12-13T02:15:54+00:00
+
+Developer: T005 e2e journey preserved and re-verified green (6 tests, both viewports) per quickstart steps 1–4. Two minimal stale-expectation repairs to tests T001–T004 broke (not T005): mockBootstrap handler list gained PUT/DELETE /api/suppliers/:id headers added in T003/T004, and UnauthorizedRouting now stubs SuppliersAdminPage (real page since T001) with the RequestProbe mirroring the existing ShiftClosePage stub. No baselines, manifests, tasks, progress or controller files touched; full npm run verify left to Ralph.
+
+Reviewer: T005 PASS: Authenticated Owner journey in tests/e2e/suppliers.spec.js follows products.spec.js and quickstart Browser journey. Covers create without note, edit/clear note, shared reads after linked rename, blocked (409) and successful (204) archival, focus return, and Employee role boundaries on desktop and mobile. Full independent npm run verify passed (exit 0). Scope is test-only plus two additive minimal repairs (mock bootstrap PUT/DELETE routes, SuppliersAdminPage stub in UnauthorizedRouting) with no weakened assertions, no baseline/manifest changes. Informational, non-blocking: mobile dialog screenshot ghosting also appears identically in pre-existing products dialog control shot, indicating capture/compositing artifact; mobile header overlap noted is pre-existing T001/T004 page layout outside T005 scope.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/009-suppliers-administration/runs/c2ed762409db42e09cd745ace4feb6a4/T005/attempt-2` (local logs)
+
+- tests/e2e/suppliers.spec.js (preserved from attempt 1, fully reread): signed-out redirect, Owner journey create (no deliveryNote on POST/201), note add+clear, linked-supplier rename with shared reads on /products /stock/42 /receive /purchase /shift, blocked archival (DELETE 409, exact refusal text, dialog stays open), Escape/Cancel focus-return, successful archival (204, row/count restored), Employee nav/route/API 403 boundaries — parametrized desktop+mobile @dev-only
+- npx playwright test --project=dev tests/e2e/suppliers.spec.js → test-results/.last-run.json reports {"status": "passed", "failedTests": []} (6 tests); developer servers/processes cleaned up, ports free
+- Screenshots inspected visually (temporary output only): test-results/suppliers-Owner-manages-su-9b30c-rchival-on-desktop-dev-only-dev/suppliers-list-desktop.png and test-results/suppliers-Owner-manages-su-93d59-archival-on-mobile-dev-only-dev/supplier-archive-blocked-dialog-mobile.png (plus create-form, edit-form, archived captures per viewport in the same dirs) — no clipping/overflow, dialog readable with named supplier and focused actions
+- npx vitest run tests/unit/mockBootstrap.test.js tests/component/UnauthorizedRouting.test.jsx → 2 files passed, 15 tests passed (repairs the 4 attempt-1 npm run verify failures)
+- npx eslint on all three changed files → clean; npx prettier --check → all formatted; git status shows only the three intended test files, no baselines/manifests/tasks/progress/controller changes
