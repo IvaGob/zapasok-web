@@ -62,3 +62,20 @@ Evidence: `.sdd/logs/008-products-administration/runs/5b6c737b42c1440cab76d385c0
 - Independent check: cancel => 0 DELETE + trigger focus restored; then archive stocked Сир твердий/Борошно пшеничне => active detail 404, retained product/detail/batch/movement quantities unchanged
 - Evidence file: .sdd/logs/008-products-administration/runs/5b6c737b42c1440cab76d385c0df55a1/T004/attempt-1/T004-evidence.md
 - git status: only the 12 expected files modified; tasks.md/progress.md/docs/controller untouched; no commits made
+
+## T005 — 2026-12-13T00:50:04+00:00
+
+Developer: Root cause of attempt-2 failure was a race in tests/e2e/products.spec.js: ReceivePage loads products async, so immediate allTextContents() on the receive select saw only the placeholder before options arrived. Fixed both racy sites (~line 574 archive flow, ~line 623 Employee flow) to await option count (6 after archiving flour / 7 with 6 seeded products) before asserting contents. Preserved prior attempt-1 fix (mockBootstrap handler list) and sessionFixture body forwarding. Targeted checks pass; full npm run verify left to Ralph per Ralph Loop rules. No edits to tasks.md/progress.md/baselines, no commits.
+
+Reviewer: Independent verify passed (lint, format, 1070 unit tests, build, 222 e2e including 16 products tests across desktop/mobile, 14 visual). Spec covers Owner search/create/edit/archive, cross-page reads, Employee role boundaries, screenshots, keyboard focus, error visibility and overflow checks for SC-001–SC-003, with clean scope limited to the e2e spec and supporting mock infrastructure.
+
+Independent checks: 1 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/008-products-administration/runs/05be861146ad48c3a9d4cce64b49d764/T005/attempt-3` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/008-products-administration/runs/05be861146ad48c3a9d4cce64b49d764/T005/attempt-1/check-01.log (unit handler-list failure, diagnosed)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/008-products-administration/runs/05be861146ad48c3a9d4cce64b49d764/T005/attempt-2/check-01.log (lint/format/unit/build passed; e2e 221 passed, 1 failed: Employee receive-options race)
+- npx prettier --write tests/e2e/products.spec.js && npx eslint tests/e2e/products.spec.js -> pass
+- npm run test:unit -- tests/unit/mockBootstrap.test.js -> 6 passed
+- npx playwright test tests/e2e/products.spec.js --project=dev (fresh rerun, log /tmp/pw-t005.log) -> 16 passed (20.1s); test-results/.last-run.json status=passed failedTests=[]; zero error-context files
+- git status/diff --stat confirms only the 3 expected files modified

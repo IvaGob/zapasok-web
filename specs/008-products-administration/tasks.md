@@ -50,7 +50,7 @@ For T002–T004, test each operation before wiring it through `src/api/productAd
 
 ## Phase 6 — Integrated journey and regression
 
-- [ ] T005 Add `tests/e2e/products.spec.js` following [quickstart.md](quickstart.md).
+- [x] T005 Add `tests/e2e/products.spec.js` following [quickstart.md](quickstart.md).
   - Prerequisites — T004.
   - Cover authenticated Owner search, create, edit, archive and cross-page reads on desktop and mobile.
   - Verify role boundaries and Employee inventory access.

@@ -202,7 +202,10 @@ export async function createSessionMiddleware(role) {
       method,
       headers,
       credentials: 'omit',
-      ...(method === 'POST' && { body: incoming, duplex: 'half' }),
+      ...(['POST', 'PUT', 'PATCH'].includes(method) && {
+        body: incoming,
+        duplex: 'half',
+      }),
     });
     const response = await getResponse(partition.handlers, request);
     if (!response) return next();
