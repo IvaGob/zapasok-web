@@ -31,6 +31,7 @@ export async function createSessionMiddleware(role) {
     { createAuthScenario },
     { createTodayHandlers },
     { createStockHandlers },
+    { createMockInventory, createReceiptHandlers },
   ] = await Promise.all([
     import('node:crypto'),
     import('msw'),
@@ -38,6 +39,7 @@ export async function createSessionMiddleware(role) {
     import('./authScenarios.js'),
     import('./todayHandlers.js'),
     import('./stockHandlers.js'),
+    import('./receiptHandlers.js'),
   ]);
   const partitions = createSessionPartitions(role, createAuthScenario);
 
@@ -93,10 +95,21 @@ export async function createSessionMiddleware(role) {
 
     const partition = partitions.get(key);
     if (!partition) return next();
+    partition.inventory ??= createMockInventory();
     partition.handlers ??= [
       ...createAuthHandlers(partition.scenario, { origin: fixtureOrigin }),
-      ...createTodayHandlers(partition.scenario, { origin: fixtureOrigin }),
-      ...createStockHandlers(partition.scenario, { origin: fixtureOrigin }),
+      ...createTodayHandlers(partition.scenario, {
+        origin: fixtureOrigin,
+        inventory: partition.inventory,
+      }),
+      ...createStockHandlers(partition.scenario, {
+        origin: fixtureOrigin,
+        inventory: partition.inventory,
+      }),
+      ...createReceiptHandlers(partition.scenario, {
+        origin: fixtureOrigin,
+        inventory: partition.inventory,
+      }),
     ];
 
     // Test-owned partitions can advance the server clock without waiting 30 minutes.

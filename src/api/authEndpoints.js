@@ -195,16 +195,28 @@ export function bindAuthEndpoints(request) {
     const previous = generation;
     generation = { controller: new globalThis.AbortController() };
     previous.proof = undefined;
+    previous.token = undefined;
     previous.controller.abort();
+  }
+
+  function discardCsrfToken(token) {
+    if (token !== undefined && generation.token === token) {
+      generation.proof = undefined;
+      generation.token = undefined;
+    }
   }
 
   function getProof(current) {
     const { signal } = current.controller;
     signal.throwIfAborted();
     current.proof ??= send('/api/auth/csrf', { method: 'GET', signal }, csrf)
-      .then(({ token }) => token)
+      .then(({ token }) => {
+        current.token = token;
+        return token;
+      })
       .catch((error) => {
         current.proof = undefined;
+        current.token = undefined;
         throw error;
       });
     return current.proof;
@@ -293,6 +305,7 @@ export function bindAuthEndpoints(request) {
 
   return {
     invalidateCsrf,
+    discardCsrfToken,
     async acquireCsrfToken({ signal } = {}) {
       const current = generation;
       const waitingSignal = proofSignal(current, signal);
