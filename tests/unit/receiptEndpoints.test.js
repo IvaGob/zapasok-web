@@ -180,6 +180,11 @@ describe('receipt endpoints protected write', () => {
       },
     ],
     ['extra field', { ...confirmation, extra: 1 }],
+    [
+      'restricted recommendedOrderQuantity',
+      { ...confirmation, recommendedOrderQuantity: 2 },
+    ],
+    ['restricted purchaseBanner', { ...confirmation, purchaseBanner: {} }],
     ['fractional batchId', { ...confirmation, batchId: 101.5 }],
     ['string batchId', { ...confirmation, batchId: '101' }],
     ['productId mismatch', { ...confirmation, productId: 15 }],
@@ -200,6 +205,17 @@ describe('receipt endpoints protected write', () => {
       expect(receiptPosts()).toHaveLength(1);
     },
   );
+
+  it('treats dispatched POST 500 as uncertain without retry', async () => {
+    const { endpoints, receiptPosts } = setup({
+      receiptResponder: () => problemResponse(500, 'INTERNAL_ERROR'),
+    });
+    const error = await captureError(endpoints.createReceipt(draft));
+    expect(error.status).toBe(500);
+    expect(error.code).toBe('INTERNAL_ERROR');
+    expect(error.beforeDispatch).toBeFalsy();
+    expect(receiptPosts()).toHaveLength(1);
+  });
 
   it('rejects 200 success payload and non-JSON media type as decode errors', async () => {
     const s200 = setup({

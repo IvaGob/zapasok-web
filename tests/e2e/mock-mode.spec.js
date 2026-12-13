@@ -1,7 +1,15 @@
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { URL } from 'node:url';
+import process from 'node:process';
 import { expect, test } from '@playwright/test';
 import { discoveryPath } from '../fixtures/discovery.js';
+import {
+  getBackendTargetState,
+  resetBackendTarget,
+  setBackendTargetMode,
+} from '../fixtures/backendTargets.js';
 
 const fixturePage = '/tests/fixtures/browser-mock.html';
 const fixtureRequest = '/__fixtures__/browser-interception';
@@ -42,9 +50,22 @@ for (const flag of ['absent', 'false']) {
         expect(workerState).toEqual({ controlled: false, registrations: 0 });
       };
 
+      const targetA = testInfo.project.metadata.backendTargetOrigins.A;
+      const targetB = testInfo.project.metadata.backendTargetOrigins.B;
+      await resetBackendTarget(targetA);
+      await resetBackendTarget(targetB);
       await page.goto(`${origin}/login`);
       await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
       await expectNoWorker();
+      const stateA = await getBackendTargetState(targetA);
+      const stateB = await getBackendTargetState(targetB);
+      expect(
+        stateA.requests.filter(
+          (request) =>
+            request.method === 'GET' && request.path === '/api/auth/me',
+        ),
+      ).toHaveLength(1);
+      expect(stateB.requests).toEqual([]);
       const bridge = await page.request.get(
         `${origin}/__fixtures__/auth-session/api/auth/me`,
         { headers: { 'X-Zapasok-Mock': '1' } },
@@ -421,5 +442,331 @@ test(
       body: await employee.screenshot(),
       contentType: 'image/png',
     });
+  },
+);
+
+test(
+  'unmatched mock API requests do not fall through to the network',
+  { tag: '@dev-only' },
+  async ({ page }) => {
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    const result = await page.evaluate(async () => {
+      const response = await globalThis.fetch('/api/definitely-not-a-route', {
+        credentials: 'include',
+      });
+      return {
+        status: response.status,
+        contentType: response.headers.get('content-type'),
+        body: await response.text(),
+      };
+    });
+    expect(result.status).toBe(404);
+    expect(result.contentType).toContain('application/problem+json');
+    expect(JSON.parse(result.body)).toMatchObject({ code: 'NOT_FOUND' });
+    expect(result.body).not.toContain('<!doctype');
+  },
+);
+
+function viteOutputTail(child) {
+  const text = (child.__viteOutput ?? []).join('').trim();
+  if (!text) return '';
+  const head = text.slice(0, 1500);
+  const tail = text.length > 2000 ? text.slice(-500) : '';
+  return `\nVite output:\n${head}${tail ? `\n…\n${tail}` : ''}`;
+}
+
+async function waitForVite(origin, child) {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(
+        `Vite exited early with code ${child.exitCode}${viteOutputTail(child)}`,
+      );
+    }
+    try {
+      const response = await globalThis.fetch(`${origin}/login`);
+      if (response.ok) return;
+    } catch {
+      // Server not ready yet.
+    }
+    await setTimeout(250);
+  }
+  throw new Error(`Vite did not become ready${viteOutputTail(child)}`);
+}
+
+async function stopVite(child) {
+  if (!child || child.exitCode !== null) return;
+  try {
+    process.kill(-child.pid, 'SIGTERM');
+  } catch {
+    child.kill('SIGTERM');
+  }
+  await Promise.race([
+    new Promise((resolve) => child.once('exit', resolve)),
+    setTimeout(5_000),
+  ]);
+  if (child.exitCode === null) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      child.kill('SIGKILL');
+    }
+    await new Promise((resolve) => child.once('exit', resolve));
+  }
+}
+
+function startVite(extraEnv) {
+  const env = { ...process.env };
+  delete env.BACKEND_TARGET;
+  delete env.VITE_MOCK_ROLE;
+  Object.assign(env, extraEnv);
+  const child = spawn(
+    process.execPath,
+    [
+      'node_modules/vite/bin/vite.js',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '5194',
+      '--strictPort',
+      '--bypass-lock',
+    ],
+    { detached: true, env, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  child.__viteOutput = [];
+  child.stdout?.on('data', (chunk) => {
+    child.__viteOutput.push(String(chunk));
+  });
+  child.stderr?.on('data', (chunk) => {
+    child.__viteOutput.push(String(chunk));
+  });
+  return child;
+}
+
+async function rawFetch(page, path, { method = 'GET', token, body } = {}) {
+  return page.evaluate(
+    async ({ path, method, token, body }) => {
+      const response = await globalThis.fetch(path, {
+        credentials: 'include',
+        method,
+        headers: {
+          ...(token && { 'X-XSRF-TOKEN': token }),
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      const text = await response.text();
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // Non-JSON bodies stay unparsed.
+      }
+      return {
+        status: response.status,
+        contentType: response.headers.get('content-type'),
+        text,
+        data,
+      };
+    },
+    { path, method, token, body },
+  );
+}
+
+function countRequests(state, method, path) {
+  return state.requests.filter(
+    (request) => request.method === method && request.path === path,
+  ).length;
+}
+
+test(
+  'one browser origin restarts mock to live A to live B and back without fallback',
+  { tag: '@dev-only' },
+  async ({ page }, testInfo) => {
+    test.setTimeout(150_000);
+    const origin = 'http://127.0.0.1:5194';
+    const targetA = testInfo.project.metadata.backendTargetOrigins.A;
+    const targetB = testInfo.project.metadata.backendTargetOrigins.B;
+    let child;
+
+    try {
+      // --- Mock phase: shared fixture state for both roles ---
+      child = startVite({
+        VITE_USE_MOCKS: 'true',
+        VITE_MOCK_ROLE: 'anonymous',
+      });
+      await waitForVite(origin, child);
+      await page.goto(`${origin}/login`);
+      await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+      const mockController = await page.evaluate(
+        () => globalThis.navigator.serviceWorker.controller?.scriptURL ?? null,
+      );
+      expect(mockController).toBe(`${origin}/mockServiceWorker.js`);
+      const anonymous = await authRequest(page, 'me');
+      expect(anonymous).toMatchObject({
+        status: 401,
+        data: { code: 'SESSION_REQUIRED' },
+      });
+
+      const signIn = async (credentials) => {
+        await page.goto(`${origin}/login`);
+        await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+        await page
+          .getByRole('textbox', { name: 'Логін' })
+          .fill(credentials.username);
+        await page
+          .getByLabel('Пароль', { exact: true })
+          .fill(credentials.password);
+        await page.getByRole('button', { name: 'Увійти' }).click();
+        await expect(page).toHaveURL(new RegExp(`${origin}/$`));
+      };
+      const credentialsFor = (username, password) => ({ username, password });
+
+      await signIn(credentialsFor('owner.fixture', ' Owner fixture '));
+      const ownerToken = (await authRequest(page, 'csrf')).data.token;
+      const receipt = await rawFetch(page, '/api/receipts', {
+        method: 'POST',
+        token: ownerToken,
+        body: { productId: 14, quantity: 30, receivedDate: '2026-12-11' },
+      });
+      expect(receipt.status).toBe(201);
+      await page.goto(`${origin}/stock`);
+      await expect(page.getByRole('cell', { name: '50 кг' })).toBeVisible();
+      const ownerLogoutToken = (await authRequest(page, 'csrf')).data.token;
+      expect(
+        await authRequest(page, 'logout', { token: ownerLogoutToken }),
+      ).toEqual({ status: 204, data: null });
+
+      await signIn(credentialsFor('employee.fixture', ' Employee fixture '));
+      await page.goto(`${origin}/stock`);
+      await expect(page.getByRole('cell', { name: '50 кг' })).toBeVisible();
+      const employeeLogoutToken = (await authRequest(page, 'csrf')).data.token;
+      expect(
+        await authRequest(page, 'logout', { token: employeeLogoutToken }),
+      ).toEqual({ status: 204, data: null });
+      await stopVite(child);
+      child = undefined;
+
+      // --- Live A phase on the same tab/origin ---
+      await resetBackendTarget(targetA);
+      await resetBackendTarget(targetB);
+      child = startVite({
+        VITE_USE_MOCKS: 'false',
+        BACKEND_TARGET: targetA,
+      });
+      await waitForVite(origin, child);
+      await page.goto(`${origin}/login`);
+      await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible({
+        timeout: 15_000,
+      });
+      const liveState = await page.evaluate(async () => ({
+        controlled: globalThis.navigator.serviceWorker.controller !== null,
+        scripts: (
+          await globalThis.navigator.serviceWorker.getRegistrations()
+        ).map((registration) => registration.active?.scriptURL ?? null),
+      }));
+      expect(liveState.controlled).toBe(false);
+      expect(
+        liveState.scripts.some((url) => url?.endsWith('/mockServiceWorker.js')),
+      ).toBe(false);
+      let stateA = await getBackendTargetState(targetA);
+      let stateB = await getBackendTargetState(targetB);
+      expect(countRequests(stateA, 'GET', '/api/auth/me')).toBe(1);
+      expect(stateB.requests).toEqual([]);
+      const writeA = await rawFetch(page, '/api/receipts', {
+        method: 'POST',
+        body: { productId: 14, quantity: 1 },
+      });
+      expect(writeA.status).toBe(201);
+      expect(writeA.data).toEqual({ id: 1 });
+      const csvA = await rawFetch(page, '/api/purchase/csv');
+      expect(csvA.status).toBe(200);
+      expect(csvA.contentType).toContain('text/csv');
+      expect(csvA.text).toContain('id,name');
+      stateA = await getBackendTargetState(targetA);
+      stateB = await getBackendTargetState(targetB);
+      expect(countRequests(stateA, 'POST', '/api/receipts')).toBe(1);
+      expect(countRequests(stateA, 'GET', '/api/purchase/csv')).toBe(1);
+      expect(stateB.requests).toEqual([]);
+      const aSnapshot = stateA.requests.length;
+      await stopVite(child);
+      child = undefined;
+
+      // --- Live B phase ---
+      child = startVite({
+        VITE_USE_MOCKS: 'false',
+        BACKEND_TARGET: targetB,
+      });
+      await waitForVite(origin, child);
+      await page.goto(`${origin}/login`);
+      await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible({
+        timeout: 15_000,
+      });
+      const writeB = await rawFetch(page, '/api/receipts', {
+        method: 'POST',
+        body: { productId: 14, quantity: 1 },
+      });
+      expect(writeB.status).toBe(201);
+      const csvB = await rawFetch(page, '/api/purchase/csv');
+      expect(csvB.status).toBe(200);
+      stateA = await getBackendTargetState(targetA);
+      stateB = await getBackendTargetState(targetB);
+      expect(countRequests(stateB, 'GET', '/api/auth/me')).toBe(1);
+      expect(countRequests(stateB, 'POST', '/api/receipts')).toBe(1);
+      expect(countRequests(stateB, 'GET', '/api/purchase/csv')).toBe(1);
+      expect(stateA.requests).toHaveLength(aSnapshot);
+
+      // --- Misbehavior on B: no fallback, no HTML SPA leakage ---
+      await setBackendTargetMode(targetB, 'down');
+      const down = await rawFetch(page, '/api/auth/me');
+      expect(down.status).toBe(502);
+      expect(down.contentType).toContain('application/problem+json');
+      expect(down.data).toMatchObject({ code: 'BACKEND_UNAVAILABLE' });
+      expect(down.text).not.toContain('ira.fixture');
+      await setBackendTargetMode(targetB, 'html');
+      const html = await rawFetch(page, '/api/auth/me');
+      expect(html.status).toBe(200);
+      expect(html.contentType).toContain('text/html');
+      expect(html.text).toContain('HTML backend');
+      await setBackendTargetMode(targetB, 'malformed');
+      const malformed = await rawFetch(page, '/api/auth/me');
+      expect(malformed.status).toBe(200);
+      expect(malformed.text).toBe('{not-json');
+      await setBackendTargetMode(targetB, 'ok');
+      await resetBackendTarget(targetB);
+      await stopVite(child);
+      child = undefined;
+
+      // --- Back to mock: controlled plain targets stay untouched ---
+      stateA = await getBackendTargetState(targetA);
+      stateB = await getBackendTargetState(targetB);
+      const aBeforeMock = stateA.requests.length;
+      const bBeforeMock = stateB.requests.length;
+      child = startVite({
+        VITE_USE_MOCKS: 'true',
+        VITE_MOCK_ROLE: 'anonymous',
+      });
+      await waitForVite(origin, child);
+      await page.goto(`${origin}/login`);
+      await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible({
+        timeout: 15_000,
+      });
+      const mockControllerAgain = await page.evaluate(
+        () => globalThis.navigator.serviceWorker.controller?.scriptURL ?? null,
+      );
+      expect(mockControllerAgain).toBe(`${origin}/mockServiceWorker.js`);
+      const backToMock = await authRequest(page, 'me');
+      expect(backToMock).toMatchObject({
+        status: 401,
+        data: { code: 'SESSION_REQUIRED' },
+      });
+      stateA = await getBackendTargetState(targetA);
+      stateB = await getBackendTargetState(targetB);
+      expect(stateA.requests).toHaveLength(aBeforeMock);
+      expect(stateB.requests).toHaveLength(bBeforeMock);
+    } finally {
+      await stopVite(child);
+    }
   },
 );

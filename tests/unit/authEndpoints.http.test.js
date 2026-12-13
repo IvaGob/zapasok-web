@@ -1049,3 +1049,71 @@ it('leaves mutations unsent after failed acquisition and allows manual retry', a
   expect(acquisitions).toBe(2);
   expect(mutate).toHaveBeenCalledTimes(1);
 });
+
+it('executes an eligible retry at most once and never on the rejected proof', async () => {
+  let acquisitions = 0;
+  let executions = 0;
+  const seenBeforeExecution = [];
+  const mutate = vi.fn(({ request }) => {
+    seenBeforeExecution.push(executions);
+    if (request.headers.get(proofHeader) !== 'fresh-proof') {
+      return csrfProblem('CSRF_REJECTED');
+    }
+    executions += 1;
+    return HttpResponse.json(employee, { headers: noStore });
+  });
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), () =>
+      HttpResponse.json({
+        token: ++acquisitions === 1 ? 'stale-proof' : 'fresh-proof',
+      }),
+    ),
+    http.post(authUrl('/login'), mutate),
+  );
+
+  await expect(endpoints.signIn(login)).resolves.toEqual(employee);
+  expect(seenBeforeExecution).toEqual([0, 0]);
+  expect(executions).toBe(1);
+  expect(acquisitions).toBe(2);
+  expect(mutate).toHaveBeenCalledTimes(2);
+});
+
+it('does not dispatch again when proof renewal fails after a rejection', async () => {
+  const bootstrap = vi.fn(() => HttpResponse.json({ token: 'proof-1' }));
+  let acquisitions = 0;
+  const renewingBootstrap = vi.fn(() => {
+    acquisitions += 1;
+    return acquisitions === 1
+      ? bootstrap()
+      : csrfProblem('SERVICE_UNAVAILABLE', 500);
+  });
+  const mutate = vi.fn(() => csrfProblem('CSRF_REJECTED'));
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), renewingBootstrap),
+    http.post(authUrl('/login'), mutate),
+  );
+
+  await expect(endpoints.signIn(login)).rejects.toMatchObject({
+    kind: 'http',
+    status: 500,
+  });
+  expect(renewingBootstrap).toHaveBeenCalledTimes(2);
+  expect(mutate).toHaveBeenCalledTimes(1);
+});
+
+it('does not retry an authentication server error', async () => {
+  const bootstrap = vi.fn(() => HttpResponse.json({ token: csrfProof }));
+  const mutate = vi.fn(() => csrfProblem('INTERNAL_ERROR', 500));
+  const { endpoints } = csrfScenario(
+    http.get(authUrl('/csrf'), bootstrap),
+    http.post(authUrl('/login'), mutate),
+  );
+
+  await expect(endpoints.signIn(login)).rejects.toMatchObject({
+    kind: 'http',
+    status: 500,
+    code: 'INTERNAL_ERROR',
+  });
+  expect(bootstrap).toHaveBeenCalledTimes(1);
+  expect(mutate).toHaveBeenCalledTimes(1);
+});

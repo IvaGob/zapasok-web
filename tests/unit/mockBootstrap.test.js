@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import process from 'node:process';
 import viteConfig from '../../vite.config.js';
 import { createAuthScenario } from '../../src/api/mocks/authScenarios.js';
 import { createSessionPartitions } from '../../src/api/mocks/sessionFixture.js';
@@ -43,6 +44,7 @@ describe('browser mock bootstrap', () => {
       'POST /api/shift-close',
       'GET /api/purchase',
       'GET /api/purchase/csv',
+      '/.+/ /api/*',
     ]);
     expect(start).toHaveBeenLastCalledWith({
       onUnhandledRequest: 'bypass',
@@ -63,19 +65,127 @@ describe('browser mock bootstrap', () => {
     await expect(startBrowserMocks()).rejects.toBe(error);
   });
 
-  it.each([
-    ['serve', false, true],
-    ['serve', true, false],
-    ['build', false, false],
-  ])(
-    'gates the worker and asset for %s with preview %s',
-    (command, isPreview, allowed) => {
-      const config = viteConfig({ command, isPreview, mode: 'development' });
+  const savedEnv = { ...process.env };
+  afterEach(() => {
+    for (const key of ['VITE_USE_MOCKS', 'BACKEND_TARGET']) {
+      if (savedEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = savedEnv[key];
+    }
+    vi.unstubAllEnvs();
+  });
 
-      expect(config.define['import.meta.env.MOCK_SERVE']).toBe(String(allowed));
-      expect(config.publicDir).toBe(allowed ? 'dev-public' : false);
+  const pluginNames = (config) =>
+    (config.plugins ?? []).flatMap((plugin) =>
+      Array.isArray(plugin)
+        ? plugin.map((entry) => entry?.name)
+        : [plugin?.name],
+    );
+
+  it('serves mock facilities only for strict true on the dev server', () => {
+    process.env.VITE_USE_MOCKS = 'true';
+    delete process.env.BACKEND_TARGET;
+    const config = viteConfig({
+      command: 'serve',
+      isPreview: false,
+      mode: 'development',
+    });
+    expect(config.define['import.meta.env.MOCK_SERVE']).toBe('true');
+    expect(config.publicDir).toBe('dev-public');
+    expect(config.server.proxy).toBeUndefined();
+    expect(pluginNames(config)).toContain('mock-session-middleware');
+  });
+
+  it.each(['false', undefined])(
+    'proxies same-origin API requests in live development when the flag is %s',
+    (flag) => {
+      if (flag === undefined) delete process.env.VITE_USE_MOCKS;
+      else process.env.VITE_USE_MOCKS = flag;
+      delete process.env.BACKEND_TARGET;
+      const config = viteConfig({
+        command: 'serve',
+        isPreview: false,
+        mode: 'development',
+      });
+      expect(config.define['import.meta.env.MOCK_SERVE']).toBe('true');
+      expect(config.publicDir).toBe(false);
+      expect(pluginNames(config)).not.toContain('mock-session-middleware');
+      expect(config.server.proxy).toEqual({
+        '^/api(/|$)': {
+          target: 'http://localhost:8080',
+          configure: expect.any(Function),
+        },
+      });
     },
   );
+
+  it('uses a validated custom backend target only in live development', () => {
+    process.env.VITE_USE_MOCKS = 'false';
+    process.env.BACKEND_TARGET = 'http://127.0.0.1:18081/';
+    const config = viteConfig({
+      command: 'serve',
+      isPreview: false,
+      mode: 'development',
+    });
+    expect(config.server.proxy['^/api(/|$)'].target).toBe(
+      'http://127.0.0.1:18081',
+    );
+  });
+
+  it.each([
+    '',
+    'not a url',
+    'ftp://127.0.0.1/',
+    'http://user:secret-canary@127.0.0.1:9/',
+    'http://127.0.0.1:9/path',
+    'http://127.0.0.1:9/?x=1',
+    'http://127.0.0.1:9/#frag',
+    'http://127.0.0.1:99999/',
+    'http://127.0.0.1:0/',
+  ])(
+    'rejects malformed BACKEND_TARGET without echoing the value: %j',
+    (value) => {
+      process.env.VITE_USE_MOCKS = 'false';
+      process.env.BACKEND_TARGET = value;
+      let error;
+      try {
+        viteConfig({ command: 'serve', isPreview: false, mode: 'development' });
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toContain('BACKEND_TARGET');
+      if (value) expect(error.message).not.toContain(value);
+      expect(error.message).not.toContain('secret-canary');
+    },
+  );
+
+  it('ignores BACKEND_TARGET outside live development', () => {
+    process.env.VITE_USE_MOCKS = 'true';
+    process.env.BACKEND_TARGET = 'http://user:secret-canary@127.0.0.1:9/path';
+    const mockDev = viteConfig({
+      command: 'serve',
+      isPreview: false,
+      mode: 'development',
+    });
+    expect(mockDev.server.proxy).toBeUndefined();
+    process.env.VITE_USE_MOCKS = 'false';
+    const preview = viteConfig({
+      command: 'serve',
+      isPreview: true,
+      mode: 'development',
+    });
+    expect(preview.define['import.meta.env.MOCK_SERVE']).toBe('false');
+    expect(preview.publicDir).toBe(false);
+    expect(preview.server.proxy).toBeUndefined();
+    const build = viteConfig({
+      command: 'build',
+      isPreview: false,
+      mode: 'production',
+    });
+    expect(build.define['import.meta.env.MOCK_SERVE']).toBe('false');
+    expect(build.publicDir).toBe(false);
+    expect(build.server.proxy).toBeUndefined();
+  });
 });
 
 describe('development session partitions', () => {

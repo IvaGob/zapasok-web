@@ -895,3 +895,95 @@ test('Back and bfcache restoration stay closed after a confirmed reset', async (
     fetchImpl.mock.calls.filter(([url]) => url === discoveryPath),
   ).toHaveLength(2);
 });
+
+function jsonNoStore(payload) {
+  return new globalThis.Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+test.each([
+  ['purchaseBanner at top level', { purchaseBanner: { itemsCount: 2 } }],
+  [
+    'recommendedOrderQuantity nested in arrays',
+    { items: [{ recommendedOrderQuantity: 2 }] },
+  ],
+  [
+    'purchaseBanner deeply nested',
+    { summary: { alerts: [{ purchaseBanner: {} }] } },
+  ],
+  [
+    'recommendedOrderQuantity beside an unknown role payload',
+    { meta: { recommendedOrderQuantity: 2 }, value: 1 },
+  ],
+])(
+  'protectedRequest rejects Employee payload with %s before use',
+  async (_label, payload) => {
+    const { auth } = renderSession({
+      [discoveryPath]: () => sessionResponse('Employee'),
+      '/api/stock': () => jsonNoStore(globalThis.structuredClone(payload)),
+    });
+    await screen.findByText('Employee');
+    const result = auth()
+      .protectedRequest('/api/stock')
+      .then(
+        () => 'resolved',
+        (error) => error,
+      );
+    expect(await result).toMatchObject({ kind: 'decode' });
+  },
+);
+
+test('protectedRequest accepts Employee payload without restricted fields', async () => {
+  const payload = { items: [{ id: 42, name: 'Milk' }], totalCount: 1 };
+  const { auth } = renderSession({
+    [discoveryPath]: () => sessionResponse('Employee'),
+    '/api/stock': () => jsonNoStore(globalThis.structuredClone(payload)),
+  });
+  await screen.findByText('Employee');
+  await expect(auth().protectedRequest('/api/stock')).resolves.toEqual(payload);
+});
+
+test('protectedRequest preserves Owner payload with restricted fields', async () => {
+  const payload = {
+    purchaseBanner: { itemsCount: 2 },
+    lowStock: [{ productId: 14, recommendedOrderQuantity: 20 }],
+  };
+  const { auth } = renderSession({
+    [discoveryPath]: () => sessionResponse('Owner'),
+    '/api/stock': () => jsonNoStore(globalThis.structuredClone(payload)),
+  });
+  await screen.findByText('Owner');
+  await expect(auth().protectedRequest('/api/stock')).resolves.toEqual(payload);
+});
+
+test('protectedRequest rejects restricted payload while role is pending', async () => {
+  const payload = { purchaseBanner: { itemsCount: 2 } };
+  const discovery = Promise.withResolvers();
+  const protectedBody = Promise.withResolvers();
+  const { auth } = renderSession({
+    [discoveryPath]: () => discovery.promise,
+    '/api/stock': () => protectedBody.promise,
+  });
+  await act(async () => {});
+  let result;
+  await act(async () => {
+    result = auth()
+      .protectedRequest('/api/stock')
+      .then(
+        () => 'resolved',
+        (error) => error,
+      );
+  });
+  await act(async () => {
+    protectedBody.resolve(jsonNoStore(globalThis.structuredClone(payload)));
+    expect(await result).toMatchObject({ kind: 'decode' });
+  });
+  await act(async () => {
+    discovery.resolve(sessionResponse('Employee'));
+  });
+});

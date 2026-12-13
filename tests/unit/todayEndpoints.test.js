@@ -219,3 +219,96 @@ describe('today decode failures', () => {
     });
   });
 });
+
+describe('today owner-only fields gate', () => {
+  function endpointsWithRole(fetchImpl, role) {
+    const request = createApiClient({ fetchImpl });
+    return createTodayEndpoints(request, { getRole: () => role });
+  }
+
+  function employeeToday() {
+    const body = globalThis.structuredClone(populatedToday);
+    delete body.purchaseBanner;
+    for (const alert of body.lowStock) {
+      delete alert.recommendedOrderQuantity;
+    }
+    return body;
+  }
+
+  it('rejects Owner snapshot for Employee role', async () => {
+    const fetchImpl = async () => validResponse();
+    const { getToday } = endpointsWithRole(fetchImpl, 'Employee');
+    await expect(getToday()).rejects.toMatchObject({
+      kind: 'decode',
+      status: 200,
+    });
+  });
+
+  it('accepts Employee snapshot without owner-only fields', async () => {
+    const body = employeeToday();
+    const fetchImpl = async () => validResponse(body);
+    const { getToday } = endpointsWithRole(fetchImpl, 'Employee');
+    await expect(getToday()).resolves.toEqual(body);
+  });
+
+  it('rejects when only purchaseBanner is removed', async () => {
+    const body = globalThis.structuredClone(populatedToday);
+    delete body.purchaseBanner;
+    const fetchImpl = async () => validResponse(body);
+    const { getToday } = endpointsWithRole(fetchImpl, 'Employee');
+    await expect(getToday()).rejects.toMatchObject({
+      kind: 'decode',
+      status: 200,
+    });
+  });
+
+  it('rejects when only recommendedOrderQuantity is removed', async () => {
+    const body = globalThis.structuredClone(populatedToday);
+    for (const alert of body.lowStock) {
+      delete alert.recommendedOrderQuantity;
+    }
+    const fetchImpl = async () => validResponse(body);
+    const { getToday } = endpointsWithRole(fetchImpl, 'Employee');
+    await expect(getToday()).rejects.toMatchObject({
+      kind: 'decode',
+      status: 200,
+    });
+  });
+
+  it('rejects recommendedOrderQuantity injected into summary', async () => {
+    const body = employeeToday();
+    // Injecting an extra summary key is already shape-invalid; assert the
+    // restricted gate also rejects it rather than returning the payload.
+    body.summary.recommendedOrderQuantity = 2;
+    const fetchImpl = async () => validResponse(body);
+    const { getToday } = endpointsWithRole(fetchImpl, 'Employee');
+    await expect(getToday()).rejects.toMatchObject({
+      kind: 'decode',
+      status: 200,
+    });
+  });
+
+  it('rejects purchaseBanner injected into a low-stock alert', async () => {
+    const body = employeeToday();
+    body.lowStock[0].purchaseBanner = {};
+    const fetchImpl = async () => validResponse(body);
+    const { getToday } = endpointsWithRole(fetchImpl, 'Employee');
+    await expect(getToday()).rejects.toMatchObject({
+      kind: 'decode',
+      status: 200,
+    });
+  });
+
+  it('accepts Owner snapshot for Owner role', async () => {
+    const fetchImpl = async () => validResponse();
+    const { getToday } = endpointsWithRole(fetchImpl, 'Owner');
+    await expect(getToday()).resolves.toEqual(populatedToday);
+  });
+
+  it('keeps legacy no-getter behaviour for Owner snapshot', async () => {
+    const fetchImpl = async () => validResponse();
+    const request = createApiClient({ fetchImpl });
+    const { getToday } = createTodayEndpoints(request);
+    await expect(getToday()).resolves.toEqual(populatedToday);
+  });
+});

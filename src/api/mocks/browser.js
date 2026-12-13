@@ -73,7 +73,7 @@ async function dispatchSession({ request }) {
 
 export function createBrowserSessionHandlers() {
   let initialization;
-  return sessionRoutes.map(([method, path]) =>
+  const handlers = sessionRoutes.map(([method, path]) =>
     http[method](path, async (info) => {
       // Wait for initialization only when an auth request actually needs it.
       initialization ??= initializeBrowserSession().catch((error) => {
@@ -84,6 +84,25 @@ export function createBrowserSessionHandlers() {
       return dispatchSession(info);
     }),
   );
+  handlers.push(
+    http.all(
+      '/api/*',
+      () =>
+        new HttpResponse(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Not Found',
+            status: 404,
+            code: 'NOT_FOUND',
+          }),
+          {
+            status: 404,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+    ),
+  );
+  return handlers;
 }
 
 export async function startBrowserMocks(...handlers) {

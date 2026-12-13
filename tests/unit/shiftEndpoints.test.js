@@ -156,6 +156,11 @@ describe('shift endpoints protected write', () => {
     ],
     ['extra field', { ...confirmation, extra: 1 }],
     [
+      'restricted recommendedOrderQuantity',
+      { ...confirmation, recommendedOrderQuantity: 2 },
+    ],
+    ['restricted purchaseBanner', { ...confirmation, purchaseBanner: {} }],
+    [
       'fractional processedItemsCount',
       { ...confirmation, processedItemsCount: 2.5 },
     ],
@@ -205,6 +210,17 @@ describe('shift endpoints protected write', () => {
       expect(shiftPosts()).toHaveLength(1);
     },
   );
+
+  it('treats dispatched POST 500 as uncertain without retry', async () => {
+    const { endpoints, shiftPosts } = setup({
+      shiftResponder: () => problemResponse(500, 'INTERNAL_ERROR'),
+    });
+    const error = await captureError(endpoints.closeShift(draft));
+    expect(error.status).toBe(500);
+    expect(error.code).toBe('INTERNAL_ERROR');
+    expect(error.beforeDispatch).toBeFalsy();
+    expect(shiftPosts()).toHaveLength(1);
+  });
 
   it('rejects non-200 success, non-JSON media type and malformed JSON as decode errors', async () => {
     const s201 = setup({

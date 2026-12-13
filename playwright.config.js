@@ -3,6 +3,10 @@ import { env } from 'node:process';
 import { defineConfig } from '@playwright/test';
 import { shellContext, shellServer } from './tests/visual/shellCapture.js';
 import { authContext, authServer } from './tests/visual/authCapture.js';
+import {
+  backendTargetOrigins,
+  backendTargetServers,
+} from './tests/fixtures/backendTargets.js';
 
 const devUrl = 'http://127.0.0.1:5173';
 const ownerUrl = shellServer.url;
@@ -82,7 +86,12 @@ export default defineConfig({
     {
       name: 'dev',
       grepInvert: /@preview-only/,
-      metadata: { mockDisabledOrigins, ownerUrl, employeeUrl },
+      metadata: {
+        mockDisabledOrigins,
+        ownerUrl,
+        employeeUrl,
+        backendTargetOrigins,
+      },
       use: { baseURL: devUrl },
     },
     {
@@ -125,7 +134,10 @@ export default defineConfig({
         "await server.listen();'",
       ].join(' '),
       url: mockDisabledOrigins.absent,
-      env: { VITE_MOCK_ROLE: 'owner' },
+      env: {
+        VITE_MOCK_ROLE: 'owner',
+        BACKEND_TARGET: backendTargetOrigins.A,
+      },
       timeout: 30_000,
       reuseExistingServer: false,
     },
@@ -133,12 +145,17 @@ export default defineConfig({
       command:
         'npm run dev -- --host 127.0.0.1 --port 5175 --strictPort --bypass-lock',
       url: mockDisabledOrigins.false,
-      env: { VITE_USE_MOCKS: 'false', VITE_MOCK_ROLE: 'owner' },
+      env: {
+        VITE_USE_MOCKS: 'false',
+        VITE_MOCK_ROLE: 'owner',
+        BACKEND_TARGET: backendTargetOrigins.A,
+      },
       timeout: 30_000,
       reuseExistingServer: false,
     },
     shellServer,
     authServer,
+    ...backendTargetServers(),
     {
       command:
         'npm run dev -- --host 127.0.0.1 --port 5177 --strictPort --bypass-lock',

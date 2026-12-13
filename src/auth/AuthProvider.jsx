@@ -11,6 +11,36 @@ function createSession(setIdentity) {
   const request = createApiClient();
   const endpoints = createAuthEndpoints(request);
   const { getCurrentSession, invalidateCsrf } = endpoints;
+  // Guard the protected response boundary with the role published for the
+  // current generation. Employee payloads must omit Owner-only fields at
+  // every depth; an unsafe payload is rejected before any caller can use it.
+  let currentRole = null;
+  const restrictedFields = new Set([
+    'purchaseBanner',
+    'recommendedOrderQuantity',
+  ]);
+
+  function publishIdentity(identity) {
+    currentRole = identity?.account?.role ?? null;
+    setIdentity(identity);
+  }
+
+  function hasRestrictedField(value) {
+    const stack = [value];
+    while (stack.length > 0) {
+      const current = stack.pop();
+      if (Array.isArray(current)) {
+        stack.push(...current);
+      } else if (current !== null && typeof current === 'object') {
+        for (const field of restrictedFields) {
+          if (Object.hasOwn(current, field)) return true;
+        }
+        stack.push(...Object.values(current));
+      }
+    }
+    return false;
+  }
+
   // See specs/002-authentication/data-model.md, Frontend identity's
   // monotonically advancing generation.
   let generation = 0;
@@ -22,6 +52,7 @@ function createSession(setIdentity) {
 
   function advanceGeneration() {
     generation += 1;
+    currentRole = null;
     const previous = controller;
     controller = new globalThis.AbortController();
     flight = undefined;
@@ -31,7 +62,7 @@ function createSession(setIdentity) {
   function invalidateSession() {
     advanceGeneration();
     invalidateCsrf();
-    setIdentity(anonymous);
+    publishIdentity(anonymous);
   }
 
   async function changeSession(send, reconcile, viewSignal) {
@@ -63,7 +94,7 @@ function createSession(setIdentity) {
       }
       advanceGeneration();
       // The endpoint has already retired the proof for the previous cookie.
-      setIdentity(reconcile(result));
+      publishIdentity(reconcile(result));
       viewSignal?.throwIfAborted();
       return result;
     } finally {
@@ -131,6 +162,12 @@ function createSession(setIdentity) {
     return request(url, { ...options, signal }, responseOptions).then(
       (result) => {
         checkRequest();
+        if (currentRole !== 'Owner' && hasRestrictedField(result)) {
+          throw new ApiError(
+            'decode',
+            'Отримано неочікувану відповідь. Спробуйте ще раз.',
+          );
+        }
         return result;
       },
       (error) => {
@@ -156,17 +193,17 @@ function createSession(setIdentity) {
     advanceGeneration();
     const current = { generation };
     flight = current;
-    setIdentity(pending);
+    publishIdentity(pending);
     current.result = getCurrentSession({ signal: controller.signal })
       .then(
         ({ account }) => {
           if (current.generation !== generation) return;
           invalidateCsrf();
-          setIdentity({ phase: 'authenticated', account });
+          publishIdentity({ phase: 'authenticated', account });
         },
         (error) => {
           if (current.generation !== generation) return;
-          setIdentity(
+          publishIdentity(
             error.code === 'SESSION_REQUIRED'
               ? anonymous
               : {

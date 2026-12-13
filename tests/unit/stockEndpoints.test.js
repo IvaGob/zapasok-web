@@ -498,6 +498,18 @@ describe('stock list decode failures', () => {
       },
     ],
     [
+      'restricted purchaseBanner in summary',
+      (body) => {
+        body.items[0].purchaseBanner = {};
+      },
+    ],
+    [
+      'restricted recommendedOrderQuantity in summary',
+      (body) => {
+        body.items[0].recommendedOrderQuantity = 2;
+      },
+    ],
+    [
       'missing summary name',
       (body) => {
         delete body.items[0].name;
@@ -663,6 +675,18 @@ describe('stock detail decode failures', () => {
       },
     ],
     [
+      'restricted purchaseBanner at top level',
+      (body) => {
+        body.purchaseBanner = {};
+      },
+    ],
+    [
+      'restricted recommendedOrderQuantity at top level',
+      (body) => {
+        body.recommendedOrderQuantity = 2;
+      },
+    ],
+    [
       'missing batches',
       (body) => {
         delete body.batches;
@@ -771,6 +795,18 @@ describe('stock detail decode failures', () => {
       },
     ],
     [
+      'restricted purchaseBanner in supplier',
+      (body) => {
+        body.supplier.purchaseBanner = {};
+      },
+    ],
+    [
+      'restricted recommendedOrderQuantity in supplier',
+      (body) => {
+        body.supplier.recommendedOrderQuantity = 2;
+      },
+    ],
+    [
       'missing supplier name',
       (body) => {
         delete body.supplier.name;
@@ -816,6 +852,18 @@ describe('stock detail decode failures', () => {
       'extra batch field',
       (body) => {
         body.batches[0].unexpected = true;
+      },
+    ],
+    [
+      'restricted purchaseBanner in batch',
+      (body) => {
+        body.batches[0].purchaseBanner = {};
+      },
+    ],
+    [
+      'restricted recommendedOrderQuantity in batch',
+      (body) => {
+        body.batches[0].recommendedOrderQuantity = 2;
       },
     ],
     [
@@ -870,6 +918,18 @@ describe('stock detail decode failures', () => {
       'extra movement field',
       (body) => {
         body.recentMovements[0].unexpected = true;
+      },
+    ],
+    [
+      'restricted purchaseBanner in movement',
+      (body) => {
+        body.recentMovements[0].purchaseBanner = {};
+      },
+    ],
+    [
+      'restricted recommendedOrderQuantity in movement',
+      (body) => {
+        body.recentMovements[0].recommendedOrderQuantity = 2;
       },
     ],
     [
