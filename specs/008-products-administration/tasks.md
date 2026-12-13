@@ -28,7 +28,7 @@ For T002–T004, test each operation before wiring it through `src/api/productAd
   - Register handlers in `src/api/mocks/browser.js` and `src/api/mocks/sessionFixture.js`.
   - Test unavailable suppliers, lookup denial, field correction and one valid 201 creating a zero-stock product visible in Stock and Receiving.
   - Bind [data-model.md — Product.id, Product.name, Product.category, Product.unit, Product.supplierId, Product.packageSize, Product.defaultShelfLifeDays, Product.dailyConsumption → Product.initialDailyConsumption](data-model.md#records) and [data-model.md — Supplier.id, Supplier.name, Supplier.phone, Supplier.deliveryDays, Supplier.deliveryNote](data-model.md#records).
-- [ ] T003 [US2] Prefill `src/pages/ProductForm.jsx` from the Stock summary and submit full protected PUT /api/products/{id}.
+- [x] T003 [US2] Prefill `src/pages/ProductForm.jsx` from the Stock summary and submit full protected PUT /api/products/{id}.
   - Prerequisites — T002.
   - Require a matching 200 summary.
   - Test unchanged values, zero consumption, omitted cleared shelf life, stale references and stocked unit and supplier edits.

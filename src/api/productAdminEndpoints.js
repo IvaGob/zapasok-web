@@ -126,6 +126,28 @@ export function createProductAdminEndpoints(request) {
       }
       return data.items;
     },
+    updateProduct(productId, draft) {
+      return request(
+        `/api/products/${productId}`,
+        {
+          method: 'PUT',
+          redirect: 'error',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(draft),
+        },
+        {
+          protectedWrite: true,
+          mapProblem: mapProductProblem,
+          decodeSuccess(bytes, metadata) {
+            const product = decodeJson(bytes, metadata, 200);
+            validateProductSummary(product);
+            if (product.id !== productId)
+              throw new TypeError('Product id mismatch');
+            return product;
+          },
+        },
+      );
+    },
     createProduct(draft) {
       return request(
         '/api/products',

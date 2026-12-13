@@ -443,3 +443,261 @@ test('offers a catalog read after an uncertain write without replaying the submi
     requestFn.mock.calls.filter(([, options]) => options?.method === 'POST'),
   ).toHaveLength(1);
 });
+
+const editSupplierPayload = {
+  items: [
+    {
+      id: 1,
+      name: 'Постачальник тестовий',
+      phone: '+380442010001',
+      deliveryDays: 2,
+    },
+    {
+      id: 4,
+      name: 'Сиропи України',
+      phone: '+380442010004',
+      deliveryDays: 4,
+    },
+  ],
+};
+
+async function openEdit(requestFn, productName) {
+  renderProducts(requestFn);
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: `Редагувати ${productName}`,
+    }),
+  );
+  return document.querySelector('form');
+}
+
+function putCalls(requestFn) {
+  return requestFn.mock.calls.filter(
+    ([, options]) => options?.method === 'PUT',
+  );
+}
+
+test('prefills the edit form from the summary and submits unchanged values over protected PUT', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(editSupplierPayload)
+    .mockResolvedValueOnce(productByName('Молоко пастеризоване 2,5%'))
+    .mockResolvedValueOnce(populatedProductList);
+  await openEdit(requestFn, 'Молоко пастеризоване 2,5%');
+  expect(
+    screen.getByRole('heading', { name: 'Редагувати продукт' }),
+  ).toBeTruthy();
+  await screen.findByRole('option', {
+    name: 'Постачальник тестовий',
+  });
+  const field = (label) => screen.getByLabelText(label);
+  expect(field('Назва продукту').value).toBe('Молоко пастеризоване 2,5%');
+  expect(field('Категорія продукту').value).toBe('DAIRY');
+  expect(field('Одиниця виміру').value).toBe('L');
+  expect(field('Постачальник').value).toBe('1');
+  expect(field('Розмір упаковки').value).toBe('1');
+  expect(field('Початкова витрата за день').value).toBe('4');
+  expect(
+    field('Термін придатності за замовчуванням (днів, необов’язково)').value,
+  ).toBe('5');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+  expect(await screen.findByText('Продукт оновлено.')).toBeTruthy();
+  expect(screen.queryByRole('form')).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Продукти' }),
+  );
+  expect(putCalls(requestFn)).toHaveLength(1);
+  const [url, options, transportOptions] = putCalls(requestFn)[0];
+  expect(url).toBe('/api/products/42');
+  expect(transportOptions.protectedWrite).toBe(true);
+  expect(options.redirect).toBe('error');
+  expect(JSON.parse(options.body)).toEqual({
+    name: 'Молоко пастеризоване 2,5%',
+    category: 'DAIRY',
+    unit: 'L',
+    supplierId: 1,
+    packageSize: 1,
+    initialDailyConsumption: 4,
+    defaultShelfLifeDays: 5,
+  });
+  expect(
+    requestFn.mock.calls.filter(
+      ([, callOptions]) => callOptions?.method === 'POST',
+    ),
+  ).toHaveLength(0);
+});
+
+test('trims an edited name and omits a cleared shelf life from the PUT body', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(editSupplierPayload)
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(populatedProductList);
+  await openEdit(requestFn, 'Молоко пастеризоване 2,5%');
+  await screen.findByRole('option', {
+    name: 'Постачальник тестовий',
+  });
+  const change = (label, value) =>
+    fireEvent.change(screen.getByLabelText(label), {
+      target: { value },
+    });
+  change('Назва продукту', '  Молоко згущене  ');
+  change('Одиниця виміру', 'PCS');
+  change('Термін придатності за замовчуванням (днів, необов’язково)', '');
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+  expect(await screen.findByText('Продукт оновлено.')).toBeTruthy();
+  const body = JSON.parse(putCalls(requestFn)[0][1].body);
+  expect(body.name).toBe('Молоко згущене');
+  expect(body.unit).toBe('PCS');
+  expect(body).not.toHaveProperty('defaultShelfLifeDays');
+});
+
+test('prefills zero daily consumption and an existing shelf life when editing', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(editSupplierPayload)
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(populatedProductList);
+  await openEdit(requestFn, 'Сироп карамель');
+  await screen.findByRole('option', {
+    name: 'Сиропи України',
+  });
+  expect(screen.getByLabelText('Початкова витрата за день').value).toBe('0');
+  expect(screen.getByLabelText('Постачальник').value).toBe('4');
+  expect(
+    screen.getByLabelText(
+      'Термін придатності за замовчуванням (днів, необов’язково)',
+    ).value,
+  ).toBe('365');
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+  expect(await screen.findByText('Продукт оновлено.')).toBeTruthy();
+  const body = JSON.parse(putCalls(requestFn)[0][1].body);
+  expect(body.initialDailyConsumption).toBe(0);
+  expect(body.supplierId).toBe(4);
+  expect(body.defaultShelfLifeDays).toBe(365);
+});
+
+test('retains edited values after validation errors and resubmits a corrected PUT', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(editSupplierPayload)
+    .mockRejectedValueOnce(
+      new ApiError('http', '', {
+        status: 422,
+        fieldErrors: { packageSize: 'Уточніть розмір упаковки.' },
+      }),
+    )
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(populatedProductList);
+  await openEdit(requestFn, 'Молоко пастеризоване 2,5%');
+  await screen.findByRole('option', {
+    name: 'Постачальник тестовий',
+  });
+  fireEvent.change(screen.getByLabelText('Розмір упаковки'), {
+    target: { value: '2' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+  expect(await screen.findByText('Уточніть розмір упаковки.')).toBeTruthy();
+  expect(screen.queryByText('Продукт оновлено.')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Зберегти зміни' })).toBeTruthy();
+  expect(screen.getByLabelText('Розмір упаковки').value).toBe('2');
+  fireEvent.change(screen.getByLabelText('Розмір упаковки'), {
+    target: { value: '3' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+  expect(await screen.findByText('Продукт оновлено.')).toBeTruthy();
+  expect(putCalls(requestFn)).toHaveLength(2);
+  expect(JSON.parse(putCalls(requestFn)[1][1].body).packageSize).toBe(3);
+});
+
+test('retains values after a forbidden update and keeps the submit action available', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(editSupplierPayload)
+    .mockRejectedValueOnce(new ApiError('http', '', { status: 403 }));
+  await openEdit(requestFn, 'Молоко пастеризоване 2,5%');
+  await screen.findByRole('option', {
+    name: 'Постачальник тестовий',
+  });
+  fireEvent.change(screen.getByLabelText('Назва продукту'), {
+    target: { value: 'Молоко фермерське' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+  expect(
+    await screen.findByText(
+      'Доступ заборонено або не вдалося підтвердити запит.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Продукт оновлено.')).toBeNull();
+  expect(screen.getByLabelText('Назва продукту').value).toBe(
+    'Молоко фермерське',
+  );
+  expect(screen.getByRole('button', { name: 'Зберегти зміни' }).disabled).toBe(
+    false,
+  );
+  expect(putCalls(requestFn)).toHaveLength(1);
+});
+
+test('offers a catalog check after a stale product or supplier reference', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(editSupplierPayload)
+    .mockRejectedValueOnce(new ApiError('http', '', { status: 404 }))
+    .mockResolvedValueOnce(populatedProductList);
+  await openEdit(requestFn, 'Молоко пастеризоване 2,5%');
+  await screen.findByRole('option', {
+    name: 'Постачальник тестовий',
+  });
+  fireEvent.change(screen.getByLabelText('Назва продукту'), {
+    target: { value: 'Молоко фермерське' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+  expect(
+    await screen.findByText(
+      /посилання на продукт або постачальника могло застаріти/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Продукт оновлено.')).toBeNull();
+  expect(screen.getByLabelText('Назва продукту').value).toBe(
+    'Молоко фермерське',
+  );
+  expect(screen.queryByRole('button', { name: 'Зберегти зміни' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Перевірити каталог' }));
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+  expect(putCalls(requestFn)).toHaveLength(1);
+});
+
+test('locks duplicate edit submits and never replays an uncertain update', async () => {
+  const submission = deferred();
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(populatedProductList)
+    .mockResolvedValueOnce(editSupplierPayload)
+    .mockReturnValueOnce(submission.promise)
+    .mockResolvedValueOnce(populatedProductList);
+  await openEdit(requestFn, 'Молоко пастеризоване 2,5%');
+  await screen.findByRole('option', {
+    name: 'Постачальник тестовий',
+  });
+  const save = screen.getByRole('button', { name: 'Зберегти зміни' });
+  fireEvent.submit(save.form);
+  fireEvent.submit(save.form);
+  expect(putCalls(requestFn)).toHaveLength(1);
+  submission.reject(new ApiError('transport', ''));
+  expect(await screen.findByText(/Продукт міг бути оновлений/)).toBeTruthy();
+  expect(screen.queryByText('Продукт оновлено.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Зберегти зміни' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Перевірити каталог' }));
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Продукти' }),
+  );
+  expect(putCalls(requestFn)).toHaveLength(1);
+});

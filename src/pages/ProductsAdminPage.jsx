@@ -38,7 +38,7 @@ function pluralCount(value, [one, few, many]) {
   return `${formatted} ${many}`;
 }
 
-function ProductRow({ product }) {
+function ProductRow({ product, onEdit, disabled }) {
   const mobileDetail = `${formatCategory(product.category)} · ${formatUnit(product.unit)} · ${product.supplierName}`;
   return (
     <tr className={styles.tableRow}>
@@ -55,6 +55,17 @@ function ProductRow({ product }) {
       <td className={`${styles.desktopOnly} ${styles.mutedCell}`}>
         {product.supplierName}
       </td>
+      <td className={styles.actionsCell}>
+        <button
+          type="button"
+          className={styles.editButton}
+          aria-label={`Редагувати ${product.name}`}
+          disabled={disabled}
+          onClick={() => onEdit(product)}
+        >
+          Редагувати
+        </button>
+      </td>
     </tr>
   );
 }
@@ -68,7 +79,9 @@ export default function ProductsAdminPage() {
     [requestFn],
   );
   const [creating, setCreating] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
   const [created, setCreated] = useState(false);
+  const [updated, setUpdated] = useState(false);
   const [state, setState] = useState({
     status: 'loading',
     data: null,
@@ -82,11 +95,11 @@ export default function ProductsAdminPage() {
   const returnFocus = useRef(null);
 
   useLayoutEffect(() => {
-    if (creating || !returnFocus.current) return;
+    if (creating || editingProduct || !returnFocus.current) return;
     const target = returnFocus.current === 'add' ? addProductRef.current : null;
     returnFocus.current = null;
     (target ?? catalogHeadingRef.current)?.focus();
-  }, [creating]);
+  }, [creating, editingProduct]);
 
   useEffect(() => {
     const controller = new globalThis.AbortController();
@@ -137,6 +150,7 @@ export default function ProductsAdminPage() {
   function refreshCatalog() {
     returnFocus.current = 'catalog';
     setCreating(false);
+    setEditingProduct(null);
     setSearch('');
     setCategory(null);
     handleRetry();
@@ -145,11 +159,22 @@ export default function ProductsAdminPage() {
   function handleCancel() {
     returnFocus.current = 'add';
     setCreating(false);
+    setEditingProduct(null);
   }
 
   function handleCreated() {
     setCreated(true);
     refreshCatalog();
+  }
+
+  function handleUpdated() {
+    setUpdated(true);
+    refreshCatalog();
+  }
+
+  function handleEdit(product) {
+    setUpdated(false);
+    setEditingProduct(product);
   }
 
   function handleClearFilters() {
@@ -200,13 +225,14 @@ export default function ProductsAdminPage() {
             </p>
           )}
         </div>
-        {!creating && state.status === 'ready' && (
+        {!creating && !editingProduct && state.status === 'ready' && (
           <button
             ref={addProductRef}
             type="button"
             className={styles.primaryButton}
             onClick={() => {
               setCreated(false);
+              setUpdated(false);
               setCreating(true);
             }}
           >
@@ -216,11 +242,22 @@ export default function ProductsAdminPage() {
       </div>
 
       {created && <p role="status">Продукт створено.</p>}
+      {updated && <p role="status">Продукт оновлено.</p>}
       {creating && (
         <ProductForm
           endpoints={adminEndpoints}
           onCancel={handleCancel}
           onCreated={handleCreated}
+          onCheckCatalog={refreshCatalog}
+        />
+      )}
+      {editingProduct && (
+        <ProductForm
+          key={editingProduct.id}
+          product={editingProduct}
+          endpoints={adminEndpoints}
+          onCancel={handleCancel}
+          onUpdated={handleUpdated}
           onCheckCatalog={refreshCatalog}
         />
       )}
@@ -325,11 +362,17 @@ export default function ProductsAdminPage() {
                         <th scope="col" className={styles.desktopOnly}>
                           Постачальник
                         </th>
+                        <th scope="col">Дії</th>
                       </tr>
                     </thead>
                     <tbody className={styles.tableBody}>
                       {data.items.map((product) => (
-                        <ProductRow key={product.id} product={product} />
+                        <ProductRow
+                          key={product.id}
+                          product={product}
+                          onEdit={handleEdit}
+                          disabled={creating || editingProduct !== null}
+                        />
                       ))}
                     </tbody>
                   </table>

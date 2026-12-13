@@ -59,8 +59,22 @@ export default function ProductForm({
   endpoints,
   onCancel,
   onCreated,
+  onUpdated,
   onCheckCatalog,
+  product,
 }) {
+  const editing = product != null;
+  const initialValues = editing
+    ? {
+        name: product.name,
+        category: product.category,
+        unit: product.unit,
+        supplierId: String(product.supplierId),
+        packageSize: product.packageSize,
+        initialDailyConsumption: product.dailyConsumption,
+        defaultShelfLifeDays: product.defaultShelfLifeDays ?? '',
+      }
+    : {};
   const [lookup, setLookup] = useState({ status: 'loading', items: [] });
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -112,7 +126,14 @@ export default function ProductForm({
     setPending(true);
     let confirmed = false;
     try {
-      await endpoints.createProduct({ ...draft, name: draft.name.trim() });
+      if (editing) {
+        await endpoints.updateProduct(product.id, {
+          ...draft,
+          name: draft.name.trim(),
+        });
+      } else {
+        await endpoints.createProduct({ ...draft, name: draft.name.trim() });
+      }
       confirmed = true;
     } catch (error) {
       if (error?.beforeDispatch) {
@@ -120,6 +141,11 @@ export default function ProductForm({
       } else if (error?.status === 422) {
         setFieldErrors(error.fieldErrors ?? {});
         setMessage('Перевірте дані продукту та повторіть збереження.');
+      } else if (error?.status === 404 && editing) {
+        setUncertain(true);
+        setMessage(
+          'Не вдалося зберегти зміни: посилання на продукт або постачальника могло застаріти. Перевірте каталог перед новою спробою.',
+        );
       } else if (error?.status === 404) {
         setFieldErrors({
           supplierId:
@@ -133,14 +159,19 @@ export default function ProductForm({
       } else if (error?.status !== 401) {
         setUncertain(true);
         setMessage(
-          'Продукт міг бути створений. Перевірте каталог перед новою спробою.',
+          editing
+            ? 'Продукт міг бути оновлений. Перевірте каталог перед новою спробою.'
+            : 'Продукт міг бути створений. Перевірте каталог перед новою спробою.',
         );
       }
     } finally {
       locked.current = false;
       setPending(false);
     }
-    if (confirmed) onCreated();
+    if (confirmed) {
+      if (editing) onUpdated?.();
+      else onCreated();
+    }
   }
 
   const supplierOptions = lookup.items.map(({ id, name }) => [id, name]);
@@ -148,7 +179,7 @@ export default function ProductForm({
   return (
     <form className={styles.productForm} onSubmit={submit} noValidate>
       <h2 ref={heading} tabIndex={-1}>
-        Новий продукт
+        {editing ? 'Редагувати продукт' : 'Новий продукт'}
       </h2>
       {lookup.status === 'loading' && (
         <p role="status">Завантаження постачальників…</p>
@@ -171,7 +202,7 @@ export default function ProductForm({
       >
         {fields.map(({ name, label, options, min, step, optional }) => {
           const choices = name === 'supplierId' ? supplierOptions : options;
-          const id = `new-product-${name}`;
+          const id = `${editing ? 'edit' : 'new'}-product-${name}`;
           const error = fieldErrors[name];
           const props = {
             id,
@@ -184,7 +215,16 @@ export default function ProductForm({
             <div className={styles.productField} key={name}>
               <label htmlFor={id}>{label}</label>
               {choices ? (
-                <select {...props} disabled={choices.length === 0}>
+                <select
+                  {...props}
+                  key={
+                    name === 'supplierId'
+                      ? `${lookup.status}:${lookupAttempt}`
+                      : undefined
+                  }
+                  defaultValue={initialValues[name]}
+                  disabled={choices.length === 0}
+                >
                   <option value="">Оберіть зі списку</option>
                   {choices.map(([value, text]) => (
                     <option key={value} value={value}>
@@ -195,6 +235,7 @@ export default function ProductForm({
               ) : (
                 <input
                   {...props}
+                  defaultValue={initialValues[name]}
                   type={min === undefined ? 'text' : 'number'}
                   min={min}
                   step={step}
@@ -234,7 +275,11 @@ export default function ProductForm({
               className={styles.primaryButton}
               disabled={pending || supplierOptions.length === 0}
             >
-              {pending ? 'Збереження…' : 'Зберегти продукт'}
+              {pending
+                ? 'Збереження…'
+                : editing
+                  ? 'Зберегти зміни'
+                  : 'Зберегти продукт'}
             </button>
             <button
               type="button"
