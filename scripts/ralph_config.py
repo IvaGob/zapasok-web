@@ -292,9 +292,10 @@ def validate_profile(root, slug, cfg, tasks, global_cfg):
                 f'Invalid branch alias: {branch}')
     task_ids = {task.id for task in tasks}
     verify = cfg.get('verification', {})
-    object_keys(verify, (), ('profile', 'commands', 'bootstrap_gates', 'task_checks', 'after_gates'), 'feature verification')
+    object_keys(verify, (), ('profile', 'commands', 'bootstrap_gates', 'task_checks', 'after_gates',
+                             'routine_checks', 'final_task'), 'feature verification')
     mode = verify.get('profile', 'mandatory')
-    require(mode == 'mandatory' or (mode == 'bootstrap'
+    require(mode in ('mandatory', 'staged') or (mode == 'bootstrap'
             and slug in global_cfg['verification'].get('bootstrap_features', [])),
             f'{slug}: unapproved verification profile {mode}')
     local = verify.get('commands', {})
@@ -302,6 +303,17 @@ def validate_profile(root, slug, cfg, tasks, global_cfg):
     shared = global_cfg['verification']['commands']
     require(not shared.keys() & local.keys(), f'{slug}: feature commands shadow global commands')
     commands = shared | local
+    if mode == 'staged':
+        require(tasks and verify.get('final_task') == tasks[-1].id,
+                'Staged verification must designate the last task as final_task')
+        check_refs(verify.get('routine_checks'), commands, 'routine checks', nonempty=True)
+        routine = [commands[key] for key in verify['routine_checks']]
+        for script in ('lint', 'format:check'):
+            require({'argv': ['npm', 'run', script]} in routine,
+                    f'Staged verification requires the default npm {script} command')
+    else:
+        require(not {'routine_checks', 'final_task'} & verify.keys(),
+                'Routine checks and final_task require staged verification')
     gates = verify.get('bootstrap_gates', [])
     require(isinstance(gates, list) and (bool(gates) == (mode == 'bootstrap')), 'Invalid bootstrap gates for profile')
     seen = set()

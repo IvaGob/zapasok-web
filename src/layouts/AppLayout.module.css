@@ -71,15 +71,87 @@
 
 .mobileHeader {
   position: relative;
-  display: flex;
-  justify-content: end;
   padding-block-end: var(--space-unit);
+}
+
+.mobileControls {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-unit);
+}
+
+.mobileHeader > p {
+  margin: 0;
+  padding-block-end: var(--space-unit);
+  color: var(--color-danger);
+  font-size: var(--font-size-helper);
+}
+
+.signOut {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-unit);
+  margin-block-start: calc(6 * var(--space-unit));
+}
+
+.mobileHeader .signOut {
+  margin-block-start: 0;
+}
+
+.mobileHeader .signOut > p {
+  display: none;
+}
+
+.signOutButton {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--space-unit));
+  min-block-size: var(--min-target-size);
+  min-inline-size: var(--min-target-size);
+  padding: var(--space-unit) calc(4 * var(--space-unit));
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sidebar .signOutButton {
+  inline-size: 100%;
+}
+
+.signOutButton > span {
+  display: grid;
+  place-items: center;
+}
+
+.signOutButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.signOutButton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.mobileHeader .signOutButton {
+  border: 1px solid var(--color-border);
+  background: white;
+  padding-inline: calc(3 * var(--space-unit));
+  color: var(--color-primary);
+  font-weight: var(--font-weight-bold);
+}
+
+.signOut > p {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-helper);
 }
 
 .mobileHeader button,
 .mobileHeader nav {
-  border: 1px solid var(--color-border);
-  background: white;
   border-radius: var(--radius-control);
 }
 
@@ -91,6 +163,8 @@
   font: inherit;
   font-weight: var(--font-weight-bold);
   cursor: pointer;
+  border: 1px solid var(--color-border);
+  background: white;
 }
 
 .mobileHeader button:focus-visible {
@@ -104,6 +178,8 @@
   inset-block-start: 100%;
   inset-inline-end: 0;
   padding: var(--space-unit);
+  border: 1px solid var(--color-border);
+  background: white;
 }
 
 .mobileHeader .links {
@@ -120,11 +196,17 @@
   }
 
   .sidebar {
-    display: block;
+    display: flex;
+    flex-direction: column;
     overflow: auto;
     background: white;
     border-inline-end: 1px solid var(--color-border);
     padding: calc(6 * var(--space-unit)) calc(4 * var(--space-unit));
+  }
+
+  .sidebar .signOut {
+    margin-block-start: auto;
+    padding-block-start: calc(6 * var(--space-unit));
   }
 
   .brand {

@@ -1,6 +1,6 @@
 import { stdout } from 'node:process';
-import { URLSearchParams } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { discoveryResponse } from '../fixtures/discovery.js';
 import { viewports } from './fixtures/viewports.js';
 
 function luminance(rgb) {
@@ -20,11 +20,11 @@ async function capture(page, testInfo, name) {
   await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
 
   const contrast = [];
-  const text = page
-    .locator(
-      'main h1, main h2, main p, nav h2, nav a, header button, aside > div, aside > div > span',
-    )
-    .filter({ visible: true });
+  const selectors =
+    name === 'mobile-anonymous-redirect'
+      ? 'main label, main button[type="submit"], main a'
+      : 'main h1, main h2, main p, nav h2, nav a, header button, aside > div, aside > div > span';
+  const text = page.locator(selectors).filter({ visible: true });
   for (const item of await text.all()) {
     await expect(item).toBeInViewport({ ratio: 1 });
     const { foreground, background } = await item.evaluate((element) => {
@@ -100,15 +100,16 @@ for (const [name, viewport] of Object.entries(viewports)) {
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    const openFixture = (path, role) => {
-      const params = new URLSearchParams({ path, role });
-      return page.goto(`/tests/fixtures/routing.html?${params}`);
-    };
-
+    const { employeeUrl, ownerUrl } = testInfo.project.metadata;
     const resetPath = '/reset-password?token=fixture';
-    await openFixture(resetPath, 'Owner');
+    await page.goto(ownerUrl + resetPath);
+    // 'fixture' is not a canonical recovery token, so the locally verified
+    // query fails closed to the invalid-link state without any request;
+    // the approved query is still preserved and never rendered.
     await expect(
-      page.getByRole('main').getByRole('heading', { name: 'Новий пароль' }),
+      page
+        .getByRole('main')
+        .getByRole('heading', { name: 'Посилання недійсне' }),
     ).toBeVisible();
     await expect(page).toHaveURL(
       (url) => url.pathname + url.search === resetPath,
@@ -117,7 +118,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await capture(page, testInfo, `${name}-public`);
 
-    await openFixture('/stock/42', 'Employee');
+    await page.goto(employeeUrl + '/stock/42');
     await expect(
       page.getByRole('main').getByRole('heading', { name: 'Продукт' }),
     ).toBeVisible();
@@ -142,6 +143,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(adminButton).toHaveCount(0);
     if (name === 'mobile') await expectSingleRow(nav);
     await capture(page, testInfo, `${name}-authenticated`);
+    if (name === 'mobile') await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     const home = nav.getByRole('link', { name: 'Сьогодні' });
     await expect(home).toBeFocused();
@@ -151,7 +153,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
       page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
     ).toBeVisible();
 
-    await openFixture('/purchase', 'Owner');
+    await page.goto(ownerUrl + '/purchase');
     const adminDestinations = [
       ['Продукти', '/products'],
       ['Постачальники', '/suppliers'],
@@ -181,6 +183,15 @@ for (const [name, viewport] of Object.entries(viewports)) {
       await page.keyboard.press('Tab');
       await expect(adminButton).toBeFocused();
       await expect(adminButton).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Tab');
+      await expect(
+        page.getByRole('button', { name: /Вийти|Виходимо/ }),
+      ).toBeFocused();
+      await expect(
+        page.getByRole('button', { name: /Вийти|Виходимо/ }),
+      ).toHaveCSS('outline-style', 'solid');
+      await page.keyboard.press('Shift+Tab');
+      await expect(adminButton).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(adminButton).toHaveAttribute('aria-expanded', 'true');
       await expect(admin.getByRole('link')).toHaveText(
@@ -199,6 +210,12 @@ for (const [name, viewport] of Object.entries(viewports)) {
         nav.getByRole('region', { name: 'Адмінка' }).getByRole('link'),
       ).toHaveText(adminDestinations.map(([label]) => label));
     }
+    if (name === 'mobile') {
+      await page.keyboard.press('Tab');
+      await expect(
+        page.getByRole('button', { name: /Вийти|Виходимо/ }),
+      ).toBeFocused();
+    }
     for (const [label, path] of destinations) {
       await page.keyboard.press('Tab');
       const link = nav.getByRole('link', { name: label });
@@ -210,7 +227,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/purchase$/);
       await page.keyboard.press('Shift+Tab');
-      for (let step = 0; step < 4; step += 1) {
+      for (let step = 0; step < 5; step += 1) {
         await page.keyboard.press('Shift+Tab');
       }
       await expect(adminButton).toBeFocused();
@@ -236,26 +253,102 @@ for (const [name, viewport] of Object.entries(viewports)) {
       await expect(adminButton).toHaveAttribute('aria-expanded', 'false');
     }
     await page.reload();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/suppliers$/);
+    await expect(
+      page.getByRole('heading', { name: 'Постачальники' }),
+    ).toBeVisible();
 
     await page.goto('/purchase');
     await expect(page).toHaveURL(/\/login$/);
     const loginHeading = page.getByRole('main').getByRole('heading', {
       name: 'Вхід',
-      level: 2,
+      level: 1,
     });
     await expect(loginHeading).toBeVisible();
-    await expect(loginHeading).toHaveCSS('font-size', '17px');
-    await expect(loginHeading).toHaveCSS('font-weight', '700');
-    await expect(loginHeading).toHaveCSS('margin-top', '16px');
+    await expect(page.getByLabel('Логін')).toBeInViewport();
+    await expect(page.getByLabel('Пароль', { exact: true })).toHaveAttribute(
+      'type',
+      'password',
+    );
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await capture(page, testInfo, `${name}-anonymous-redirect`);
+  });
+}
+
+for (const [size, viewport] of Object.entries(viewports)) {
+  test(`failed sign-out keeps the shell and retries on ${size} @dev-only`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    const origin = testInfo.project.metadata.mockDisabledOrigins.false;
+    let logoutAttempts = 0;
+    await page.route('**/api/auth/me', (route) =>
+      route.fulfill(discoveryResponse('Owner')),
+    );
+    await page.route('**/api/auth/csrf', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        },
+        json: { token: 'routing-shell-signout-token' },
+      }),
+    );
+    await page.route('**/api/auth/logout', async (route) => {
+      logoutAttempts += 1;
+      if (logoutAttempts === 1) {
+        return route.fulfill({
+          status: 503,
+          headers: {
+            'Cache-Control': 'no-store',
+            'Content-Type': 'application/problem+json',
+          },
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Fixture',
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+          }),
+        });
+      }
+      return route.fulfill({
+        status: 204,
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    });
+    const scope =
+      size === 'desktop'
+        ? page.getByRole('complementary', { name: 'Бічна панель' })
+        : page.locator('header');
+    const signOut = scope.getByRole('button', { name: /Вийти|Виходимо/ });
+    await page.goto(origin + '/');
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    ).toBeVisible();
+    await signOut.click();
+    await expect(scope.getByRole('alert')).toHaveText(
+      'Сервіс тимчасово недоступний. Спробуйте пізніше.',
+    );
+    await expect(page).toHaveURL(origin + '/');
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    ).toBeVisible();
+    await expect(signOut).toBeEnabled();
+    await expect(signOut).toContainText('Вийти');
+    await signOut.click();
+    await expect(page).toHaveURL(origin + '/login');
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    expect(logoutAttempts).toBe(2);
   });
 }
 
 test('built bootstrap ignores a role query and redirects protected access @preview-only', async ({
   page,
 }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill(discoveryResponse()),
+  );
   await page.goto('/purchase?role=Owner');
   await expect(page).toHaveURL(
     (url) => url.pathname === '/login' && !url.search,

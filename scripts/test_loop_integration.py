@@ -43,7 +43,7 @@ class RepositoryTest(unittest.TestCase):
         scripts = dict.fromkeys([*gates, 'dev', 'preview', 'test:visual:candidates'], 'fixture')
         scripts['verify'] = ' && '.join(f'npm run {script}' for script in gates)
         self.write('package.json', json.dumps({'scripts': scripts}))
-        for role in ('implement', 'review'):
+        for role in ('implement', 'review', 'recovery'):
             self.write(f'.sdd/prompts/{role}.md', f'{role} fixture\n')
         self.git('init', '-q', '-b', 'fixture')
         self.git('config', 'user.name', 'Ralph Fixture')
@@ -353,6 +353,22 @@ class VerificationTest(ProfileRepository):
         self.assertEqual(self.git('rev-parse', 'HEAD'), head)
         self.assertEqual([call[call.index('--sandbox') + 1] for call in self.calls() if call[0] == 'codex'],
                          ['workspace-write', 'workspace-write'])
+
+    def test_staged_profile_runs_slice_milestone_and_full_final_gate(self):
+        commands = {name: {'argv': ['npm', 'run', name]}
+                    for name in ('lint', 'format:check', 'test:unit', 'build')}
+        self.feature('alpha', {'verification': {
+            'profile': 'staged', 'commands': commands, 'final_task': 'T003',
+            'routine_checks': ['lint', 'format:check'],
+            'task_checks': {'T001': ['test:unit', 'lint'], 'T002': ['build']},
+        }})
+        taskfile = self.repo / 'specs/alpha/tasks.md'
+        taskfile.write_text(taskfile.read_text() + '- [ ] T002 Integration\n  - Prerequisites — T001.\n'
+                            '- [ ] T003 Final regression\n  - Prerequisites — T002.\n')
+        self.commit_fixture()
+        self.cli('--autopilot', '--all')
+        self.assertEqual([call[2] for call in self.calls() if call[:2] == ['npm', 'run']],
+                         ['test:unit', 'lint', 'format:check', 'build', 'lint', 'format:check', 'verify'])
 
     def test_mature_profile_cannot_waive_or_shadow_global_verification(self):
         self.feature('alpha', {'verification': {'profile': 'bootstrap'}})

@@ -1,3 +1,223 @@
 .main {
   min-block-size: 100vh;
 }
+
+.layout {
+  min-block-size: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--gutter-mobile);
+}
+
+.brand {
+  margin-block: max(32px, calc((100svh - 544px) / 2)) 32px;
+  text-align: center;
+}
+
+.brand strong {
+  display: block;
+  margin-block-start: 12px;
+  font-size: 30px;
+  line-height: 1.4;
+}
+
+.brand p,
+.venue,
+.copyright {
+  color: var(--color-muted);
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 80px;
+  block-size: 80px;
+  border-radius: 22px;
+  background: var(--color-primary);
+  color: white;
+}
+
+.mark svg {
+  inline-size: 52px;
+}
+
+.promo,
+.examples,
+.copyright {
+  display: none;
+}
+
+.content {
+  padding: 0;
+}
+
+.venue {
+  margin-block-start: auto;
+  padding-block: 32px 58px;
+  text-align: center;
+  font-size: var(--font-size-helper);
+}
+
+@media (min-width: 768px) {
+  .layout {
+    --brand-gutter: clamp(24px, 4.45vw, 64px);
+
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows:
+      minmax(145px, 29.2fr) auto minmax(44px, 9.5fr)
+      auto minmax(42px, 8fr) auto minmax(32px, 4fr);
+    min-block-size: max(100svh, 760px);
+    padding: 0;
+    background: linear-gradient(
+      to right,
+      var(--color-primary) 41.6667%,
+      transparent 41.6667%
+    );
+  }
+
+  .brand,
+  .promo,
+  .examples,
+  .venue {
+    grid-column: 1;
+    margin-inline-start: var(--brand-gutter);
+  }
+
+  .brand,
+  .promo,
+  .venue {
+    background-color: var(--color-primary);
+  }
+
+  .brand {
+    grid-row: 1;
+    align-self: start;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-block: var(--brand-gutter) 0;
+    color: white;
+  }
+
+  .brand strong {
+    margin: 0;
+    font-size: 24px;
+  }
+
+  .brand p {
+    display: none;
+  }
+
+  .mark {
+    inline-size: 44px;
+    block-size: 44px;
+    border-radius: 12px;
+    background: white;
+    color: var(--color-primary);
+  }
+
+  .mark svg {
+    inline-size: 32px;
+  }
+
+  .promo {
+    display: block;
+    grid-row: 2;
+    margin-inline-end: 12px;
+    color: white;
+  }
+
+  .pitch {
+    font-size: clamp(27px, 3vw, 42px);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.24;
+  }
+
+  .description {
+    max-inline-size: 440px;
+    margin-block-start: 10px;
+    color: var(--color-primary-soft);
+    font-size: var(--font-size-section);
+  }
+
+  .examples {
+    display: grid;
+    grid-row: 4;
+    gap: 12px;
+    inline-size: min(400px, calc(100% - var(--brand-gutter) - 52px));
+    margin-block: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .examples li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-block-size: 64px;
+    padding: 8px 16px 8px 20px;
+    border-radius: var(--radius-card);
+    background: white;
+  }
+
+  .examples li:nth-child(2) {
+    translate: 18px;
+  }
+
+  .examples li:nth-child(3) {
+    translate: 36px;
+  }
+
+  .examples p {
+    color: var(--color-muted);
+    font-size: var(--font-size-helper);
+  }
+
+  .examples span {
+    min-inline-size: 76px;
+    padding: 2px 8px;
+    border-radius: var(--radius-badge);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+    text-align: center;
+    font-size: 12px;
+    font-weight: var(--font-weight-bold);
+  }
+
+  .examples li:last-child span {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .content {
+    grid-area: 1 / 2 / -1;
+    align-self: center;
+    margin-block-end: 8px;
+    inline-size: min(400px, calc(100% - 2 * var(--gutter-desktop)));
+    margin-inline: auto;
+  }
+
+  .venue {
+    grid-row: 6;
+    padding: 0;
+    color: var(--color-primary-soft);
+    text-align: start;
+  }
+
+  .copyright {
+    display: block;
+    position: absolute;
+    inset-inline-end: var(--brand-gutter);
+    inset-block-end: 28px;
+    font-size: var(--font-size-helper);
+  }
+}
+
+@media (768px <= width < 1200px) {
+  .pitchBreak {
+    display: none;
+  }
+}

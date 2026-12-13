@@ -115,13 +115,22 @@ describe('HTTP client', () => {
     },
   );
 
-  it('exposes caller-mapped field validation errors', async () => {
-    const body = { violations: [{ key: 'example', code: 'fixture-required' }] };
+  it('exposes caller-mapped local messages for validated JSON field codes', async () => {
+    const body = {
+      type: 'about:blank',
+      title: 'Unprocessable Content',
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      fieldErrors: { username: ['REQUIRED'] },
+      detail: 'synthetic-sensitive-payload',
+    };
     const fetchImpl = vi
       .fn()
       .mockResolvedValue(globalThis.Response.json(body, { status: 422 }));
-    const mapFieldErrors = vi.fn(({ violations }) =>
-      Object.fromEntries(violations.map(({ key, code }) => [key, code])),
+    const mapFieldErrors = vi.fn(({ fieldErrors }) =>
+      fieldErrors.username.includes('REQUIRED')
+        ? { username: ['Вкажіть ім’я користувача.'] }
+        : undefined,
     );
 
     await expect(
@@ -129,9 +138,11 @@ describe('HTTP client', () => {
     ).rejects.toMatchObject({
       kind: 'http',
       status: 422,
-      fieldErrors: { example: 'fixture-required' },
+      fieldErrors: { username: ['Вкажіть ім’я користувача.'] },
     });
-    expect(mapFieldErrors).toHaveBeenCalledWith(body);
+    expect(mapFieldErrors).toHaveBeenCalledExactlyOnceWith({
+      fieldErrors: body.fieldErrors,
+    });
   });
 
   it('distinguishes a transport failure from an HTTP response', async () => {
@@ -143,8 +154,8 @@ describe('HTTP client', () => {
     await expect(result).rejects.toMatchObject({
       kind: 'transport',
       status: undefined,
-      cause,
     });
+    await expect(result).rejects.not.toHaveProperty('cause');
   });
 
   it('preserves response status on a decoding failure', async () => {
@@ -152,11 +163,12 @@ describe('HTTP client', () => {
       .fn()
       .mockResolvedValue(new globalThis.Response('{', { status: 201 }));
 
-    await expect(createApiClient({ fetchImpl })(url)).rejects.toMatchObject({
+    const result = createApiClient({ fetchImpl })(url);
+    await expect(result).rejects.toMatchObject({
       kind: 'decode',
       status: 201,
-      cause: expect.any(SyntaxError),
     });
+    await expect(result).rejects.not.toHaveProperty('cause');
   });
 
   it('preserves an abort error from Fetch', async () => {
@@ -164,6 +176,20 @@ describe('HTTP client', () => {
     const fetchImpl = vi.fn().mockRejectedValue(cause);
 
     await expect(createApiClient({ fetchImpl })(url)).rejects.toBe(cause);
+  });
+
+  it('keeps decoder exceptions private even when named AbortError', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(globalThis.Response.json({}));
+    const decode = () => {
+      throw new globalThis.DOMException(
+        'synthetic-sensitive-payload',
+        'AbortError',
+      );
+    };
+
+    await expect(
+      createApiClient({ fetchImpl })(url, {}, { decode }),
+    ).rejects.toMatchObject({ name: 'ApiError', kind: 'decode', status: 200 });
   });
 
   it('preserves a custom abort reason during body consumption', async () => {
@@ -182,4 +208,66 @@ describe('HTTP client', () => {
       createApiClient({ fetchImpl })(url, { signal: controller.signal }),
     ).rejects.toBe(reason);
   });
+
+  it('stops before reading error details if the unauthorized callback cancels', async () => {
+    const controller = new globalThis.AbortController();
+    const reason = new globalThis.DOMException('fixture abort', 'AbortError');
+    const response = globalThis.Response.json({}, { status: 401 });
+    const readBody = vi.spyOn(response, 'text');
+    const fetchImpl = vi.fn().mockResolvedValue(response);
+    const request = createApiClient({
+      fetchImpl,
+      onUnauthorized: () => controller.abort(reason),
+    });
+
+    await expect(request(url, { signal: controller.signal })).rejects.toBe(
+      reason,
+    );
+    expect(readBody).not.toHaveBeenCalled();
+  });
+
+  it.each([{}, { signal: undefined }])(
+    'preserves cancellation during body consumption with a Request input and options %j',
+    async (options) => {
+      const controller = new globalThis.AbortController();
+      const request = new globalThis.Request(url, {
+        signal: controller.signal,
+      });
+      const reason = new globalThis.DOMException('fixture abort', 'AbortError');
+      const fetchImpl = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        async text() {
+          controller.abort(reason);
+          request.signal.throwIfAborted();
+        },
+      });
+
+      await expect(
+        createApiClient({ fetchImpl })(request, options),
+      ).rejects.toBe(reason);
+    },
+  );
+
+  it.each([null, new globalThis.AbortController().signal])(
+    'lets an explicit options signal (%s) override the Request signal',
+    async (signal) => {
+      const controller = new globalThis.AbortController();
+      const request = new globalThis.Request(url, {
+        signal: controller.signal,
+      });
+      const fetchImpl = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        async text() {
+          controller.abort();
+          return '{"ok":true}';
+        },
+      });
+
+      await expect(
+        createApiClient({ fetchImpl })(request, { signal }),
+      ).resolves.toEqual({ ok: true });
+    },
+  );
 });

@@ -16,7 +16,11 @@
     "format:check": "prettier --check \"{src,tests}/**/*.{js,jsx,css,html,json}\" \"*.config.js\" index.html package.json .prettierrc.json",
     "test:e2e": "playwright test --project=dev --project=preview --project=preview-development-override",
     "test:visual": "playwright test --project=visual --update-snapshots=none",
-    "test:visual:candidates": "PLAYWRIGHT_CAPTURE_CANDIDATES=1 playwright test --project=visual-candidates",
+    "test:visual:candidates": "PLAYWRIGHT_CAPTURE_CANDIDATES=1 playwright test --project=visual-candidates && PLAYWRIGHT_CAPTURE_CANDIDATES=1 PLAYWRIGHT_CAPTURE_REPEAT=1 playwright test --project=visual-candidates",
+    "test:visual:shell:integrity": "node tests/visual/validateShellCandidates.js",
+    "test:visual:auth:candidates": "PLAYWRIGHT_AUTH_CAPTURE_CANDIDATES=1 playwright test --project=visual-auth-candidates --update-snapshots=none && PLAYWRIGHT_AUTH_CAPTURE_CANDIDATES=1 PLAYWRIGHT_AUTH_CAPTURE_REPEAT=1 playwright test --project=visual-auth-candidates --update-snapshots=none",
+    "test:visual:auth:integrity": "node tests/visual/validateAuthCandidates.js",
+    "test:visual:auth:adoption": "node tests/visual/validateAuthAdoption.js",
     "verify": "npm run lint && npm run format:check && npm run test:unit && npm run build && npm run test:e2e && npm run test:visual"
   },
   "dependencies": {
@@ -35,6 +39,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "jsdom": "31.0.1",
     "msw": "3.0.8",
+    "pngjs": "7.0.0",
     "prettier": "3.10.1",
     "vite": "8.4.0",
     "vitest": "5.1.2"

@@ -34,6 +34,14 @@ DDL = (
 )
 
 
+RECOVERY_DDL = """CREATE TABLE IF NOT EXISTS recoveries (
+    feature TEXT NOT NULL, run_id TEXT NOT NULL, task TEXT NOT NULL, attempt INTEGER NOT NULL,
+    kind TEXT NOT NULL, reason TEXT NOT NULL, fingerprint TEXT NOT NULL, outcome TEXT NOT NULL,
+    elapsed REAL NOT NULL, recorded_utc TEXT NOT NULL,
+    PRIMARY KEY (feature, run_id, task, attempt, kind, reason)
+)"""
+
+
 def utc():
     return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
 
@@ -74,6 +82,11 @@ class Statistics:
             for query, params in statements:
                 db.execute(query, params)
 
+    def recovery(self, run_id, task, attempt, kind, reason, fingerprint, outcome, elapsed):
+        self.write((RECOVERY_DDL, ()),
+                   ('INSERT OR REPLACE INTO recoveries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    (self.feature, run_id, task, attempt, kind, reason, fingerprint, outcome, elapsed, utc())))
+
     def stop(self, run_id, task, checkpoint, attempt=None):
         self.write(('INSERT OR IGNORE INTO human_stops VALUES (?, ?, ?, ?, ?, ?)',
                     (self.feature, run_id, task, checkpoint, attempt, utc())))
@@ -98,6 +111,19 @@ class Statistics:
                                   (self.feature,)).fetchall()
             stops = db.execute('SELECT COUNT(*) FROM human_stops WHERE feature=?', (self.feature,)).fetchone()[0]
             usage = db.execute('SELECT * FROM tokens WHERE feature=?', (self.feature,)).fetchall()
+            recovery = db.execute('SELECT * FROM recoveries WHERE feature=? ORDER BY recorded_utc',
+                                  (self.feature,)).fetchall() if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='recoveries'").fetchone() else []
+        if recovery:
+            print(f'Recovery Agent invocations: {sum(row["kind"] == "agent" for row in recovery)}')
+            print(f'Additional measured execution time: {sum(row["elapsed"] for row in recovery):.3f}s')
+            for row in recovery:
+                print(f'{row["task"]} attempt {row["attempt"]} {row["kind"]} {row["reason"]} '
+                      f'{row["fingerprint"] or "-"} {row["outcome"]} {row["elapsed"]:.3f}s')
+            for field in TOKEN_FIELDS:
+                values = [row['value'] for row in usage if row['role'] == 'recovery' and row['field'] == field]
+                if values:
+                    print(f'Recovery tokens {field}: {sum(values)}')
         print(f'Total attempts: {len(attempts)} | Retries: {sum(row["retry"] for row in attempts)} | Human stops: {stops}')
         outcomes, task_times, completions = {}, {}, set()
         for row in attempts:
@@ -164,6 +190,16 @@ class Attempt:
             if usage:
                 self.stats.write(*[('INSERT INTO tokens VALUES (?, ?, ?, ?, ?, ?, ?)',
                                     (*self.key, field, name, value)) for name, value in usage.items()])
+
+    def recover(self, function, *args, usage_log, **kwargs):
+        self.phase('recovery')
+        try:
+            return function(*args, **kwargs)
+        finally:
+            usage = reported_usage(usage_log)
+            if usage:
+                self.stats.write(*[('INSERT INTO tokens VALUES (?, ?, ?, ?, ?, ?, ?)',
+                                    (*self.key, 'recovery', name, value)) for name, value in usage.items()])
 
     def finish(self, outcome):
         self.update('outcome=?, ended_utc=?, active=?', outcome, utc(), self.elapsed())

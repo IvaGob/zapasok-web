@@ -1,7 +1,12 @@
-import { useId, useRef, useState } from 'react';
-import { Outlet } from 'react-router';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Outlet, useNavigate } from 'react-router';
+import { ApiError } from '../api/client.js';
 import BottomNav from '../components/BottomNav.jsx';
-import Sidebar, { NavigationLinks } from '../components/Sidebar.jsx';
+import Sidebar, {
+  NavigationLinks,
+  SignOutControl,
+} from '../components/Sidebar.jsx';
+import { AuthContext } from '../auth/useAuth.js';
 import styles from './AppLayout.module.css';
 
 function MobileAdministration({ items }) {
@@ -37,7 +42,46 @@ function MobileAdministration({ items }) {
   );
 }
 
+function useSignOut() {
+  const auth = useContext(AuthContext);
+  const navigate = useNavigate();
+  const active = useRef(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  useLayoutEffect(() => () => active.current?.abort(), []);
+
+  function signOut() {
+    if (active.current) return;
+    const attempt = new globalThis.AbortController();
+    active.current = attempt;
+    setPending(true);
+    setError('');
+    (async () => {
+      try {
+        await auth.signOut({ signal: attempt.signal });
+        if (!attempt.signal.aborted) navigate('/login', { replace: true });
+      } catch (caught) {
+        if (attempt.signal.aborted || caught?.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError
+            ? caught.message
+            : 'Не вдалося вийти. Спробуйте ще раз.',
+        );
+      } finally {
+        active.current = null;
+        if (!attempt.signal.aborted) setPending(false);
+      }
+    })();
+  }
+
+  return auth?.signOut
+    ? { pending, error, signOut }
+    : { pending: false, error: '', signOut: null };
+}
+
 export default function AppLayout({ items = [], alerts }) {
+  const { pending, error, signOut } = useSignOut();
   const links = items.map(({ drawing, ...item }) => ({
     ...item,
     icon: drawing ? (
@@ -63,11 +107,31 @@ export default function AppLayout({ items = [], alerts }) {
 
   return (
     <div className={styles.layout}>
-      <Sidebar items={primary} administration={administration} />
+      <Sidebar
+        items={primary}
+        administration={administration}
+        signOut={signOut}
+        signOutPending={pending}
+        signOutError={error}
+      />
       <main className={styles.main}>
         {alerts && <div className={styles.alerts}>{alerts}</div>}
-        {administration.length > 0 && (
-          <MobileAdministration items={administration} />
+        {(signOut || administration.length > 0) && (
+          <header className={styles.mobileHeader}>
+            <div className={styles.mobileControls}>
+              {administration.length > 0 && (
+                <MobileAdministration items={administration} />
+              )}
+              {signOut && (
+                <SignOutControl
+                  pending={pending}
+                  error={error}
+                  onClick={signOut}
+                />
+              )}
+            </div>
+            {error && <p role="alert">{error}</p>}
+          </header>
         )}
         <Outlet />
       </main>

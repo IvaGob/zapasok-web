@@ -4,6 +4,7 @@ import subprocess
 from datetime import datetime
 
 from ralph_config import FOUNDATION, safe_path
+from ralph_verify import matches
 from ralph_state import Stop, digest, load_state, write_state
 
 
@@ -75,6 +76,9 @@ def candidates(checkout, checkpoint):
 
 
 def verify_manual_commit(checkout, state, taskfile, progress, roots_snapshot, policy, checkpoint):
+    if (candidates(checkout, checkpoint) != state['checkpoint']['candidate_hashes']
+            or not matches(checkout.root, state['checkpoint'].get('artifacts', {}))):
+        raise Stop('Checkpoint candidate hashes changed before manual commit validation.')
     identity = state['identity']
     old_head = identity['head']
     current = checkout.head()

@@ -3,6 +3,8 @@ import re
 import socket
 from pathlib import Path
 
+from ralph_outcomes import Failure, Outcome
+
 from ralph_config import read_json, safe_path
 from ralph_state import Stop, digest
 
@@ -13,7 +15,12 @@ def plan(global_cfg, profile, task, done):
     commands = global_policy['commands'] | feature.get('commands', {})
     pending = []
     active = []
-    if feature.get('profile', 'mandatory') == 'mandatory':
+    mode = feature.get('profile', 'mandatory')
+    if mode == 'staged':
+        active = feature['routine_checks']
+        if task == feature['final_task'] or profile.get('checkpoints', {}).get(task, {}).get('mode') == 'manual_baseline':
+            active = global_policy['mandatory']
+    elif mode == 'mandatory':
         active = global_policy['mandatory']
     else:
         superseded = set()
@@ -68,12 +75,43 @@ def check_test_results(log, scripts, failure):
             raise failure(f'Required tests must run and pass: {script}; see {log}')
 
 
-def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, archive, failure, *, candidate_checks=None):
-    if candidate_checks:
-        commands = global_cfg['verification']['commands'] | profile.get('verification', {}).get('commands', {})
-        checks, pending = [commands[key] for key in dict.fromkeys(candidate_checks)], []
-    else:
-        checks, pending = plan(global_cfg, profile, task, done)
+def selected_checks(global_cfg, profile, task, done, candidate_checks):
+    if not candidate_checks:
+        return plan(global_cfg, profile, task, done)
+    commands = global_cfg['verification']['commands'] | profile.get('verification', {}).get('commands', {})
+    checks = []
+    for key in candidate_checks:
+        if commands[key] not in checks:
+            checks.append(commands[key])
+    return checks, []
+
+
+def artifacts(global_cfg, profile, task, done, candidate_checks, checkpoint):
+    checks, _ = selected_checks(global_cfg, profile, task, done, candidate_checks)
+    names = {name for check in checks for key in ('required_files', 'png_artifacts', 'absent')
+             for name in check.get(key, [])}
+    for name in checkpoint.get('candidates', {}).values():
+        path = Path(name)
+        names.add(name)
+        for relative in ('capture-manifest.json', 'repeat-manifest.json', f'repeat/{path.name}'):
+            names.add((path.parent / relative).as_posix())
+    return sorted(names)
+
+
+def hashes(root, names):
+    result = {}
+    for name in names:
+        path = safe_path(root, name)
+        result[name] = digest(safe_path(root, name, file=True).read_bytes()) if path.exists() else None
+    return result
+
+
+def matches(root, recorded):
+    return hashes(root, recorded) == recorded
+
+
+def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, failure, *, candidate_checks=None):
+    checks, pending = selected_checks(global_cfg, profile, task, done, candidate_checks)
     if pending:
         (directory / 'pending-gates.txt').write_text('\n'.join(pending) + '\n')
         for line in pending:
@@ -86,7 +124,7 @@ def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, ar
             with socket.socket() as sock:
                 sock.settimeout(1)
                 if sock.connect_ex(('127.0.0.1', port)) == 0:
-                    raise Stop(f'Port {port} already occupied')
+                    raise Failure(Outcome.VERIFICATION_INFRASTRUCTURE, f'Port {port} already occupied')
             smoke(script, port, directory, env)
             continue
         argv = check['argv']
@@ -97,15 +135,22 @@ def verify(root, task, done, directory, global_cfg, profile, env, run, smoke, ar
         label = f'{number:02d}'
         log = directory / f'check-{label}.log'
         diagnostic = check.get('expected_failure')
+        command_env = {**env, **check.get('env', {}),
+                       'RALPH_PLAYWRIGHT_EVIDENCE': str(directory / f'reports-{label}')}
         try:
-            run(argv, log, timeout, {**env, **check.get('env', {})}, check.get('stdin'),
-                1 if diagnostic else 0)
-            if diagnostic and diagnostic not in log.read_text(errors='replace'):
-                raise failure(f'Expected failure diagnostic missing; see {log}')
-            if not diagnostic and argv[:2] == ['npm', 'run']:
-                check_test_results(log, check.get('npm_chain', argv[2:3]), failure)
-        finally:
-            archive(directory / f'reports-{label}')
+            run(argv, log, timeout, command_env, check.get('stdin'), 1 if diagnostic else 0)
+        except failure as exc:
+            if not diagnostic:
+                with log.open(errors='replace') as output:
+                    if any(re.search(r'ENOSPC: (?:System limit for number of file watchers reached|no space left on device)', line, re.I)
+                           or re.search(r'Error: .* is already used, make sure that nothing is running', line)
+                           for line in output):
+                        raise Failure(Outcome.VERIFICATION_INFRASTRUCTURE, str(exc)) from exc
+            raise
+        if diagnostic and diagnostic not in log.read_text(errors='replace'):
+            raise failure(f'Expected failure diagnostic missing; see {log}')
+        if not diagnostic and argv[:2] == ['npm', 'run']:
+            check_test_results(log, check.get('npm_chain', argv[2:3]), failure)
         for name in check.get('absent', []):
             if safe_path(root, name).exists():
                 raise failure(f'Unexpected artifact: {name}')

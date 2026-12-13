@@ -1,10 +1,15 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import AuthProvider from '../../src/auth/AuthProvider.jsx';
 import AppRouter from '../../src/routing/AppRouter.jsx';
 
-afterEach(cleanup);
+import { sessionResponse } from '../fixtures/discovery.js';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function CurrentLocation() {
   const { pathname, search } = useLocation();
@@ -17,10 +22,14 @@ function CurrentLocation() {
 
 const publicRoutes = [
   ['/login', 'Вхід'],
-  ['/forgot-password', 'Забули пароль'],
-  ['/forgot-password/sent', 'Лист надіслано'],
-  ['/reset-password?token=fixture', 'Новий пароль'],
-  ['/reset-password/done', 'Пароль змінено'],
+  ['/forgot-password', 'Відновлення пароля'],
+  ['/forgot-password/sent', 'Перевірте пошту'],
+  // A malformed local token never reaches the network and renders the
+  // invalid-link state instead of the pending reset form.
+  ['/reset-password?token=fixture', 'Посилання недійсне'],
+  // Direct entry has no confirmed reset outcome, so the done route
+  // shows the neutral login fallback instead of the success claim.
+  ['/reset-password/done', 'Вхід'],
 ];
 const employeeRoutes = [
   ['/', 'Сьогодні'],
@@ -67,9 +76,13 @@ test.each([
   ]),
 ])(
   'opens %s as %s and lands at %s',
-  (path, role, destination, label, links) => {
+  async (path, role, destination, label, links) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => sessionResponse(role)),
+    );
     const { container } = render(
-      <AuthProvider initialRole={role}>
+      <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
           <AppRouter />
           <CurrentLocation />
@@ -77,6 +90,7 @@ test.each([
       </AuthProvider>,
     );
 
+    await screen.findByRole('heading', { name: label });
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { name: label })).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe(destination);

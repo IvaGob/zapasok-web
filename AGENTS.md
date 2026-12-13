@@ -236,6 +236,13 @@ an incorrect implementation.
 If requirements are ambiguous, document the issue
 and request clarification.
 
+For moderately sized future features, aim for 8–12 cohesive vertical tasks
+with concise acceptance criteria, adjusted to scope. Agree API contracts
+before implementation. Configure targeted independent checks for slices,
+broader checks at integration milestones, and full regression verification
+for the final task. Where baseline adoption is needed, group it into a final
+human visual checkpoint where practical and retain all required approvals.
+
 ## Development Loop
 
 During each implementation iteration:

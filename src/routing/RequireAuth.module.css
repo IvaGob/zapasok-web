@@ -1,0 +1,15 @@
+.retry {
+  margin-block-start: calc(4 * var(--space-unit));
+  padding-inline: calc(4 * var(--space-unit));
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: var(--color-background);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.retry:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

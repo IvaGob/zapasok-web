@@ -26,6 +26,7 @@ from notifications import Notifier, play, stop_sound
 import ralph_config
 import ralph_verify
 import ralph_human
+import ralph_recovery
 from ralph_stats import Attempt, Statistics
 from ralph_outcomes import Failure, Outcome, TRANSIENT, retry_delay, terminal
 from ralph_state import Checkout, Stop, load_state, write_state
@@ -35,6 +36,9 @@ SDD = ROOT / '.sdd'
 LINE = re.compile(r'^- \[([ xX])\] (T\d{3})\b[^\n]*', re.M)
 ID = re.compile(r'\bT\d{3}\b')
 class Failed(Stop): pass
+
+
+class CommandTimeout(Failed): pass
 
 @dataclass
 class Task:
@@ -92,6 +96,7 @@ def run(cmd, log, timeout, env=None, input_text=None, expected=0, *, diagnostic=
         raise Stop(f'Unexpected symlink: {log}')
     if diagnostic and diagnostic.is_symlink():
         raise Stop(f'Unexpected symlink: {diagnostic}')
+    exit_record = log.with_name(log.name + '.exit.json')
     with log.open('w') as out, (diagnostic.open('w') if diagnostic else nullcontext(subprocess.STDOUT)) as err:
         try:
             proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
@@ -106,10 +111,11 @@ def run(cmd, log, timeout, env=None, input_text=None, expected=0, *, diagnostic=
             kill_group(proc)
             if diagnostic:
                 raise terminal(log, diagnostic, proc.returncode, timed_out=True) from exc
-            raise Failed(f'Timeout: {cmd}; see {log}') from exc
+            raise CommandTimeout(f'Timeout: {cmd}; see {log}') from exc
         finally:
             # Do not leave any children of this owned command running.
             kill_group(proc)
+            write_state(exit_record, {'exit_code': proc.returncode, 'expected': expected})
     rc = proc.returncode
     if diagnostic:
         error = terminal(log, diagnostic, rc)
@@ -161,12 +167,6 @@ def smoke(script, port, directory, env):
         finally: kill_group(proc)
 
 
-def archive_reports(destination):
-    for name in ('test-results', 'playwright-report'):
-        source = ROOT / name
-        if source.is_dir(): shutil.copytree(source, destination / name, dirs_exist_ok=True)
-
-
 def baseline_snapshot(checkout, roots):
     result = {}
     for relative in roots:
@@ -202,35 +202,131 @@ def guard(checkout, head, baselines, roots, feature, adoption=None):
 def codex(role, task, feature, directory, timeout, args, env, images, context=''):
     directory.mkdir(parents=True, exist_ok=True)
     statuses = ['PASS', 'FAIL', 'BLOCKED', 'NEEDS_APPROVAL']
-    schema = {'type': 'object', 'properties': {
-        'task_id': {'type': 'string'}, 'status': {'type': 'string', 'enum': statuses},
-        'summary': {'type': 'string'}, 'changed_files': {'type': 'array', 'items': {'type': 'string'}},
-        'evidence': {'type': 'array', 'items': {'type': 'string'}},
-        'blockers': {'type': 'array', 'items': {'type': 'string'}}},
-        'required': ['task_id', 'status', 'summary', 'changed_files', 'evidence', 'blockers'], 'additionalProperties': False}
+    schema = {
+        'type': 'object',
+        'properties': {
+            'task_id': {
+                'type': 'string',
+                'enum': [task.id],
+                'description': 'Exact selected task ID. No additional text.'
+            },
+            'status': {
+                'type': 'string',
+                'enum': statuses
+            },
+            'summary': {
+                'type': 'string'
+            },
+            'changed_files': {
+                'type': 'array',
+                'items': {'type': 'string'}
+            },
+            'evidence': {
+                'type': 'array',
+                'items': {'type': 'string'}
+            },
+            'blockers': {
+                'type': 'array',
+                'items': {'type': 'string'}
+            }
+        },
+        'required': [
+            'task_id',
+            'status',
+            'summary',
+            'changed_files',
+            'evidence',
+            'blockers'
+        ],
+        'additionalProperties': False
+    }
     schema_path = directory / 'schema.json'; schema_path.write_text(json.dumps(schema))
     result = directory / f'{role}.json'
-    prompt = (SDD / 'prompts' / f'{role}.md').read_text() + f'\nActive feature: specs/{feature}\nSelected task:\n{task.text}\nEvidence directory: {directory}\n{context}\n'
-    command = ['codex', '--ask-for-approval', 'never', 'exec', '--sandbox', 'workspace-write' if role == 'implement' else 'read-only',
+    prompt = (
+    (SDD / 'prompts' / f'{role}.md').read_text()
+    + f'\nActive feature: specs/{feature}\n'
+    + f'Selected task ID: {task.id}\n'
+    + f'Selected task:\n{task.text}\n'
+    + f'Evidence directory: {directory}\n'
+    + f'{context}\n'
+    + '\nSTRUCTURED OUTPUT REQUIREMENTS:\n'
+    + f'- Return task_id exactly as "{task.id}".\n'
+    + '- Never include the task description in task_id.\n'
+    + '- Use a brief summary and list actual checks or evidence paths in evidence.\n'
+    + '- Put informational notes in summary. Blockers are unresolved issues only.\n'
+    + '- PASS requires empty blockers and non-empty evidence.\n'
+    )
+    command = ['codex', '--ask-for-approval', 'never', 'exec', '--sandbox', 'workspace-write' if role != 'review' else 'read-only',
                '--json', '--output-schema', str(schema_path), '--output-last-message', str(result)]
-    if role == 'implement' and args.allow_network:
+    if role != 'review' and args.allow_network:
         command += ['-c', 'sandbox_workspace_write.network_access=true']
     for image in images:
         command += ['--image', str(ralph_config.image_path(ROOT, image))]
     command += ['-']
     run(command, directory / f'{role}.log', timeout, env, prompt,
         diagnostic=directory / f'{role}.stderr.log')
-    try: data = json.loads(result.read_text())
-    except (OSError, ValueError) as e: raise Failed(f'No valid structured {role} result: {result}') from e
-    if (not isinstance(data, dict) or data.get('task_id') != task.id or data.get('status') not in statuses
-        or not isinstance(data.get('summary'), str)
-        or any(not isinstance(data.get(key), list) or not all(isinstance(x, str) for x in data[key])
-               for key in ('changed_files', 'evidence', 'blockers'))):
-        raise Failed(f'Invalid {role} result: {result}')
-    if data['status'] == 'PASS' and (data['blockers'] or not data['evidence']):
-        raise Failed(f'Unsupported PASS or blockers in {role} result: {result}')
+    data = read_agent_result(args, task, role, result, statuses)
     print(f'[{role}] {data["status"]}: {data.get("summary", "")}', flush=True)
     return data
+
+
+def read_agent_result(args, task, role, result, statuses):
+    try:
+        ralph_config.safe_path(
+            ROOT, result.relative_to(ROOT).as_posix(), file=True
+        )
+        raw = result.read_text()
+        fenced = re.fullmatch(r'\s*```(?:json)?[ \t]*\n(.*?)\n```\s*', raw, re.S)
+        data = json.loads(fenced[1] if fenced else raw)
+    except (Stop, OSError, ValueError) as e:
+        raise invalid_output(args, role, result) from e
+
+    normalized = ['removed JSON code fence'] if fenced else []
+    if isinstance(data, dict) and isinstance(data.get('task_id'), str):
+        raw_id = data['task_id']
+        selected_line = task.text.splitlines()[0].split(task.id, 1)[1].strip()
+        if raw_id != task.id and raw_id.strip() in (task.id, f'{task.id} {selected_line}'):
+            data['task_id'] = task.id
+            normalized.append('restored exact selected task ID')
+
+    # Validate the structured result.
+    if (
+        not isinstance(data, dict)
+        or data.get('task_id') != task.id
+        or data.get('status') not in statuses
+        or not isinstance(data.get('summary'), str)
+        or any(
+            not isinstance(data.get(key), list)
+            or not all(isinstance(x, str) for x in data[key])
+            for key in ('changed_files', 'evidence', 'blockers')
+        )
+    ):
+        raise invalid_output(args, role, result)
+
+    if data['status'] == 'PASS':
+        if not any(item.strip() for item in data['evidence']):
+            raise invalid_output(args, role, result)
+        # An explicitly informational entry is part of the summary contract.
+        # Ambiguous text remains a blocker regardless of its wording.
+        notes = [item for item in data['blockers'] if item.startswith('INFO: ')]
+        if notes:
+            data['blockers'] = [item for item in data['blockers'] if item not in notes]
+            normalized.append('removed explicitly informational blocker entries')
+        if data['blockers']:
+            raise Failure(Outcome.BLOCKED, f'PASS contains unresolved blockers; see {result}')
+    if normalized:
+        write_state(result.with_suffix('.normalized.json'), {
+            'changes': normalized, 'result': data,
+        })
+
+    return data
+
+
+def invalid_output(args, role, result):
+    detail = f'Invalid structured {role} result; see {result}'
+    if args.autopilot:
+        return Failure(Outcome.INVALID_OUTPUT, detail)
+    return Failed(detail)
 
 
 def doctor(cfg, legacy):
@@ -265,6 +361,8 @@ def main():
     ap.add_argument('--all', action='store_true'); ap.add_argument('--silent', action='store_true')
     ap.add_argument('--allow-network', action='store_true', help='opt in to Codex developer sandbox network access')
     ap.add_argument('--max-retries', type=int, help='additional attempts per task (0–3)')
+    ap.add_argument('--autopilot', action='store_true', help='enable bounded autonomous recovery')
+    ap.add_argument('--max-recoveries', type=int, default=1, help='Recovery Agent invocations per task (0–3)')
     ap.add_argument('--resume', action='store_true', help='resume dirty failed task after inspecting its changes')
     decision_group = ap.add_mutually_exclusive_group()
     decision_group.add_argument('--approve', metavar='TASK', help='record a human approval for the current task')
@@ -275,6 +373,8 @@ def main():
     execution = global_cfg['execution']
     args.iterations = execution.get('default_iterations', 1) if args.iterations is None else args.iterations
     args.max_retries = execution.get('default_max_retries', 1) if args.max_retries is None else args.max_retries
+    if not 0 <= args.max_recoveries <= 3:
+        ap.error('max recoveries must be 0–3')
     max_iterations = execution.get('max_iterations', 30)
     read_only = args.status or args.dry_run or args.features or args.doctor or args.approvals or args.stats
     decision_task = args.approve or args.feedback
@@ -297,7 +397,8 @@ def main():
             return doctor(global_cfg, legacy is not None)
         return 0
     branch = '' if args.feature else git('branch', '--show-current')
-    feature = ralph_config.select(entries, queues, owners, args.feature, branch, read_only or legacy is not None or args.resume)
+    allow_completed = legacy is not None or args.resume or args.autopilot
+    feature = ralph_config.select(entries, queues, owners, args.feature, branch, read_only or allow_completed)
     tasks = queues[feature]
     print(f'{feature}: {sum(task.done for task in tasks)}/{len(tasks)} complete')
     pending = [task for task in tasks if not task.done]
@@ -323,10 +424,14 @@ def main():
                                          'GIT_NAMESPACE', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS')):
         raise Stop('Clear Git repository/index override variables before execution.')
     checkout = Checkout(ROOT)
+    if args.autopilot:
+        def interrupt(signum, frame):
+            raise KeyboardInterrupt
+        signal.signal(signal.SIGTERM, interrupt)
     with checkout.lock():
         current = ralph_config.load(ROOT, parse_tasks)
         selected = ralph_config.select(current[1], current[2], current[3], args.feature,
-                                       checkout.branch.removeprefix('refs/heads/'), legacy is not None or args.resume)
+                                       checkout.branch.removeprefix('refs/heads/'), allow_completed)
         if selected != feature or current != (global_cfg, entries, queues, owners, legacy):
             raise Stop('Feature selection or configuration changed during preflight.')
         if metadata != ralph_config.safe_path(Path(checkout.git_dir), f'ralph/{feature}'):
@@ -335,6 +440,10 @@ def main():
                             pending[0].id if pending else '')
         try:
             return execute(args, checkout, feature, feature_dir, metadata, global_cfg, entries[feature], tasks, notifier)
+        except KeyboardInterrupt:
+            if args.autopilot:
+                notifier.send('task-failed')
+            raise
         except (Stop, OSError, subprocess.CalledProcessError, sqlite3.Error, ValueError) as exc:
             notifier.send(stop_sound(exc))
             raise
@@ -361,7 +470,7 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
     roots = global_cfg['verification']['baseline_roots']
     journal = load_state(journal_path)
     if journal is not None:
-        if not args.resume or args.approve or args.feedback:
+        if not (args.resume or args.autopilot) or args.approve or args.feedback:
             raise Stop('Finalization pending; inspect Git and the journal, then use --resume.')
         if journal['identity']['feature'] != feature:
             raise Stop('Finalization journal feature mismatch.')
@@ -399,6 +508,17 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
         statefile.unlink()
         print(f'[TASK_DONE] Validated human baseline commit {commit}')
         return 0
+    archived = False
+    if args.autopilot and state and not decision_task:
+        result = ralph_recovery.archive_stale(
+            checkout, feature, statefile, state, tasks, head, policy, taskfile.relative_to(ROOT),
+            baselines, checkpoints)
+        if result:
+            path, elapsed = result
+            stats.recovery(state['run'], state['identity']['task'], state.get('attempt', 0),
+                           'deterministic', 'stale-state', '', 'archived', elapsed)
+            print(f'[RECOVERY] Archived stale state at {path}', flush=True)
+            state, archived = None, True
     if not pending:
         if state:
             raise Stop('Active state remains for a completed task. Inspect the checkout and checkpoint.')
@@ -412,20 +532,27 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
     if not set(task.deps) <= done:
         raise Failure(Outcome.BLOCKED, f'Unmet prerequisites: {task.id}')
     identity = identity_for(task)
-    if args.resume and not state:
+    if args.resume and not state and not archived:
         raise Stop('No resumable execution state for the selected feature.')
     if state:
         if 'baselines' not in state:
             raise Stop('Active state predates scoped checkpoints. Reconcile it with the controller that created it.')
-        if not args.resume:
+        if not (args.resume or args.autopilot):
             raise Stop('Dirty worktree or active state. Inspect the run and use --resume where applicable.')
         if state.get('identity') != identity:
             raise Stop('Resume state mismatch: checkout, task, policy or working files changed.')
     scope = state.get('checkpoint') if state else None
+    if args.autopilot and state and state.get('outcome') in ralph_recovery.TERMINAL and not args.resume:
+        raise Failure(Outcome(state['outcome']), 'Resolve the recorded Codex constraint before using --resume.')
+    if args.autopilot and state and state.get('phase') == 'finalize':
+        raise Stop('Interrupted before writing the finalization journal. Inspect the reviewed checkout.')
+    if args.autopilot and state and state.get('snapshot') is None:
+        raise Stop('No trustworthy stop snapshot. Verify the prior process has stopped and inspect the changes.')
     adoption = None
     if scope and scope['mode'] == 'manual_baseline':
         checkpoint = checkpoints[task.id]
-        if ralph_human.candidates(checkout, checkpoint) != scope['candidate_hashes']:
+        if (ralph_human.candidates(checkout, checkpoint) != scope['candidate_hashes']
+                or not ralph_verify.matches(ROOT, scope.get('artifacts', {}))):
             raise Stop('Checkpoint candidate hashes changed; inspect and restore the reviewed candidates.')
         if args.approve == task.id:
             adoption = {name: value for name, value in scope['candidate_hashes'].items()
@@ -452,6 +579,8 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
         stats.stop(state['run'], task.id, scope['id'], scope['attempt'] or None)
         notifier.send('loop-resume')
         print(f'[NEEDS_APPROVAL] {task.id} — {scope["instruction"]}', flush=True)
+        if args.autopilot:
+            notifier.send('needs-approval')
         return 3
 
     for task_id, checkpoint in checkpoints.items():
@@ -484,7 +613,7 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
             raise Stop(f'{task.id} uses the historical baseline procedure. Configure a new candidate checkpoint for new baseline adoption.')
         return None
 
-    notifier.send('loop-resume' if args.resume else 'loop-start')
+    notifier.send('loop-resume' if args.resume or state else 'loop-start')
     handoff = check_configured(task, identity, state)
     if handoff is not None:
         return handoff
@@ -520,36 +649,118 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
         run_id = prior.get('run') or uuid.uuid4().hex
         active = {'identity': identity, 'run': run_id, 'snapshot': None, 'baselines': baselines,
                   'decision': task_decision}
-        write_state(statefile, active)
+        autonomous = args.autopilot and not adoption
+        if prior.get('recovery'):
+            active['recovery'] = prior['recovery']
+        elif autonomous:
+            active['recovery'] = {
+                'normal': 0, 'invocations': 0, 'infrastructure': 0,
+                'stage': 'normal', 'failures': [],
+            }
+        recovery = active.get('recovery')
+        step = 'initial'
+        if autonomous and prior.get('outcome') and not scope:
+            step = recovery.get('next')
+            if not prior.get('recovery') or prior['outcome'] in ralph_recovery.TERMINAL and args.resume:
+                # Adopt legacy stop evidence without replaying its previous retry budget.
+                code = Outcome(prior['outcome'])
+                if not recovery['failures']:
+                    recovery['normal'] = max(0, prior.get('attempt', 1) - 1)
+                    ralph_recovery.record_failure(
+                        {**prior, 'recovery': recovery}, Failure(code, prior.get('feedback', code.value)))
+                if code in ralph_recovery.REPAIRABLE and not prior.get('recovery'):
+                    step = ralph_recovery.next_step(recovery, Failure(code, '', retryable=True),
+                                                    recovery['failures'][-1], args)
+                elif code in ralph_recovery.INFRASTRUCTURE or code.value in ralph_recovery.TERMINAL and args.resume:
+                    step = 'infrastructure' if recovery['infrastructure'] < 3 else None
+            if not step:
+                raise Stop('Autopilot has no safe retries remaining for the recorded failure.')
         original = taskfile.read_text()
         base = ralph_config.safe_path(ROOT, f'.sdd/logs/{feature}/runs/{run_id}/{task.id}')
         decision_context = ''
         if task_decision:
             decision_context = ('\nHuman decision for this selected task (scope-limited):\n'
-                                + json.dumps(task_decision, ensure_ascii=False, indent=2)
+                                + json.dumps({key: task_decision[key] for key in ('kind', 'reason')
+                                              if key in task_decision}, ensure_ascii=False)
                                 + '\nFollow this decision within the approved task scope. It is not a test or review waiver. '
                                   'Do not modify approved docs or baselines. Report any remaining blockers or conflicts.\n')
         if manual:
             decision_context += ('\nManual baseline checkpoint. Prepare candidate evidence only at the configured paths. '
-                                 'The human alone adopts baselines and commits. Configuration: '
+                                 'During preliminary candidate verification and review, return PASS if the '
+                                 'current criteria are met. Future human adoption is expected and is not a '
+                                 'blocker. Report any actual unresolved decision or defect. The human alone '
+                                 'adopts baselines and commits. Configuration: '
                                  + json.dumps(checkpoint, ensure_ascii=False))
         feedback = prior.get('feedback', '')
         transient_retries = 0
-        for retry in range(args.max_retries + 1):
-            attempt = prior.get('attempt', 0) + retry + 1
+        attempt = prior.get('attempt', 0)
+        retry = 0
+        replay = prior.get('replay') if autonomous else None
+        if replay and not isinstance(replay, dict):
+            raise Stop('Legacy replay is missing evidence hashes. Reconcile its active state manually.')
+        if autonomous and step == 'infrastructure' and prior.get('retry_at'):
+            remaining = prior['retry_at'] - time.time()
+            if remaining > 0:
+                time.sleep(min(remaining, global_cfg['execution'].get('backoff_cap_seconds', 30)))
+        expected_snapshot = snapshot if prior else {}
+        while True:
+            if guard(checkout, head, baselines, roots, feature, adoption) != expected_snapshot:
+                raise Stop('Worktree changed before attempt.')
+            attempt += 1
             directory = base / f'attempt-{attempt}'
-            directory.mkdir(parents=True)
-            active.update(attempt=attempt, phase='verify' if adoption else 'implement', snapshot=None)
+            role = 'implement'
+            if autonomous:
+                recovery.pop('next', None)
+                if step == 'recovery':
+                    if recovery['invocations'] >= args.max_recoveries:
+                        raise Stop('Recovery Agent budget exhausted.')
+                    recovery['invocations'] += 1
+                    recovery['stage'] = 'recovery'
+                    role = 'recovery'
+                elif step == 'infrastructure':
+                    recovery['infrastructure'] += 1
+                elif step == 'normal':
+                    if recovery['normal'] >= args.max_retries:
+                        raise Stop('Normal Developer retry budget exhausted.')
+                    recovery['normal'] += 1
+                elif step == 'followup':
+                    recovery['stage'] = 'followup'
+                if step != 'infrastructure':
+                    replay = None
+            active.update(attempt=attempt, phase='verify' if adoption else role, snapshot=None)
             write_state(statefile, active)
-            timing = Attempt(stats, run_id, task.id, attempt, active['phase'], retry > 0)
+            directory.mkdir(parents=True)
+            timing = Attempt(stats, run_id, task.id, attempt, active['phase'], retry > 0 or step != 'initial')
+            dev = review = None
+            source_attempt = attempt
+            source_role = role
+            recovery_event = None
+            if autonomous and step != 'initial':
+                last = recovery['failures'][-1]
+                kind = 'agent' if step == 'recovery' else 'deterministic' if step == 'infrastructure' else 'retry'
+                recovery_event = (run_id, task.id, attempt, kind, last['outcome'], last['fingerprint'])
+                stats.recovery(*recovery_event, 'started', 0)
             print(f'\n=== {task.id} / attempt {attempt} ===', flush=True)
             try:
                 if adoption:
                     dev = None
+                elif autonomous and replay:
+                    source_attempt, source_role = replay['attempt'], replay['role']
+                    source = base / f'attempt-{source_attempt}' / f'{source_role}.json'
+                    if (not ralph_verify.matches(ROOT, replay['implementation'])
+                            or not ralph_verify.matches(ROOT, replay['artifacts'])):
+                        raise Stop('Implementation evidence or verified artifacts changed since the previous attempt.')
+                    dev = read_agent_result(args, task, source_role, source, ('PASS',))
                 else:
-                    dev = timing.measure('implement', codex, 'implement', task, feature, directory, timeout,
-                                         args, env, images, decision_context + feedback,
-                                         usage_log=directory / 'implement.log')
+                    context = (ralph_recovery.recovery_context(expected_snapshot, active)
+                               if role == 'recovery' else feedback)
+                    if role == 'recovery':
+                        dev = timing.recover(codex, role, task, feature, directory, timeout, args, env, images,
+                                             decision_context + context, usage_log=directory / 'recovery.log')
+                    else:
+                        dev = timing.measure('implement', codex, role, task, feature, directory, timeout,
+                                             args, env, images, decision_context + context,
+                                             usage_log=directory / 'implement.log')
                 ralph_config.safe_path(ROOT, directory.relative_to(ROOT).as_posix())
                 observed = guard(checkout, head, baselines, roots, feature, adoption)
                 if dev and dev['status'] in ('BLOCKED', 'NEEDS_APPROVAL'):
@@ -557,57 +768,151 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
                 if dev and dev['status'] != 'PASS':
                     raise Failed(dev['summary'])
                 implemented = observed
-                candidate_hashes = ralph_human.candidates(checkout, checkpoint) if manual else {}
+                implementation_result = base / f'attempt-{source_attempt}' / f'{source_role}.json'
+                implementation_files = ralph_verify.hashes(
+                    ROOT, [implementation_result.relative_to(ROOT).as_posix()]) if dev else {}
+                candidate_checks = checkpoint.get('candidate_checks') if not adoption else None
+                artifacts = ralph_verify.artifacts(global_cfg, profile, task.id, done,
+                                                   candidate_checks, checkpoint if manual else {})
+                candidate_hashes = (ralph_human.candidates(checkout, checkpoint)
+                                    if manual and not candidate_checks else {})
+                verification = replay.get('verification') if replay else None
                 active['phase'] = 'verify'
                 write_state(statefile, active)
-                try:
-                    count = timing.measure('verify', ralph_verify.verify, ROOT, task.id, done, directory,
-                                           global_cfg, profile, env, run, smoke, archive_reports, Failed,
-                                           candidate_checks=checkpoint.get('candidate_checks') if not adoption else None)
-                except Failed:
-                    raise
-                except (Stop, OSError, ValueError) as exc:
-                    raise Failure(Outcome.VALIDATION_FAILED, str(exc)) from exc
-                reviewed = guard(checkout, head, baselines, roots, feature, adoption)
-                if reviewed != implemented:
-                    raise Stop('Worktree changed during independent verification.')
-                if manual and (ralph_human.candidates(checkout, checkpoint) != candidate_hashes
-                               or adoption and candidate_hashes != scope['candidate_hashes']):
-                    raise Stop('Checkpoint candidate hashes changed during verification.')
+                if verification and (
+                    not ralph_verify.matches(ROOT, verification['files'])
+                    or (manual and ralph_human.candidates(checkout, checkpoint) != verification['candidates'])
+                ):
+                    raise Stop('Verified evidence or candidate hashes changed before replay.')
+                if not verification:
+                    try:
+                        count = timing.measure('verify', ralph_verify.verify, ROOT, task.id, done, directory,
+                                               global_cfg, profile, env, run, smoke, Failed,
+                                               candidate_checks=candidate_checks)
+                    except (Failed, Failure):
+                        raise
+                    except (Stop, OSError, ValueError) as exc:
+                        raise Failure(Outcome.VALIDATION_FAILED, str(exc)) from exc
+                    reviewed = guard(checkout, head, baselines, roots, feature, adoption)
+                    if reviewed != implemented:
+                        raise Stop('Worktree changed during independent verification.')
+                    if manual:
+                        verified = ralph_human.candidates(checkout, checkpoint)
+                        if not candidate_checks and verified != candidate_hashes:
+                            raise Stop('Checkpoint candidate hashes changed during verification.')
+                        candidate_hashes = verified
+                    if adoption and not ralph_verify.matches(ROOT, scope.get('artifacts', {})):
+                        raise Stop('Checkpoint candidate artifacts changed during verification.')
+                    if not ralph_verify.matches(ROOT, implementation_files):
+                        raise Stop('Implementation evidence changed during verification.')
+                    files = implementation_files | ralph_verify.hashes(ROOT, [
+                        *artifacts, *(path.relative_to(ROOT).as_posix() for path in directory.glob('*.log')),
+                        *(path.relative_to(ROOT).as_posix() for path in directory.glob('*.exit.json')),
+                    ])
+                    verification = {'count': count, 'files': files, 'artifacts': artifacts,
+                                    'candidates': candidate_hashes, 'directory': directory.relative_to(ROOT).as_posix()}
+                else:
+                    reviewed = implemented
+                    count, candidate_hashes = verification['count'], verification['candidates']
+                    write_state(directory / 'verification-replay.json', verification)
                 active['phase'] = 'review'
                 write_state(statefile, active)
                 review = timing.measure('review', codex, 'review', task, feature, directory, timeout, args, env, images,
-                               decision_context + (f'Exact human-proposed baseline diff: {adoption}. ' if adoption
-                                                   else f'Developer result: {directory / "implement.json"}. ')
-                               + f'Candidate hashes: {candidate_hashes}. Independent logs: {directory}.'
+                               decision_context + ('Review the human-proposed adoption against the exact candidate bytes. ' if adoption
+                                                   else f'Implementation result: {implementation_result}. ')
+                               + f'Independent verification passed {count} checks. Evidence: {verification["directory"]}. '
+                               + 'Use the local evidence only as needed. '
                                + (' Review candidate files and the exact tracked diff. Check baseline changes against '
                                   'the configured candidate files without writing to the checkout.' if manual else ''),
                                usage_log=directory / 'review.log')
                 observed = guard(checkout, head, baselines, roots, feature, adoption)
                 if observed != reviewed:
                     raise Stop('Worktree changed during review.')
+                if not ralph_verify.matches(ROOT, verification['files']):
+                    raise Stop('Verification evidence or artifacts changed during review.')
+                if manual and ralph_human.candidates(checkout, checkpoint) != candidate_hashes:
+                    raise Stop('Checkpoint candidate hashes changed during review.')
                 if review['status'] in ('BLOCKED', 'NEEDS_APPROVAL'):
                     raise Failure(Outcome(review["status"]), f'{review["summary"]}; {directory}')
                 if review['status'] != 'PASS': raise Failed(review['summary'])
-                if manual and ralph_human.candidates(checkout, checkpoint) != candidate_hashes:
-                    raise Stop('Checkpoint candidate hashes changed during review.')
+                if recovery_event:
+                    stats.recovery(*recovery_event, 'verified-and-reviewed', timing.elapsed())
                 break
-            except (Failed, Failure) as exc:
+            except (Failed, Failure, KeyboardInterrupt) as exc:
+                interrupted = isinstance(exc, KeyboardInterrupt)
+                if interrupted and not autonomous:
+                    timing.finish('INTERRUPTED')
+                    raise
                 observed = guard(checkout, head, baselines, roots, feature, adoption)
                 phase = active['phase']
                 if phase == 'verify' and observed != implemented:
                     raise Stop('Worktree changed during independent verification.') from exc
                 if phase == 'review' and observed != reviewed:
                     raise Stop('Worktree changed during review.') from exc
-                outcomes = {'implement': Outcome.IMPLEMENTATION_FAILED, 'verify': Outcome.VALIDATION_FAILED,
-                            'review': Outcome.REVIEW_FAILED}
-                error = exc if isinstance(exc, Failure) else Failure(outcomes[phase], str(exc), retryable=True)
+                if phase == 'review' and (
+                    not ralph_verify.matches(ROOT, verification['files'])
+                    or (manual and ralph_human.candidates(checkout, checkpoint) != candidate_hashes)
+                ):
+                    raise Stop('Verified evidence or candidate hashes changed during review.') from exc
+                outcomes = {'implement': Outcome.IMPLEMENTATION_FAILED, 'recovery': Outcome.IMPLEMENTATION_FAILED,
+                            'verify': Outcome.VALIDATION_FAILED, 'review': Outcome.REVIEW_FAILED}
+                if interrupted:
+                    error = Failure(Outcome.INTERRUPTED, 'Controller interrupted after stopping its command')
+                elif autonomous and isinstance(exc, CommandTimeout):
+                    error = Failure(Outcome.TIMEOUT, str(exc))
+                else:
+                    error = exc if isinstance(exc, Failure) else Failure(outcomes[phase], str(exc), retryable=True)
                 timing.finish(error.outcome.value)
                 feedback = (f'Previous attempt {attempt}: {error.outcome.value}. Inspect local evidence in '
                             f'{directory}; preserve valid changes and repair only the selected task.')
+                if recovery_event:
+                    stats.recovery(*recovery_event, error.outcome.value, timing.elapsed())
+                if autonomous:
+                    failure = ralph_recovery.record_failure(active, error, review if phase == 'review' else dev)
+                    if phase == 'verify':
+                        check = re.search(r'check-(\d+)\.log', error.detail)
+                        if check:
+                            checks, _ = ralph_verify.selected_checks(global_cfg, profile, task.id, done, candidate_checks)
+                            index = int(check[1]) - 1
+                            if 0 <= index < len(checks):
+                                failure['command'] = checks[index].get('argv')
+                    write_state(directory / 'failure.json', failure)
                 if error.outcome == Outcome.NEEDS_APPROVAL and not adoption:
                     return checkpoint_stop(active, task, 'advisory', str(error), observed,
                                            evidence=directory.relative_to(ROOT).as_posix())
+                if autonomous:
+                    step = ralph_recovery.next_step(recovery, error, failure, args)
+                    if step == 'infrastructure' and phase == 'recovery':
+                        # An actual Recovery Agent session consumes its invocation even if interrupted.
+                        step = 'followup'
+                    delay = retry_delay(error, recovery['infrastructure'], global_cfg['execution'])
+                    if delay is None:
+                        step = None
+                    recovery['next'] = step
+                    replay = None
+                    if phase in ('verify', 'review') and (
+                        step == 'infrastructure' or error.outcome.value in ralph_recovery.TERMINAL
+                    ):
+                        replay = {'attempt': source_attempt, 'role': source_role,
+                                  'implementation': implementation_files,
+                                  'artifacts': ralph_verify.hashes(ROOT, artifacts),
+                                  'verification': verification if phase == 'review' else None}
+                    write_state(statefile, {**active, 'snapshot': observed, 'feedback': feedback,
+                                            'outcome': error.outcome.value, 'replay': replay,
+                                            'retry_at': time.time() + delay if step and delay else None})
+                    if interrupted:
+                        raise
+                    if not step:
+                        if error.outcome in ralph_recovery.INFRASTRUCTURE | ralph_recovery.REPAIRABLE:
+                            raise Failure(error.outcome, f'{error.detail}; no safe automatic retries remain')
+                        raise error
+                    print(f'[RECOVERY] {step}: {failure["fingerprint"]} ({error.outcome.value})', flush=True)
+                    notifier.send('retry')
+                    if delay:
+                        timing.pause(delay)
+                    expected_snapshot = observed
+                    retry += 1
+                    continue
                 resumable = prior if adoption else {**active, 'snapshot': observed}
                 write_state(statefile, {**resumable, 'attempt': attempt, 'feedback': feedback,
                                         'outcome': error.outcome.value})
@@ -622,13 +927,12 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
                 if delay:
                     transient_retries += 1
                     timing.pause(delay)
-                if guard(checkout, head, baselines, roots, feature, adoption) != observed:
-                    raise Stop('Worktree changed before retry.')
-            except KeyboardInterrupt:
-                timing.finish('INTERRUPTED')
-                raise
+                expected_snapshot = observed
+                retry += 1
             except (Stop, OSError, ValueError, subprocess.SubprocessError):
                 timing.finish(Outcome.BLOCKED.value)
+                if recovery_event:
+                    stats.recovery(*recovery_event, 'blocked', timing.elapsed())
                 raise
         if manual:
             timing.finish(Outcome.NEEDS_APPROVAL.value)
@@ -645,7 +949,8 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
                                    checkpoint['instruction'] + ' Adopt only the reviewed candidate bytes and use '
                                    '--resume --approve TASK --reason REASON to verify the proposed adoption.',
                                    reviewed, candidate_hashes=candidate_hashes,
-                                   evidence=directory.relative_to(ROOT).as_posix())
+                                   artifacts={name: verification['files'][name] for name in verification['artifacts']},
+                                   evidence=verification['directory'])
         # Controller, not developer, owns progress and checkbox. No hidden completion.
         if taskfile.read_text() != original: raise Stop('Task list changed unexpectedly')
         updated = re.sub(rf'^- \[ \] {task.id}\b', f'- [x] {task.id}', original, count=1, flags=re.M)
@@ -658,6 +963,8 @@ def execute(args, checkout, feature, feature_dir, metadata, global_cfg, profile,
         if guard(checkout, head, baselines, roots, feature) != reviewed:
             raise Stop('Reviewed diff changed before finalization.')
         message = f'{task.id}: {task.text.splitlines()[0].split(task.id, 1)[1].strip()[:100]}'
+        if autonomous:
+            write_state(statefile, {**active, 'phase': 'finalize', 'snapshot': reviewed})
         timing.phase('finalize')
         timing.update('active=?', timing.elapsed())
         journal = checkout.prepare(journal_path, identity, reviewed, bookkeeping, message, baselines,

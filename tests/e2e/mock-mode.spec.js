@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { URL } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { discoveryPath } from '../fixtures/discovery.js';
 
 const fixturePage = '/tests/fixtures/browser-mock.html';
 const fixtureRequest = '/__fixtures__/browser-interception';
@@ -42,6 +45,21 @@ for (const flag of ['absent', 'false']) {
       await page.goto(`${origin}/login`);
       await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
       await expectNoWorker();
+      const bridge = await page.request.get(
+        `${origin}/__fixtures__/auth-session/api/auth/me`,
+        { headers: { 'X-Zapasok-Mock': '1' } },
+      );
+      expect(bridge.headers()['content-type']).not.toContain(
+        'application/problem+json',
+      );
+      expect(bridge.headers()['set-cookie']).toBeUndefined();
+
+      const initialize = await page.request.post(
+        `${origin}/__fixtures__/auth-session/initialize`,
+        { headers: { 'X-Zapasok-Mock': '1' } },
+      );
+      expect(initialize.status()).toBe(404);
+      expect(initialize.headers()['set-cookie']).toBeUndefined();
 
       const [response] = await Promise.all([
         page.waitForResponse(`${origin}${fixtureRequest}`),
@@ -60,11 +78,348 @@ test(
   'the application starts with an active mock worker',
   { tag: '@dev-only' },
   async ({ page, baseURL }) => {
-    await page.goto('/login');
+    await page.addInitScript(() => {
+      const observer = new globalThis.MutationObserver(() => {
+        if (!document.getElementById('root')?.firstElementChild) return;
+        observer.disconnect();
+        globalThis.workerAtFirstRender =
+          globalThis.navigator.serviceWorker.controller?.scriptURL ?? null;
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    });
+    const [discovery] = await Promise.all([
+      page.waitForResponse(baseURL + discoveryPath),
+      page.goto('/login'),
+    ]);
+    expect(discovery.fromServiceWorker()).toBe(true);
+    expect(discovery.status()).toBe(401);
     await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
     const controller = await page.evaluate(
-      () => globalThis.navigator.serviceWorker.controller?.scriptURL,
+      () => globalThis.workerAtFirstRender,
     );
     expect(controller).toBe(`${baseURL}/mockServiceWorker.js`);
+  },
+);
+
+async function authRequest(page, operation, { token, credentials } = {}) {
+  const path = `/api/auth/${operation}`;
+  const [intercepted, result] = await Promise.all([
+    page.waitForResponse(
+      (response) => new URL(response.url()).pathname === path,
+    ),
+    page.evaluate(
+      async ({ path, operation, token, credentials }) => {
+        const response = await globalThis.fetch(path, {
+          credentials: 'include',
+          method: operation === 'me' || operation === 'csrf' ? 'GET' : 'POST',
+          headers: {
+            ...(token && { 'X-XSRF-TOKEN': token }),
+            ...(credentials && { 'Content-Type': 'application/json' }),
+          },
+          body: credentials && JSON.stringify(credentials),
+        });
+        return {
+          status: response.status,
+          data: response.status === 204 ? null : await response.json(),
+        };
+      },
+      { path, operation, token, credentials },
+    ),
+  ]);
+  expect(intercepted.fromServiceWorker()).toBe(true);
+  return result;
+}
+
+async function expectAnonymous(page) {
+  expect(await authRequest(page, 'me')).toMatchObject({
+    status: 401,
+    data: { code: 'SESSION_REQUIRED' },
+  });
+}
+
+test(
+  'concurrent first requests and tabs use one default partition',
+  { tag: '@dev-only' },
+  async ({ page, context }, testInfo) => {
+    const { ownerUrl } = testInfo.project.metadata;
+    const peer = await context.newPage();
+    await Promise.all([
+      page.goto(`${ownerUrl}/login`),
+      peer.goto(`${ownerUrl}/login`),
+    ]);
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    await expect(peer.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+
+    const [session, proof, peerSession] = await Promise.all([
+      authRequest(page, 'me'),
+      authRequest(page, 'csrf'),
+      authRequest(peer, 'me'),
+    ]);
+    const fixtureCookies = await context.cookies(
+      `${ownerUrl}/__fixtures__/auth-session/initialize`,
+    );
+    expect(
+      fixtureCookies.map(({ name, httpOnly }) => ({ name, httpOnly })),
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          name: expect.stringMatching(/^zapasok-mock-partition\./),
+          httpOnly: true,
+        },
+        {
+          name: expect.stringMatching(/^mock-zapasok-session\./),
+          httpOnly: true,
+        },
+      ]),
+    );
+
+    expect(session).toMatchObject({
+      status: 200,
+      data: { account: { role: 'Owner' } },
+    });
+    expect(peerSession).toEqual(session);
+    expect(proof.status).toBe(200);
+    expect(
+      await authRequest(page, 'logout', { token: proof.data.token }),
+    ).toEqual({ status: 204, data: null });
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    await expectAnonymous(page);
+    await expectAnonymous(peer);
+    await testInfo.attach('default-partition-after-logout', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  },
+);
+
+test(
+  'contract dispatch shares a partition across clients with separate sessions',
+  { tag: '@dev-only' },
+  async ({ browser }, testInfo) => {
+    const { ownerUrl } = testInfo.project.metadata;
+    const partition = randomUUID();
+    const owner = await browser.newContext();
+    const second = await browser.newContext();
+    const isolated = await browser.newContext();
+    const open = async (context, selector) => {
+      await context.addInitScript((selector) => {
+        if (globalThis.location.protocol === 'http:') {
+          globalThis.sessionStorage.setItem('zapasok-mock-partition', selector);
+        }
+      }, selector);
+      const page = await context.newPage();
+      await page.goto(`${ownerUrl}/login`);
+      await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+      return page;
+    };
+
+    try {
+      const first = await open(owner, partition);
+      const initial = await authRequest(first, 'me');
+      expect(initial).toMatchObject({
+        status: 200,
+        data: { account: { role: 'Owner' } },
+      });
+      await first.reload();
+      await expect(first.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+      expect(await authRequest(first, 'me')).toEqual(initial);
+
+      const peer = await open(second, partition);
+      await expectAnonymous(peer);
+      const separate = await open(isolated, randomUUID());
+      expect(await authRequest(separate, 'me')).toMatchObject({ status: 200 });
+
+      const credentials = {
+        username: 'owner.fixture',
+        password: ' Owner fixture ',
+      };
+      const anonymousProof = (await authRequest(peer, 'csrf')).data.token;
+      expect(
+        await authRequest(peer, 'login', {
+          credentials: {
+            ...credentials,
+            password: credentials.password.trim(),
+          },
+          token: anonymousProof,
+        }),
+      ).toMatchObject({ status: 401, data: { code: 'INVALID_CREDENTIALS' } });
+      expect(
+        await authRequest(peer, 'login', {
+          credentials,
+          token: anonymousProof,
+        }),
+      ).toMatchObject({ status: 200, data: { account: initial.data.account } });
+      await peer.reload();
+      await expect(peer.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+      expect(await authRequest(peer, 'me')).toMatchObject({ status: 200 });
+
+      const ownerProof = (await authRequest(first, 'csrf')).data.token;
+      expect(
+        await authRequest(first, 'logout', { token: anonymousProof }),
+      ).toMatchObject({ status: 403, data: { code: 'CSRF_REJECTED' } });
+      expect(await authRequest(first, 'logout', { token: ownerProof })).toEqual(
+        { status: 204, data: null },
+      );
+      await first.reload();
+      await expect(first.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+      await expectAnonymous(first);
+      expect(await authRequest(peer, 'me')).toMatchObject({ status: 200 });
+
+      const expire = (page) =>
+        page.evaluate(() =>
+          globalThis.sessionStorage.setItem(
+            'zapasok-mock-elapsed',
+            String(30 * 60 * 1000),
+          ),
+        );
+      await expire(peer);
+      await expectAnonymous(peer);
+      await peer.reload();
+      await expect(peer.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+      await expectAnonymous(peer);
+      expect(await authRequest(separate, 'me')).toMatchObject({ status: 200 });
+      await expire(separate);
+      await expectAnonymous(separate);
+      await separate.reload();
+      await expect(
+        separate.getByRole('heading', { name: 'Вхід' }),
+      ).toBeVisible();
+      await expectAnonymous(separate);
+
+      await testInfo.attach('session-dispatch', {
+        body: await peer.screenshot(),
+        contentType: 'image/png',
+      });
+    } finally {
+      await Promise.all([owner.close(), second.close(), isolated.close()]);
+    }
+  },
+);
+
+test(
+  'tabs selecting different partitions keep independent session and CSRF cookies',
+  { tag: '@dev-only' },
+  async ({ page, context }, testInfo) => {
+    const { ownerUrl } = testInfo.project.metadata;
+    const other = await context.newPage();
+    for (const tab of [page, other]) {
+      await tab.addInitScript((selector) => {
+        globalThis.sessionStorage.setItem('zapasok-mock-partition', selector);
+      }, randomUUID());
+      await tab.goto(`${ownerUrl}/login`);
+      await expect(tab.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    }
+
+    const firstProof = (await authRequest(page, 'csrf')).data.token;
+    const secondProof = (await authRequest(other, 'csrf')).data.token;
+    expect(firstProof).not.toBe(secondProof);
+    const secondSession = await authRequest(other, 'me');
+    expect(secondSession).toMatchObject({ status: 200 });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    expect(await authRequest(page, 'me')).toMatchObject({ status: 200 });
+    expect(
+      await authRequest(page, 'logout', { token: secondProof }),
+    ).toMatchObject({ status: 403, data: { code: 'CSRF_REJECTED' } });
+    expect(await authRequest(page, 'logout', { token: firstProof })).toEqual({
+      status: 204,
+      data: null,
+    });
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    await expectAnonymous(page);
+    await other.reload();
+    await expect(other.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+    expect(await authRequest(other, 'me')).toEqual(secondSession);
+    expect(await authRequest(other, 'csrf')).toMatchObject({
+      status: 200,
+      data: { token: secondProof },
+    });
+    await testInfo.attach('independent-tab-partitions', {
+      body: await other.screenshot(),
+      contentType: 'image/png',
+    });
+  },
+);
+
+test(
+  'owner and employee origins keep independent sessions in one browser context',
+  { tag: '@dev-only' },
+  async ({ page, context }, testInfo) => {
+    const { ownerUrl, employeeUrl } = testInfo.project.metadata;
+    const employee = await context.newPage();
+    const waitForWorker = (tab) =>
+      expect(tab.getByRole('heading', { name: 'Вхід' })).toBeVisible();
+
+    await page.goto(`${ownerUrl}/login`);
+    await waitForWorker(page);
+    const ownerSession = await authRequest(page, 'me');
+    expect(ownerSession).toMatchObject({
+      status: 200,
+      data: { account: { role: 'Owner' } },
+    });
+
+    await employee.goto(`${employeeUrl}/login`);
+    await waitForWorker(employee);
+    const employeeSession = await authRequest(employee, 'me');
+    expect(employeeSession).toMatchObject({
+      status: 200,
+      data: { account: { role: 'Employee' } },
+    });
+
+    await page.reload();
+    await waitForWorker(page);
+    expect(await authRequest(page, 'me')).toEqual(ownerSession);
+    await employee.reload();
+    await waitForWorker(employee);
+    expect(await authRequest(employee, 'me')).toEqual(employeeSession);
+
+    const ownerProof = (await authRequest(page, 'csrf')).data.token;
+    const employeeProof = (await authRequest(employee, 'csrf')).data.token;
+    expect(await authRequest(page, 'logout', { token: ownerProof })).toEqual({
+      status: 204,
+      data: null,
+    });
+    await page.reload();
+    await waitForWorker(page);
+    await expectAnonymous(page);
+    await employee.reload();
+    await waitForWorker(employee);
+    expect(await authRequest(employee, 'me')).toEqual(employeeSession);
+    expect(await authRequest(employee, 'csrf')).toMatchObject({
+      status: 200,
+      data: { token: employeeProof },
+    });
+    const anonymousProof = (await authRequest(page, 'csrf')).data.token;
+    expect(
+      await authRequest(page, 'login', {
+        token: anonymousProof,
+        credentials: {
+          username: 'owner.fixture',
+          password: ' Owner fixture ',
+        },
+      }),
+    ).toMatchObject({
+      status: 200,
+      data: { account: ownerSession.data.account },
+    });
+    const restoredOwner = await authRequest(page, 'me');
+
+    expect(
+      await authRequest(employee, 'logout', { token: employeeProof }),
+    ).toEqual({ status: 204, data: null });
+    await employee.reload();
+    await waitForWorker(employee);
+    await expectAnonymous(employee);
+    await page.reload();
+    await waitForWorker(page);
+    expect(await authRequest(page, 'me')).toEqual(restoredOwner);
+    await testInfo.attach('role-origins-after-logout', {
+      body: await employee.screenshot(),
+      contentType: 'image/png',
+    });
   },
 );

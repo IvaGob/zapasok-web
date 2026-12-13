@@ -13,17 +13,22 @@ class Outcome(str, Enum):
     NETWORK_ERROR = 'NETWORK_ERROR'
     CLI_ERROR = 'CLI_ERROR'
     IMPLEMENTATION_FAILED = 'IMPLEMENTATION_FAILED'
+    VERIFICATION_INFRASTRUCTURE = 'VERIFICATION_INFRASTRUCTURE'
     VALIDATION_FAILED = 'VALIDATION_FAILED'
     REVIEW_FAILED = 'REVIEW_FAILED'
     NEEDS_APPROVAL = 'NEEDS_APPROVAL'
     BLOCKED = 'BLOCKED'
     UNKNOWN_ERROR = 'UNKNOWN_ERROR'
+    INVALID_OUTPUT = 'INVALID_OUTPUT'
+    INTERRUPTED = 'INTERRUPTED'
+    TIMEOUT = 'TIMEOUT'
 
 
 class Failure(Stop):
     def __init__(self, outcome, detail, *, retryable=False, retry_after=None):
         super().__init__(f'{outcome.value}: {detail}')
         self.outcome = outcome
+        self.detail = detail
         self.retryable = retryable
         self.retry_after = retry_after
 
@@ -52,7 +57,7 @@ def terminal(stdout, stderr, exit_code, timed_out=False):
 
     outcome = Outcome.UNKNOWN_ERROR
     retry_after = None
-    if not timed_out and isinstance(failure, dict):
+    if isinstance(failure, dict):
         message = failure.get('message')
         source = message.strip().lower() if isinstance(message, str) else ''
         code = failure.get('code') or failure.get('type')
@@ -82,11 +87,19 @@ def terminal(stdout, stderr, exit_code, timed_out=False):
             retry_after = wait
     elif exit_code == 0 and not timed_out:
         return None
-    elif not timed_out:
+    else:
         diagnostic = stderr.read_text(errors='replace')
-        if re.search(r"(?m)^error: (?:unexpected argument '[^'\n]+' found|invalid value '[^'\n]+' for .+)$",
+        if re.search(r'(?im)^(?:error: )?(?:you.ve hit your usage limit|usage limit reached|insufficient_quota)\b',
+                     diagnostic):
+            outcome = Outcome.USAGE_LIMIT
+        elif re.search(r'(?im)^(?:error: )?(?:your access token could not be refreshed|'
+                       r'unexpected status 401 unauthorized|not logged in)\b', diagnostic):
+            outcome = Outcome.AUTH_ERROR
+        elif re.search(r"(?m)^error: (?:unexpected argument '[^'\n]+' found|invalid value '[^'\n]+' for .+)$",
                      diagnostic) and '\nUsage: codex' in diagnostic:
             outcome = Outcome.CLI_ERROR
+    if timed_out and outcome == Outcome.UNKNOWN_ERROR:
+        outcome = Outcome.TIMEOUT
     return Failure(outcome, f'Codex {"timed out" if timed_out else f"exit {exit_code}"}; see {stdout} and {stderr}',
                    retryable=outcome in TRANSIENT, retry_after=retry_after)
 
