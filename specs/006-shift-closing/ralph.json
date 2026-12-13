@@ -1,0 +1,145 @@
+{
+  "schema_version": 2,
+  "verification": {
+    "profile": "staged",
+    "routine_checks": [
+      "lint",
+      "format"
+    ],
+    "final_task": "T005",
+    "commands": {
+      "lint": {
+        "argv": [
+          "npm",
+          "run",
+          "lint"
+        ]
+      },
+      "format": {
+        "argv": [
+          "npm",
+          "run",
+          "format:check"
+        ]
+      },
+      "build": {
+        "argv": [
+          "npm",
+          "run",
+          "build"
+        ]
+      },
+      "shift-api": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/shiftEndpoints.test.js",
+          "tests/unit/receiptEndpoints.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/authEndpoints.http.test.js"
+        ],
+        "required_files": [
+          "tests/unit/shiftEndpoints.test.js",
+          "tests/unit/receiptEndpoints.test.js",
+          "tests/unit/client.test.js",
+          "tests/unit/client.http.test.js",
+          "tests/unit/authEndpoints.http.test.js"
+        ]
+      },
+      "shift-inventory": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/unit/shiftHandlers.test.js",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/sessionFixture.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/unit/todayEndpoints.test.js"
+        ],
+        "required_files": [
+          "tests/unit/shiftHandlers.test.js",
+          "tests/unit/receiptHandlers.test.js",
+          "tests/unit/sessionFixture.test.js",
+          "tests/unit/stockEndpoints.test.js",
+          "tests/unit/todayEndpoints.test.js"
+        ]
+      },
+      "shift-form": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/ShiftClosePage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/ShiftClosePage.test.jsx",
+          "tests/component/AppRouter.test.jsx",
+          "tests/component/UnauthorizedRouting.test.jsx"
+        ]
+      },
+      "shift-integration": {
+        "argv": [
+          "npm",
+          "run",
+          "test:unit",
+          "--",
+          "tests/component/ShiftSave.test.jsx",
+          "tests/component/ReceiveSave.test.jsx",
+          "tests/component/ShiftClosePage.test.jsx",
+          "tests/component/AuthProvider.test.jsx",
+          "tests/component/StockPage.test.jsx",
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/TodayPage.test.jsx"
+        ],
+        "required_files": [
+          "tests/component/ShiftSave.test.jsx",
+          "tests/component/ReceiveSave.test.jsx",
+          "tests/component/ShiftClosePage.test.jsx",
+          "tests/component/AuthProvider.test.jsx",
+          "tests/component/StockPage.test.jsx",
+          "tests/component/ProductPage.test.jsx",
+          "tests/component/TodayPage.test.jsx"
+        ]
+      }
+    },
+    "task_checks": {
+      "T001": [
+        "shift-api"
+      ],
+      "T002": [
+        "shift-inventory"
+      ],
+      "T003": [
+        "shift-form"
+      ],
+      "T004": [
+        "shift-integration",
+        "build"
+      ]
+    }
+  },
+  "images": {
+    "tasks": {
+      "T003": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/m06_zakryttia_zminy 1.png"
+      ],
+      "T004": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/m06_zakryttia_zminy 1.png"
+      ],
+      "T005": [
+        "docs/design/screens/00_styli_ta_komponenty 1.png",
+        "docs/design/screens/m06_zakryttia_zminy 1.png"
+      ]
+    }
+  }
+}

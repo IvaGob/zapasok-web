@@ -50,6 +50,20 @@ vi.mock('../../src/pages/auth/PasswordChanged.jsx', async (importOriginal) => {
   };
 });
 
+// T003 (006-shift-closing) replaced the '/shift' placeholder with
+// ShiftClosePage, which owns its own requests. Stub the page with the
+// probe (and no fetch of its own) so this suite keeps exercising '/shift'.
+vi.mock('../../src/pages/ShiftClosePage.jsx', () => ({
+  default: function FixtureShiftClosePage() {
+    return (
+      <>
+        <h1>Закриття зміни</h1>
+        <RequestProbe />
+      </>
+    );
+  },
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

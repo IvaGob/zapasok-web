@@ -36,6 +36,7 @@ const sessionRoutes = [
   ['get', '/api/products'],
   ['get', '/api/products/:id'],
   ['post', '/api/receipts'],
+  ['post', '/api/shift-close'],
 ];
 
 async function dispatchSession({ request }) {
@@ -43,6 +44,8 @@ async function dispatchSession({ request }) {
   const headers = fixtureHeaders(request.headers);
   const elapsed = globalThis.sessionStorage.getItem('zapasok-mock-elapsed');
   if (elapsed !== null) headers.set('X-Zapasok-Mock-Elapsed', elapsed);
+  const seed = globalThis.sessionStorage.getItem('zapasok-mock-seed');
+  if (seed !== null) headers.set('X-Zapasok-Mock-Seed', seed);
 
   const response = await globalThis.fetch(
     bypass(`${fixturePath}${url.pathname}${url.search}`, {
