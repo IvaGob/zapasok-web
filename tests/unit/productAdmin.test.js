@@ -175,7 +175,7 @@ test.each([
   ['https://foreign.test/api/products', 'POST', false],
   ['/api/products', 'GET', false],
   ['/api/products', 'PUT', false],
-  ['/api/suppliers', 'POST', false],
+  ['/api/suppliers', 'POST', true],
 ])('scopes proof for %s %s', async (url, method, withProof) => {
   const fetchImpl = vi.fn(
     async () => new globalThis.Response(null, { status: 204 }),

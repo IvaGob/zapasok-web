@@ -33,6 +33,7 @@ describe('browser mock bootstrap', () => {
       'GET /api/products',
       'POST /api/products',
       'GET /api/suppliers',
+      'POST /api/suppliers',
       'GET /api/products/:id',
       'PUT /api/products/:id',
       'DELETE /api/products/:id',

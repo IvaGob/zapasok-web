@@ -16,3 +16,18 @@ Evidence: `.sdd/logs/009-suppliers-administration/runs/5909c09550914ed2aa30da8fb
 - npx eslint src/pages/SuppliersAdminPage.jsx src/routing/AppRouter.jsx tests/component/SuppliersAdminPage.test.jsx -> exit 0
 - npx prettier --check on changed files -> All matched files use Prettier code style
 - git status --short shows only M src/routing/AppRouter.jsx and new SuppliersAdminPage.jsx, SuppliersAdminPage.module.css, SuppliersAdminPage.test.jsx
+
+## T002 — 2026-12-13T01:25:31+00:00
+
+Developer: Preserved valid attempt-1 US2 supplier creation (only POST /api/suppliers via supplierAdminEndpoints, supplierAdminHandlers on shared receiptHandlers inventory in sessionFixture, SupplierForm/SuppliersAdminPage mirroring ProductForm, client POST scoped). Attempt-1 failed only format:check on SupplierForm.jsx, SuppliersAdminPage.test.jsx, supplierAdmin.test.js; ran Prettier --write on those 3 files and re-verified focused tests, lint, build, format:check all pass.
+
+Reviewer: Independent review confirms creation-only scope: POST /api/suppliers via supplierAdminEndpoints/handler on shared receiptHandlers inventory (no second store, ID allocated after validation), SupplierForm/SuppliersAdminPage mirroring ProductForm with cancel/duplicate-submit/422-correction/uncertain handling, boundary validation for name/phone/deliveryDays/deliveryNote, and 201 visible in Products choices on reload. Attempt-2 repaired attempt-1 format:check failure; no out-of-scope PUT/DELETE/edit/archive functionality found.
+
+Independent checks: 3 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-2` (local logs)
+
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-2/t002-focused-tests.log (7 files, 228 tests passed, exit 0)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-2/t002-eslint.log (exit 0)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-2/t002-build.log (exit 0)
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/c7547a7de3004b128e4503b83fa96e30/T002/attempt-1/failure.json (format:check failure repaired)

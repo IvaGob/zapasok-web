@@ -64,7 +64,7 @@ function decodeJson(bytes, metadata, expectedStatus) {
   );
 }
 
-function validSupplier(supplier) {
+export function validSupplier(supplier) {
   return (
     supplier &&
     isPositiveInteger(supplier.id) &&

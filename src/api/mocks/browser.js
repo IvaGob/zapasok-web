@@ -36,6 +36,7 @@ const sessionRoutes = [
   ['get', '/api/products'],
   ['post', '/api/products'],
   ['get', '/api/suppliers'],
+  ['post', '/api/suppliers'],
   ['get', '/api/products/:id'],
   ['put', '/api/products/:id'],
   ['delete', '/api/products/:id'],

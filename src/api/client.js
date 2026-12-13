@@ -32,6 +32,13 @@ function isExactProductTarget(url) {
   return target?.href === new globalThis.URL('/api/products', base).href;
 }
 
+function isExactSupplierTarget(url) {
+  const value = url instanceof globalThis.Request ? url.url : url;
+  const base = globalThis.location?.href ?? 'http://localhost/';
+  const target = globalThis.URL.parse(value, base);
+  return target?.href === new globalThis.URL('/api/suppliers', base).href;
+}
+
 function isExactProductUpdateTarget(url) {
   const value = url instanceof globalThis.Request ? url.url : url;
   const base = globalThis.location?.href ?? 'http://localhost/';
@@ -109,7 +116,8 @@ export function createApiClient({
       protectedWrite === true &&
       ((requestMethod === 'POST' &&
         (protectedWritePaths.has(targetPath(url)) ||
-          isExactProductTarget(url))) ||
+          isExactProductTarget(url) ||
+          isExactSupplierTarget(url))) ||
         ((requestMethod === 'PUT' || requestMethod === 'DELETE') &&
           isExactProductUpdateTarget(url))) &&
       !isAuthTarget(url);

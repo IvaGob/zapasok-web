@@ -19,7 +19,7 @@ Use one credentialed client. Test exact same-origin method/path matching and nea
 
 ## Phase 4 — US2 · Add and correct supplier details (P1)
 
-- [ ] T002 [US2] Add creation in `src/pages/SupplierForm.jsx` and `src/pages/SuppliersAdminPage.jsx` with only POST /api/suppliers through the Phase 2 files.
+- [x] T002 [US2] Add creation in `src/pages/SupplierForm.jsx` and `src/pages/SuppliersAdminPage.jsx` with only POST /api/suppliers through the Phase 2 files.
   - Prerequisites — T001.
   - Follow `src/pages/ProductForm.jsx` and Products submission behavior. Reuse the [Feature 008 supplier item](../../docs/api/products.openapi.yaml) and decoder. Register handlers in `src/api/mocks/sessionFixture.js` against the existing `src/api/mocks/receiptHandlers.js` inventory, fresh per test. Allocate [Supplier.id](data-model.md#supplier-data-and-transitions) without a second store.
   - Test boundaries for [Supplier.name](data-model.md#supplier-data-and-transitions), [Supplier.phone](data-model.md#supplier-data-and-transitions), [Supplier.deliveryDays](data-model.md#supplier-data-and-transitions) and [Supplier.deliveryNote](data-model.md#supplier-data-and-transitions). Verify cancel, 422 field correction, form errors and one 201 result visible in Products choices on reload.

@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth.js';
 import { createProductAdminEndpoints } from '../api/productAdminEndpoints.js';
+import { createSupplierAdminEndpoints } from '../api/supplierAdminEndpoints.js';
+import SupplierForm from './SupplierForm.jsx';
 import styles from './SuppliersAdminPage.module.css';
 
 const countFormatter = new Intl.NumberFormat('uk-UA', {
@@ -60,12 +62,21 @@ export default function SuppliersAdminPage() {
     () => createProductAdminEndpoints(requestFn),
     [requestFn],
   );
+  const supplierEndpoints = useMemo(
+    () => createSupplierAdminEndpoints(requestFn),
+    [requestFn],
+  );
   const [state, setState] = useState({
     status: 'loading',
     data: null,
     error: null,
   });
   const [attempt, setAttempt] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState(false);
+  const suppliersHeadingRef = useRef(null);
+  const addSupplierRef = useRef(null);
+  const returnFocus = useRef(null);
 
   useEffect(() => {
     const controller = new globalThis.AbortController();
@@ -89,6 +100,14 @@ export default function SuppliersAdminPage() {
     };
   }, [attempt, endpoints]);
 
+  useLayoutEffect(() => {
+    if (creating || !returnFocus.current) return;
+    const target =
+      returnFocus.current === 'add' ? addSupplierRef.current : null;
+    returnFocus.current = null;
+    (target ?? suppliersHeadingRef.current)?.focus();
+  }, [creating]);
+
   const denied =
     state.status === 'error' &&
     state.error &&
@@ -99,6 +118,22 @@ export default function SuppliersAdminPage() {
     setAttempt((value) => value + 1);
   }
 
+  function refreshSuppliers() {
+    returnFocus.current = 'catalog';
+    setCreating(false);
+    handleRetry();
+  }
+
+  function handleCancel() {
+    returnFocus.current = 'add';
+    setCreating(false);
+  }
+
+  function handleCreated() {
+    setCreated(true);
+    refreshSuppliers();
+  }
+
   const data = state.data;
   const isEmpty = data !== null && data.length === 0;
 
@@ -106,7 +141,9 @@ export default function SuppliersAdminPage() {
     <div className={styles.page}>
       <div className={styles.header}>
         <div className={styles.headerText}>
-          <h1>Постачальники</h1>
+          <h1 ref={suppliersHeadingRef} tabIndex={-1}>
+            Постачальники
+          </h1>
           {data && (
             <p className={styles.subtitle}>
               {pluralCount(data.length, [
@@ -117,7 +154,30 @@ export default function SuppliersAdminPage() {
             </p>
           )}
         </div>
+        {!creating && state.status === 'ready' && (
+          <button
+            ref={addSupplierRef}
+            type="button"
+            className={styles.primaryButton}
+            onClick={() => {
+              setCreated(false);
+              setCreating(true);
+            }}
+          >
+            Додати постачальника
+          </button>
+        )}
       </div>
+
+      {created && <p role="status">Постачальника створено.</p>}
+      {creating && (
+        <SupplierForm
+          endpoints={supplierEndpoints}
+          onCancel={handleCancel}
+          onCreated={handleCreated}
+          onCheckCatalog={refreshSuppliers}
+        />
+      )}
 
       {state.status === 'loading' && (
         <p role="status" className={styles.statusMessage}>

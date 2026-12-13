@@ -173,3 +173,220 @@ test('shows access denied without retry for a forbidden read', async () => {
   expect(screen.queryByRole('button', { name: 'Повторити' })).toBeNull();
   expect(screen.queryByRole('table')).toBeNull();
 });
+
+const createdSupplier = {
+  id: 4,
+  name: 'Новий постачальник',
+  phone: '+380440000000',
+  deliveryDays: 3,
+  deliveryNote: null,
+};
+
+function creationRequestFn({ onCreate } = {}) {
+  const state = { created: null };
+  return vi.fn(async (url, options) => {
+    if (options?.method === 'POST') {
+      const result = await onCreate();
+      state.created = result;
+      return result;
+    }
+    return {
+      items: [
+        globalThis.structuredClone(suppliersFixture[1]),
+        ...(state.created ? [state.created] : []),
+      ],
+    };
+  });
+}
+
+async function openCreationForm() {
+  expect(
+    await screen.findByRole('button', { name: 'Додати постачальника' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Додати постачальника' }));
+  return screen.getByRole('heading', { name: 'Новий постачальник' });
+}
+
+function fillCreationForm({ name, phone, deliveryDays, deliveryNote } = {}) {
+  if (name !== undefined)
+    fireEvent.change(screen.getByLabelText('Назва постачальника'), {
+      target: { value: name },
+    });
+  if (phone !== undefined)
+    fireEvent.change(screen.getByLabelText('Телефон'), {
+      target: { value: phone },
+    });
+  if (deliveryDays !== undefined)
+    fireEvent.change(screen.getByLabelText('Термін доставки (днів)'), {
+      target: { value: String(deliveryDays) },
+    });
+  if (deliveryNote !== undefined)
+    fireEvent.change(screen.getByLabelText('Примітка (необов’язково)'), {
+      target: { value: deliveryNote },
+    });
+}
+
+test('opens the creation form with focus on its heading', async () => {
+  const requestFn = creationRequestFn({
+    onCreate: async () => createdSupplier,
+  });
+  renderSuppliers(requestFn);
+
+  const heading = await openCreationForm();
+
+  expect(document.activeElement).toBe(heading);
+  expect(screen.getByLabelText('Назва постачальника')).toBeTruthy();
+  expect(screen.getByLabelText('Телефон')).toBeTruthy();
+  expect(screen.getByLabelText('Термін доставки (днів)')).toBeTruthy();
+  expect(screen.getByLabelText('Примітка (необов’язково)')).toBeTruthy();
+});
+
+test('cancels creation without sending a request and returns focus to the add button', async () => {
+  const requestFn = creationRequestFn({
+    onCreate: async () => createdSupplier,
+  });
+  renderSuppliers(requestFn);
+  await openCreationForm();
+  fillCreationForm({
+    name: 'Скасовано',
+    phone: '+380440000001',
+    deliveryDays: 2,
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Скасувати' }));
+
+  expect(
+    screen.queryByRole('heading', { name: 'Новий постачальник' }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Додати постачальника' }),
+  );
+  expect(
+    requestFn.mock.calls.filter(([, options]) => options?.method === 'POST'),
+  ).toHaveLength(0);
+});
+
+test('creates a supplier, reloads the catalog and confirms the result', async () => {
+  const requestFn = creationRequestFn({
+    onCreate: async () => createdSupplier,
+  });
+  renderSuppliers(requestFn);
+  await openCreationForm();
+  fillCreationForm({
+    name: ' Новий постачальник ',
+    phone: ' +380440000000 ',
+    deliveryDays: 3,
+  });
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Зберегти постачальника' }),
+  );
+
+  expect(await screen.findByText('Постачальника створено.')).toBeTruthy();
+  expect(await screen.findByText('Новий постачальник')).toBeTruthy();
+  expect(
+    screen.queryByRole('heading', { name: 'Новий постачальник' }),
+  ).toBeNull();
+  const posts = requestFn.mock.calls.filter(
+    ([, options]) => options?.method === 'POST',
+  );
+  expect(posts).toHaveLength(1);
+  expect(JSON.parse(posts[0][1].body)).toEqual({
+    name: 'Новий постачальник',
+    phone: '+380440000000',
+    deliveryDays: 3,
+  });
+});
+
+test('keeps the draft after a 422 and allows correcting the flagged field', async () => {
+  let attempt = 0;
+  const requestFn = creationRequestFn({
+    onCreate: async () => {
+      attempt += 1;
+      if (attempt === 1) {
+        throw Object.assign(new Error('validation'), {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          fieldErrors: { phone: 'Введіть телефон до 40 символів.' },
+          message: 'Перевірте дані постачальника.',
+        });
+      }
+      return createdSupplier;
+    },
+  });
+  renderSuppliers(requestFn);
+  await openCreationForm();
+  fillCreationForm({
+    name: 'Новий постачальник',
+    phone: '+380440000000',
+    deliveryDays: 3,
+  });
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Зберегти постачальника' }),
+  );
+
+  expect(
+    await screen.findByText('Введіть телефон до 40 символів.'),
+  ).toBeTruthy();
+  expect(await screen.findByText(/повторіть збереження/)).toBeTruthy();
+  expect(screen.getByLabelText('Телефон').value).toBe('+380440000000');
+
+  fillCreationForm({ phone: '+380440000001' });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Зберегти постачальника' }),
+  );
+
+  expect(await screen.findByText('Постачальника створено.')).toBeTruthy();
+});
+
+test('shows field errors for a blank submission without sending a request', async () => {
+  const requestFn = creationRequestFn({
+    onCreate: async () => createdSupplier,
+  });
+  renderSuppliers(requestFn);
+  await openCreationForm();
+
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Зберегти постачальника' }),
+  );
+
+  expect(
+    await screen.findByText('Введіть назву до 120 символів.'),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText('Введіть телефон до 40 символів.'),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText('Введіть ціле число днів від 1.'),
+  ).toBeTruthy();
+  expect(
+    requestFn.mock.calls.filter(([, options]) => options?.method === 'POST'),
+  ).toHaveLength(0);
+});
+
+test('blocks duplicate submissions while creation is pending', async () => {
+  const pending = deferred();
+  const requestFn = creationRequestFn({ onCreate: () => pending.promise });
+  renderSuppliers(requestFn);
+  await openCreationForm();
+  fillCreationForm({
+    name: 'Новий постачальник',
+    phone: '+380440000000',
+    deliveryDays: 3,
+  });
+  const save = screen.getByRole('button', {
+    name: 'Зберегти постачальника',
+  });
+
+  fireEvent.click(save);
+  fireEvent.click(save);
+  fireEvent.click(save);
+
+  expect(
+    requestFn.mock.calls.filter(([, options]) => options?.method === 'POST'),
+  ).toHaveLength(1);
+
+  pending.resolve(createdSupplier);
+  expect(await screen.findByText('Постачальника створено.')).toBeTruthy();
+});
