@@ -31,7 +31,7 @@ Use one credentialed client. Test exact same-origin method/path matching and nea
 
 ## Phase 5 — US3 · Retire suppliers safely (P1)
 
-- [ ] T004 [US3] Add named confirmation in `src/pages/SuppliersAdminPage.jsx` and bodyless DELETE /api/suppliers/{id} through the Phase 2 files.
+- [x] T004 [US3] Add named confirmation in `src/pages/SuppliersAdminPage.jsx` and bodyless DELETE /api/suppliers/{id} through the Phase 2 files.
   - Prerequisites — T003.
   - Focus cancel initially, then the opener or directory heading if removed. Decide in the service at submission. Retain records and archived IDs in `src/api/mocks/receiptHandlers.js`. Use mockSuppliers for active reads and both product writes in `src/api/mocks/productAdminHandlers.js` and Purchase reads in `src/api/mocks/purchaseHandlers.js`.
   - Extend Phase 2 tests, `tests/unit/productAdmin.test.js` and `tests/unit/purchaseHandlers.test.js`. Verify cancel, 404, 204 for unused and archived-only links, preserved history and exclusion from choices. Explain 409 SUPPLIER_HAS_ACTIVE_PRODUCTS for any active link including zero stock or a late assignment. Assert unchanged data without cascade or reassignment.

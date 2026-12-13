@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { AuthContext } from '../../src/auth/useAuth.js';
@@ -681,4 +688,212 @@ test('cancels editing without sending a request and returns focus to the add but
     screen.getByRole('button', { name: 'Додати постачальника' }),
   );
   expect(putCalls(requestFn)).toHaveLength(0);
+});
+
+function archiveRequestFn({ onDelete } = {}) {
+  let items = globalThis.structuredClone(suppliersFixture);
+  const requestFn = vi.fn(async (url, options) => {
+    if (options?.method === 'DELETE') {
+      if (onDelete) return onDelete(url, options);
+      items = items.filter(
+        (supplier) => url !== `/api/suppliers/${supplier.id}`,
+      );
+      return null;
+    }
+    return { items: globalThis.structuredClone(items) };
+  });
+  return requestFn;
+}
+
+const deleteCalls = (requestFn) =>
+  requestFn.mock.calls.filter((call) => call[1]?.method === 'DELETE');
+
+async function openArchive(requestFn, name) {
+  renderSuppliers(requestFn);
+  await screen.findByRole('heading', { name: 'Постачальники' });
+  const trigger = await screen.findByRole('button', {
+    name: `Архівувати ${name}`,
+  });
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole('alertdialog', {
+    name: 'Архівувати постачальника?',
+  });
+  return { trigger, dialog };
+}
+
+test('shows a named archive button for every supplier', async () => {
+  const requestFn = archiveRequestFn();
+  renderSuppliers(requestFn);
+  for (const supplier of suppliersFixture) {
+    expect(
+      await screen.findByRole('button', {
+        name: `Архівувати ${supplier.name}`,
+      }),
+    ).toBeTruthy();
+  }
+});
+
+test('opens a named confirmation focused on cancel', async () => {
+  const requestFn = archiveRequestFn();
+  const { dialog } = await openArchive(requestFn, 'Кава Плюс');
+  expect(
+    within(dialog).getByText('Постачальника «Кава Плюс» буде архівовано.'),
+  ).toBeTruthy();
+  expect(document.activeElement).toBe(
+    within(dialog).getByRole('button', { name: 'Скасувати' }),
+  );
+});
+
+test('cancel closes the dialog without a request and restores focus to the opener', async () => {
+  const requestFn = archiveRequestFn();
+  const { trigger, dialog } = await openArchive(requestFn, 'Кава Плюс');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Скасувати' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(deleteCalls(requestFn)).toHaveLength(0);
+  expect(
+    screen.getByRole('button', { name: 'Архівувати Кава Плюс' }),
+  ).toBeTruthy();
+  expect(document.activeElement).toBe(trigger);
+});
+
+test('escape cancels the archive dialog without a request', async () => {
+  const requestFn = archiveRequestFn();
+  const { trigger, dialog } = await openArchive(requestFn, 'Кава Плюс');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(deleteCalls(requestFn)).toHaveLength(0);
+  expect(document.activeElement).toBe(trigger);
+});
+
+test('confirms archive with one bodyless DELETE and focuses the heading', async () => {
+  const requestFn = archiveRequestFn();
+  const { dialog } = await openArchive(requestFn, 'Кава Плюс');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(await screen.findByText('Постачальника архівовано.')).toBeTruthy();
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+  const [url, options] = deleteCalls(requestFn)[0];
+  expect(url).toBe('/api/suppliers/3');
+  expect(options.method).toBe('DELETE');
+  expect(options.body).toBeUndefined();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Архівувати Кава Плюс' }),
+  ).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Постачальники' }),
+  );
+});
+
+test('explains a 409 active-product refusal and keeps data unchanged', async () => {
+  const requestFn = archiveRequestFn({
+    onDelete: async () => {
+      throw Object.assign(new Error('conflict'), {
+        status: 409,
+        code: 'SUPPLIER_HAS_ACTIVE_PRODUCTS',
+      });
+    },
+  });
+  const { trigger, dialog } = await openArchive(requestFn, 'Кава Плюс');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(
+    await within(dialog).findByText(
+      'Активні продукти досі використовують цього постачальника, тому його не можна архівувати. Дані постачальника та продуктів не змінено.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Постачальника архівовано.')).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Скасувати' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(
+    screen.getByRole('button', { name: 'Архівувати Кава Плюс' }),
+  ).toBeTruthy();
+  expect(document.activeElement).toBe(trigger);
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+});
+
+test('explains a 404 and keeps the dialog available', async () => {
+  const requestFn = archiveRequestFn({
+    onDelete: async () => {
+      throw Object.assign(new Error('missing'), { status: 404 });
+    },
+  });
+  const { dialog } = await openArchive(requestFn, 'Кава Плюс');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(
+    await within(dialog).findByText(
+      'Постачальника вже архівовано або не знайдено. Перевірте каталог.',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Перевірити каталог' }),
+  ).toBeNull();
+});
+
+test('explains a 403 refusal without closing the dialog', async () => {
+  const requestFn = archiveRequestFn({
+    onDelete: async () => {
+      throw Object.assign(new Error('forbidden'), {
+        status: 403,
+        code: 'CSRF_REJECTED',
+      });
+    },
+  });
+  const { dialog } = await openArchive(requestFn, 'Кава Плюс');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(
+    await within(dialog).findByText(
+      'Доступ заборонено або не вдалося підтвердити запит.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText('Постачальника архівовано.')).toBeNull();
+});
+
+test('warns on an uncertain archive outcome and blocks resubmission until catalog review', async () => {
+  const requestFn = archiveRequestFn({
+    onDelete: async () => {
+      throw Object.assign(new Error('boom'), { status: 500 });
+    },
+  });
+  const { dialog } = await openArchive(requestFn, 'Кава Плюс');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(
+    await within(dialog).findByText(
+      'Постачальник міг бути архівований. Перевірте каталог перед новою спробою.',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Скасувати' }),
+  ).toBeNull();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Архівувати' }),
+  ).toBeNull();
+  const readsBefore = requestFn.mock.calls.filter(
+    (call) => call[1]?.method !== 'DELETE',
+  ).length;
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Перевірити каталог' }),
+  );
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(
+    requestFn.mock.calls.filter((call) => call[1]?.method !== 'DELETE').length,
+  ).toBeGreaterThan(readsBefore);
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Постачальники' }),
+  );
+});
+
+test('locks the dialog while an archive request is pending', async () => {
+  const submission = deferred();
+  const requestFn = archiveRequestFn({
+    onDelete: () => submission.promise,
+  });
+  const { dialog } = await openArchive(requestFn, 'Кава Плюс');
+  const confirm = within(dialog).getByRole('button', { name: 'Архівувати' });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(confirm.disabled).toBe(true));
+  fireEvent.click(confirm);
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+  submission.resolve(null);
+  expect(await screen.findByText('Постачальника архівовано.')).toBeTruthy();
+  expect(deleteCalls(requestFn)).toHaveLength(1);
 });

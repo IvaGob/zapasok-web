@@ -132,7 +132,8 @@ export function createApiClient({
           isExactSupplierTarget(url))) ||
         ((requestMethod === 'PUT' || requestMethod === 'DELETE') &&
           isExactProductUpdateTarget(url)) ||
-        (requestMethod === 'PUT' && isExactSupplierUpdateTarget(url))) &&
+        ((requestMethod === 'PUT' || requestMethod === 'DELETE') &&
+          isExactSupplierUpdateTarget(url))) &&
       !isAuthTarget(url);
     if (isProtectedWrite) {
       // Acquire same-session proof before dispatch. A proof failure or abort

@@ -3,6 +3,7 @@ import { validateProductDraft } from '../productAdminEndpoints.js';
 import { mockAuthProblem, sessionCookieName } from './authHandlers.js';
 import {
   createMockInventory,
+  mockSuppliers,
   productMetrics,
   productNotFound,
 } from './receiptHandlers.js';
@@ -90,7 +91,7 @@ export function createProductAdminHandlers(
       `${origin}/api/suppliers`,
       ({ cookies }) =>
         ownerProblem(cookies[sessionCookieName]) ??
-        HttpResponse.json({ items: inventory.suppliers }, { headers }),
+        HttpResponse.json({ items: mockSuppliers(inventory) }, { headers }),
     ),
     http.post(`${origin}/api/products`, async ({ cookies, request }) => {
       const sessionId = cookies[sessionCookieName];
@@ -134,7 +135,9 @@ export function createProductAdminHandlers(
       }
       const { supplierId, initialDailyConsumption, defaultShelfLifeDays } =
         draft;
-      const supplier = inventory.suppliers.find(({ id }) => id === supplierId);
+      const supplier = mockSuppliers(inventory).find(
+        ({ id }) => id === supplierId,
+      );
       if (!supplier) return productNotFound();
 
       const fields = {
@@ -226,7 +229,7 @@ export function createProductAdminHandlers(
           return productNotFound();
         }
         const existing = inventory.products.find(({ id }) => id === productId);
-        const supplier = inventory.suppliers.find(
+        const supplier = mockSuppliers(inventory).find(
           ({ id }) => id === draft.supplierId,
         );
         if (!existing || !supplier || isArchivedProduct(inventory, productId)) {

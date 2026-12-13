@@ -29,7 +29,7 @@ function formatDeliveryDays(deliveryDays) {
   return pluralCount(deliveryDays, ['день', 'дні', 'днів']);
 }
 
-function SupplierRow({ supplier, onEdit, disabled }) {
+function SupplierRow({ supplier, onEdit, onArchive, disabled }) {
   const note = supplier.deliveryNote ?? '';
   const mobileDetail = [
     supplier.phone,
@@ -61,6 +61,15 @@ function SupplierRow({ supplier, onEdit, disabled }) {
         >
           Редагувати
         </button>
+        <button
+          type="button"
+          className={styles.archiveButton}
+          aria-label={`Архівувати ${supplier.name}`}
+          disabled={disabled}
+          onClick={(event) => onArchive(supplier, event.currentTarget)}
+        >
+          Архівувати
+        </button>
       </td>
     </tr>
   );
@@ -87,9 +96,18 @@ export default function SuppliersAdminPage() {
   const [editingSupplier, setEditingSupplier] = useState(null);
   const [created, setCreated] = useState(false);
   const [updated, setUpdated] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const [archivingSupplier, setArchivingSupplier] = useState(null);
+  const [archiveMessage, setArchiveMessage] = useState('');
+  const [archiveUncertain, setArchiveUncertain] = useState(false);
+  const [archivePending, setArchivePending] = useState(false);
   const suppliersHeadingRef = useRef(null);
   const addSupplierRef = useRef(null);
   const returnFocus = useRef(null);
+  const archiveLocked = useRef(false);
+  const archiveCancelRef = useRef(null);
+  const archiveTriggerRef = useRef(null);
+  const archiveRestoreFocus = useRef(false);
 
   useEffect(() => {
     const controller = new globalThis.AbortController();
@@ -120,6 +138,17 @@ export default function SuppliersAdminPage() {
     returnFocus.current = null;
     (target ?? suppliersHeadingRef.current)?.focus();
   }, [creating, editingSupplier]);
+
+  useEffect(() => {
+    if (archivingSupplier) {
+      archiveCancelRef.current?.focus();
+      return;
+    }
+    if (archiveRestoreFocus.current) {
+      archiveRestoreFocus.current = false;
+      archiveTriggerRef.current?.focus();
+    }
+  }, [archivingSupplier]);
 
   const denied =
     state.status === 'error' &&
@@ -159,6 +188,88 @@ export default function SuppliersAdminPage() {
     setEditingSupplier(supplier);
   }
 
+  function handleArchive(supplier, trigger) {
+    setUpdated(false);
+    setArchived(false);
+    archiveTriggerRef.current = trigger ?? null;
+    setArchiveMessage('');
+    setArchiveUncertain(false);
+    setArchivePending(false);
+    setArchivingSupplier(supplier);
+  }
+
+  function handleArchiveCancel() {
+    if (archiveLocked.current || archiveUncertain) return;
+    archiveRestoreFocus.current = true;
+    setArchivingSupplier(null);
+    setArchiveMessage('');
+    setArchiveUncertain(false);
+  }
+
+  function handleArchiveDialogKeyDown(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      handleArchiveCancel();
+    }
+  }
+
+  function handleArchiveCheckCatalog() {
+    setArchivingSupplier(null);
+    setArchiveMessage('');
+    setArchiveUncertain(false);
+    refreshSuppliers();
+    suppliersHeadingRef.current?.focus();
+  }
+
+  async function handleArchiveConfirm() {
+    if (archiveLocked.current || archiveUncertain || !archivingSupplier) return;
+    const supplier = archivingSupplier;
+    archiveLocked.current = true;
+    setArchivePending(true);
+    setArchiveMessage('');
+    let confirmed = false;
+    try {
+      await supplierEndpoints.archiveSupplier(supplier.id);
+      confirmed = true;
+    } catch (error) {
+      if (error?.beforeDispatch) {
+        setArchiveMessage('Не вдалося підготувати запит. Спробуйте ще раз.');
+      } else if (error?.status === 403 || error?.code === 'CSRF_REJECTED') {
+        setArchiveMessage(
+          'Доступ заборонено або не вдалося підтвердити запит.',
+        );
+      } else if (error?.status === 409) {
+        setArchiveMessage(
+          'Активні продукти досі використовують цього постачальника, тому його не можна архівувати. Дані постачальника та продуктів не змінено.',
+        );
+      } else if (error?.status === 404) {
+        setArchiveMessage(
+          'Постачальника вже архівовано або не знайдено. Перевірте каталог.',
+        );
+      } else if (error?.status === 400 || error?.status === 415) {
+        setArchiveMessage(
+          'Сервіс відхилив запит. Перевірте дані постачальника.',
+        );
+      } else if (error?.status !== 401) {
+        setArchiveUncertain(true);
+        setArchiveMessage(
+          'Постачальник міг бути архівований. Перевірте каталог перед новою спробою.',
+        );
+      }
+    } finally {
+      archiveLocked.current = false;
+      setArchivePending(false);
+    }
+    if (confirmed) {
+      setArchived(true);
+      setArchivingSupplier(null);
+      setArchiveMessage('');
+      setArchiveUncertain(false);
+      refreshSuppliers();
+      suppliersHeadingRef.current?.focus();
+    }
+  }
+
   const data = state.data;
   const isEmpty = data !== null && data.length === 0;
 
@@ -187,6 +298,7 @@ export default function SuppliersAdminPage() {
             onClick={() => {
               setCreated(false);
               setUpdated(false);
+              setArchived(false);
               setCreating(true);
             }}
           >
@@ -197,6 +309,7 @@ export default function SuppliersAdminPage() {
 
       {created && <p role="status">Постачальника створено.</p>}
       {updated && <p role="status">Постачальника оновлено.</p>}
+      {archived && <p role="status">Постачальника архівовано.</p>}
       {creating && (
         <SupplierForm
           endpoints={supplierEndpoints}
@@ -214,6 +327,64 @@ export default function SuppliersAdminPage() {
           onUpdated={handleUpdated}
           onCheckCatalog={refreshSuppliers}
         />
+      )}
+
+      {archivingSupplier && (
+        <div className={styles.dialogBackdrop}>
+          <div
+            className={styles.dialogCard}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="archive-supplier-title"
+            aria-describedby="archive-supplier-description"
+            onKeyDown={handleArchiveDialogKeyDown}
+          >
+            <h2 id="archive-supplier-title">Архівувати постачальника?</h2>
+            <p id="archive-supplier-description">
+              {`Постачальника «${archivingSupplier.name}» буде архівовано.`}
+            </p>
+            <p>
+              Постачальник більше не буде доступний для активного використання,
+              але пов&apos;язані записи та історія руху збережуться без змін.
+            </p>
+            {archiveMessage && (
+              <p className={styles.errorText} role="alert">
+                {archiveMessage}
+              </p>
+            )}
+            <div className={styles.formActions}>
+              {archiveUncertain ? (
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  onClick={handleArchiveCheckCatalog}
+                >
+                  Перевірити каталог
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    ref={archiveCancelRef}
+                    className={styles.clearButton}
+                    disabled={archivePending}
+                    onClick={handleArchiveCancel}
+                  >
+                    Скасувати
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.dangerButton}
+                    disabled={archivePending}
+                    onClick={() => void handleArchiveConfirm()}
+                  >
+                    Архівувати
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {state.status === 'loading' && (
@@ -274,7 +445,10 @@ export default function SuppliersAdminPage() {
                         key={supplier.id}
                         supplier={supplier}
                         onEdit={handleEdit}
-                        disabled={Boolean(creating || editingSupplier)}
+                        onArchive={handleArchive}
+                        disabled={Boolean(
+                          creating || editingSupplier || archivingSupplier,
+                        )}
                       />
                     ))}
                   </tbody>

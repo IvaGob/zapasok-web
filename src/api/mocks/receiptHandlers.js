@@ -58,8 +58,36 @@ export const seededSuppliers = Object.values(suppliersById)
   .sort((a, b) => a.id - b.id);
 
 export function mockSuppliers(inventory) {
+  return mockSupplierRecords(inventory).filter(
+    (supplier) => !isArchivedSupplier(inventory, supplier.id),
+  );
+}
+
+export function mockSupplierRecords(inventory) {
   if (Array.isArray(inventory?.suppliers)) return inventory.suppliers;
   return globalThis.structuredClone(seededSuppliers);
+}
+
+export function isArchivedSupplier(inventory, supplierId) {
+  const archived = inventory?.archivedSupplierIds;
+  if (!archived) return false;
+  if (typeof archived.has === 'function') return archived.has(supplierId);
+  if (Array.isArray(archived)) return archived.includes(supplierId);
+  return false;
+}
+
+export function markSupplierArchived(inventory, supplierId) {
+  if (
+    !inventory.archivedSupplierIds ||
+    typeof inventory.archivedSupplierIds.has !== 'function'
+  ) {
+    inventory.archivedSupplierIds = new Set(
+      Array.isArray(inventory.archivedSupplierIds)
+        ? inventory.archivedSupplierIds
+        : [],
+    );
+  }
+  inventory.archivedSupplierIds.add(supplierId);
 }
 
 export function createMockInventory() {
@@ -69,6 +97,7 @@ export function createMockInventory() {
     today: globalThis.structuredClone(populatedToday),
     suppliers: globalThis.structuredClone(seededSuppliers),
     archivedProductIds: new Set(),
+    archivedSupplierIds: new Set(),
   };
   Object.assign(inventory, seedCounters(inventory.details));
   inventory.nextProductId =

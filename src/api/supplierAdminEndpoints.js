@@ -52,6 +52,19 @@ function decodeJson(bytes, metadata, expectedStatus) {
 
 function mapSupplierProblem(problem, { status }) {
   if (
+    status === 409 &&
+    problem?.status === 409 &&
+    problem?.code === 'SUPPLIER_HAS_ACTIVE_PRODUCTS' &&
+    typeof problem.type === 'string' &&
+    typeof problem.title === 'string'
+  ) {
+    return {
+      code: 'SUPPLIER_HAS_ACTIVE_PRODUCTS',
+      message:
+        'Активні продукти досі використовують цього постачальника, тому його не можна архівувати.',
+    };
+  }
+  if (
     status !== 422 ||
     problem?.status !== 422 ||
     typeof problem.type !== 'string' ||
@@ -124,6 +137,25 @@ export function createSupplierAdminEndpoints(request) {
               throw new TypeError('Invalid created supplier');
             }
             return supplier;
+          },
+        },
+      );
+    },
+    archiveSupplier(supplierId) {
+      return request(
+        `/api/suppliers/${supplierId}`,
+        {
+          method: 'DELETE',
+          redirect: 'error',
+        },
+        {
+          protectedWrite: true,
+          mapProblem: mapSupplierProblem,
+          decodeSuccess(bytes, metadata) {
+            if (metadata.status !== 204 || bytes.byteLength !== 0) {
+              throw new TypeError('Expected empty 204 archive response');
+            }
+            return null;
           },
         },
       );

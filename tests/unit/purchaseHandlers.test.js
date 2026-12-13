@@ -500,3 +500,47 @@ test('reflects a supplier edit in the next purchase plan and CSV export', async 
   expect(csv).toContain('+380449999999');
   expect(csv).not.toContain('+380442010001');
 });
+
+test('keeps the purchase plan unchanged when supplier archive is refused', async () => {
+  const { open } = setup();
+  const owner = open('Owner');
+  const error = await captureError(owner.suppliers.archiveSupplier(2));
+  expect(error).toMatchObject({
+    status: 409,
+    code: 'SUPPLIER_HAS_ACTIVE_PRODUCTS',
+  });
+  expect(await owner.purchase.getPurchasePlan()).toEqual(baselinePlan);
+  expect(await purchaseCsvText(owner)).toBe(baselineCsv);
+});
+
+test('excludes an archived supplier and its archived-only items from the purchase plan', async () => {
+  const { createProductAdminHandlers } =
+    await import('../../src/api/mocks/productAdminHandlers.js');
+  const { createProductAdminEndpoints } =
+    await import('../../src/api/productAdminEndpoints.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createProductAdminHandlers(scenario, { origin, inventory }));
+  const opened = open('Owner');
+  const admin = createProductAdminEndpoints(
+    createApiClient({ fetchImpl: opened.jar.fetch }),
+  );
+  await admin.archiveProduct(13);
+  await expect(opened.suppliers.archiveSupplier(2)).resolves.toBeNull();
+  const plan = await opened.purchase.getPurchasePlan();
+  expect(plan.suppliers.map(({ supplierId }) => supplierId)).toEqual([1, 3]);
+  expect(plan.itemsCount).toBe(2);
+  expect(planItem(plan, 13)).toBeUndefined();
+  const csv = await purchaseCsvText(opened);
+  expect(csv).not.toContain('Кава Плюс');
+  expect(csv).not.toContain('Кава мелена');
+  expect(csv).toContain('Йогурт натуральний');
+  expect(csv).toContain('Борошно пшеничне');
+});
+
+test('keeps the purchase plan unchanged when an unused supplier is archived', async () => {
+  const { open } = setup();
+  const owner = open('Owner');
+  await expect(owner.suppliers.archiveSupplier(5)).resolves.toBeNull();
+  expect(await owner.purchase.getPurchasePlan()).toEqual(baselinePlan);
+  expect(await purchaseCsvText(owner)).toBe(baselineCsv);
+});

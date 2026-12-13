@@ -3,9 +3,12 @@ import { validateSupplierDraft } from '../supplierAdminEndpoints.js';
 import { mockAuthProblem, sessionCookieName } from './authHandlers.js';
 import {
   createMockInventory,
-  mockSuppliers,
+  isArchivedSupplier,
+  markSupplierArchived,
+  mockSupplierRecords,
   productNotFound,
 } from './receiptHandlers.js';
+import { isArchivedProduct } from './stockHandlers.js';
 
 const headers = { 'Cache-Control': 'no-store' };
 
@@ -68,7 +71,7 @@ export function createSupplierAdminHandlers(
           { status: 422, headers },
         );
       }
-      const suppliers = inventory.suppliers ?? mockSuppliers(inventory);
+      const suppliers = mockSupplierRecords(inventory);
       inventory.suppliers = suppliers;
       const id = Math.max(0, ...suppliers.map((supplier) => supplier.id)) + 1;
       const supplier = {
@@ -138,10 +141,12 @@ export function createSupplierAdminHandlers(
         ) {
           return productNotFound();
         }
-        const suppliers = inventory.suppliers ?? mockSuppliers(inventory);
+        const suppliers = mockSupplierRecords(inventory);
         inventory.suppliers = suppliers;
         const supplier = suppliers.find((item) => item.id === supplierId);
-        if (!supplier) return productNotFound();
+        if (!supplier || isArchivedSupplier(inventory, supplierId)) {
+          return productNotFound();
+        }
         supplier.name = draft.name.trim();
         supplier.phone = draft.phone.trim();
         supplier.deliveryDays = draft.deliveryDays;
@@ -163,6 +168,64 @@ export function createSupplierAdminHandlers(
           }
         }
         return HttpResponse.json(supplier, { status: 200, headers });
+      },
+    ),
+    http.delete(
+      `${origin}/api/suppliers/:id`,
+      ({ cookies, request, params }) => {
+        const sessionId = cookies[sessionCookieName];
+        const denied = ownerProblem(sessionId);
+        if (denied) return denied;
+        if (
+          !scenario.allowsCsrf(
+            sessionId,
+            cookies['__Host-zapasok-csrf'],
+            request.headers.get('X-XSRF-TOKEN'),
+          )
+        ) {
+          return mockAuthProblem('CSRF_REJECTED');
+        }
+        if (request.url.includes('?')) return mockAuthProblem('BAD_REQUEST');
+
+        const supplierId = Number(params.id);
+        if (
+          !Number.isSafeInteger(supplierId) ||
+          supplierId < 1 ||
+          String(supplierId) !== params.id
+        ) {
+          return productNotFound();
+        }
+        const suppliers = mockSupplierRecords(inventory);
+        inventory.suppliers = suppliers;
+        const supplier = suppliers.find((item) => item.id === supplierId);
+        if (!supplier || isArchivedSupplier(inventory, supplierId)) {
+          return productNotFound();
+        }
+        const hasActiveLink = (inventory.products ?? []).some(
+          (product) =>
+            product.supplierId === supplierId &&
+            !isArchivedProduct(inventory, product.id),
+        );
+        if (hasActiveLink) {
+          return HttpResponse.json(
+            {
+              type: 'about:blank',
+              title: 'Conflict',
+              status: 409,
+              code: 'SUPPLIER_HAS_ACTIVE_PRODUCTS',
+              detail: 'Active products still reference this supplier.',
+            },
+            {
+              status: 409,
+              headers: {
+                ...headers,
+                'Content-Type': 'application/problem+json',
+              },
+            },
+          );
+        }
+        markSupplierArchived(inventory, supplierId);
+        return new HttpResponse(null, { status: 204, headers });
       },
     ),
   ];

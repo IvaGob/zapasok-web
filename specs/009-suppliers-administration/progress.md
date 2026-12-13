@@ -47,3 +47,19 @@ Evidence: `.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc415424
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/lint-focused.log (eslint exit 0, empty)
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/format-focused.log (prettier check exit 0)
 - /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/2875a1b2371e4f218cc4154241f14d73/T003/attempt-1/build.log (vite build exit 0)
+
+## T004 — 2026-12-13T01:56:12+00:00
+
+Developer: Implemented bodyless DELETE /api/suppliers/{id} (204 unused/archived-only, 404 missing/already-archived, 409 SUPPLIER_HAS_ACTIVE_PRODUCTS for any active link incl. zero-stock and late assignment, decided at submission; records retained, excluded from active reads/product writes/purchase choices, no cascade or reassignment) and the named Ukrainian confirmation dialog in SuppliersAdminPage (Cancel focused initially, focus returns to opener or heading, 409/404/403 definite messages, uncertain outcomes block resubmission behind catalog review, no auto-replay). Mock-first MSW only, no new dependencies; full verify left to Ralph/controller; tasks.md/progress.md/controller untouched. One test-only counting fix made during verification.
+
+Reviewer: PASS: named Ukrainian confirmation (Cancel focused, opener/heading focus restoration, one pending bodyless DELETE, definite 409/404/403 handling, uncertain blocks resubmission without auto-replay) and submission-time DELETE semantics (204 unused/archived-only, 404 missing/ already-archived, 409 SUPPLIER_HAS_ACTIVE_PRODUCTS for any active link incl. zero-stock and late assignment, no mutation/cascade) verified; records/history retained, archived excluded via mockSuppliers from active reads, product writes and purchase choices (purchaseHandlers.js already used mockSuppliers, unchanged). Full npm run verify remains controller milestone per staged plan.
+
+Independent checks: 4 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/009-suppliers-administration/runs/64681c43a347457586c3e744a00fe0aa/T004/attempt-1` (local logs)
+
+- npm run test:unit -- SuppliersAdminPage -> 1 file passed, 32/32 tests passed
+- npm run test:unit -- supplierAdmin SuppliersAdminPage productAdmin purchaseHandlers -> 4 files passed, 147/147 tests passed (re-run after Prettier formatting: 147/147)
+- npx eslint --max-warnings 0 on 12 touched files -> exit 0
+- npx prettier --check on 12 touched files -> all clean after formatting the 5 flagged touched files
+- /home/gobo/Документи/Projects/zapasok-web/.sdd/logs/009-suppliers-administration/runs/64681c43a347457586c3e744a00fe0aa/T004/attempt-1/T004-evidence.md
