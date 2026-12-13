@@ -34,6 +34,34 @@ export function sessionResponse(role) {
   return new globalThis.Response(body, options);
 }
 
+export const todayPath = '/api/today';
+
+export function todayResponse() {
+  return new globalThis.Response(
+    JSON.stringify({
+      businessDate: '2026-12-11',
+      businessTimeZone: 'Europe/Kyiv',
+      alertsCount: 0,
+      summary: {
+        expiringTodayCount: 0,
+        useFirstCount: 0,
+        lowStockCount: 0,
+        totalProductsCount: 25,
+      },
+      expiringToday: [],
+      useFirst: [],
+      lowStock: [],
+    }),
+    {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      },
+    },
+  );
+}
+
 export const unavailableDiscovery = {
   status: 503,
   headers: {

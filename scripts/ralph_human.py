@@ -11,7 +11,12 @@ from ralph_state import Stop, digest, load_state, write_state
 def record(path, state, kind, reason, stamp):
     decisions = load_state(path) or {}
     task = state['identity']['task']
-    decision = {'identity': state['identity'], 'scope': state['checkpoint'],
+    scope = state.get('checkpoint')
+    if not scope:
+        if kind != 'feedback' or state.get('outcome') != 'BLOCKED' or state.get('phase') != 'implement':
+            raise Stop('Human decision requires a checkpoint or blocked implementation.')
+        scope = {'mode': 'blocked-implementation', 'id': state['run'], 'attempt': state['attempt']}
+    decision = {'identity': state['identity'], 'scope': scope,
                 'kind': kind, 'reason': reason.strip(), 'recorded_at': stamp(),
                 'status': 'accepted' if kind == 'approval' else 'changes-requested'}
     history = decisions.setdefault('history', [])

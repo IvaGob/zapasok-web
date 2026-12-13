@@ -24,7 +24,7 @@ export const shellContext = {
   reducedMotion: 'reduce',
 };
 
-export const shellUrl = `${shellOrigin}/`;
+export const shellUrl = `${shellOrigin}/tests/fixtures/shell.html`;
 export const shellTime = '2026-11-29T12:00:00.000Z';
 
 export const shellCaptures = [
@@ -52,7 +52,9 @@ export async function captureShell(page, { viewport, navigation }) {
   expect(response.ok()).toBe(true);
   await expect(page).toHaveURL(shellUrl);
   await expect(
-    page.getByRole('main').getByRole('heading', { name: 'Сьогодні' }),
+    page
+      .getByRole('main')
+      .getByRole('heading', { name: 'Сьогодні', exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: navigation }).getByRole('link', {

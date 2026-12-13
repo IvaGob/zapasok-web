@@ -41,7 +41,7 @@ for (const [size, viewport] of Object.entries(viewports)) {
       expect((await response).status()).toBe(200);
       await expect(page).toHaveURL(/\/$/);
       await expect(
-        page.getByRole('heading', { name: 'Сьогодні' }),
+        page.getByRole('heading', { name: 'Сьогодні', exact: true }),
       ).toBeVisible();
       await expect(page.getByRole('link', { name: 'Склад' })).toBeVisible();
       const purchase = page.getByRole('link', { name: 'Закупівля' });

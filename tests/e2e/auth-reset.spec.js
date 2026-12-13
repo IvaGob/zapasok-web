@@ -401,7 +401,7 @@ test('successful reset revokes all pre-reset sessions @dev-only', async ({
     await loginWithPassword(pageA, origin, oldPassword);
     await expect(pageA).toHaveURL(`${origin}/`);
     await expect(
-      pageA.getByRole('heading', { name: 'Сьогодні' }),
+      pageA.getByRole('heading', { name: 'Сьогодні', exact: true }),
     ).toBeVisible();
     await pageA.goto(`${origin}/stock`, { waitUntil: 'domcontentloaded' });
     await expect(pageA.getByRole('heading', { name: 'Склад' })).toBeVisible();
@@ -409,7 +409,7 @@ test('successful reset revokes all pre-reset sessions @dev-only', async ({
     await loginWithPassword(pageB, origin, oldPassword);
     await expect(pageB).toHaveURL(`${origin}/`);
     await expect(
-      pageB.getByRole('heading', { name: 'Сьогодні' }),
+      pageB.getByRole('heading', { name: 'Сьогодні', exact: true }),
     ).toBeVisible();
 
     await openResetForm(pageC, origin);
@@ -448,7 +448,7 @@ test('successful reset revokes all pre-reset sessions @dev-only', async ({
     await loginWithPassword(pageA, origin, acceptedPassword);
     await expect(pageA).toHaveURL(`${origin}/`);
     await expect(
-      pageA.getByRole('heading', { name: 'Сьогодні' }),
+      pageA.getByRole('heading', { name: 'Сьогодні', exact: true }),
     ).toBeVisible();
   } finally {
     await contextA.close();

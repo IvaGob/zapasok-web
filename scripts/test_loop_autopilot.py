@@ -110,6 +110,26 @@ class AutopilotTest(ProfileRepository):
         self.assertEqual(normalized['result']['blockers'], [])
         self.assertEqual(self.roles(), ['implement.json', 'review.json'])
 
+    def test_blocked_implementation_feedback(self):
+        self.scenario({'1/implement': {'status': 'BLOCKED'}})
+        self.cli('--autopilot', code=2)
+        before = self.state()
+        flags = ('--resume', '--feedback', 'T001', '--reason', 'repair comparison')
+        self.cli('--resume', '--approve', 'T001', '--reason', 'no', code=2)
+        self.cli('--resume', '--feedback', 'T002', '--reason', 'no', code=2)
+        self.cli(*flags[:-1], ' ', code=2)
+        self.assertIn('budget exhausted', self.cli(*flags, '--max-retries', '0', code=2))
+        self.write('unexpected.txt', 'drift')
+        self.assertIn('Resume state mismatch', self.cli(*flags, code=2))
+        (self.repo / 'unexpected.txt').unlink()
+        self.assertEqual(before, self.state())
+        self.assertIn('No recorded', self.cli('--approvals'))
+        self.assertIn('TASK_DONE', self.cli(*flags, '--max-retries', '1'))
+        self.assertEqual(self.roles(), ['implement.json', 'implement.json', 'review.json'])
+        self.assertTrue(any('verify' in call for call in self.calls()))
+        self.assertIn('blocked-implementation/' + before['run'], self.cli('--approvals'))
+        self.assertIn('repair comparison', (self.repo / 'specs/alpha/progress.md').read_text())
+
     def test_pass_with_real_blocker_stops(self):
         self.scenario({'1/implement': {'blockers': ['Missing backend contract']}})
         self.assertIn('BLOCKED', self.cli('--autopilot', code=2))

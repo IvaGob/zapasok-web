@@ -15,6 +15,8 @@ import {
   discoveryPath,
   discoveryResponse,
   sessionResponse,
+  todayPath,
+  todayResponse,
   unavailableDiscovery,
 } from '../fixtures/discovery.js';
 
@@ -173,6 +175,11 @@ test.each([
     const retry = Promise.withResolvers();
     const fetchImpl = vi
       .fn()
+      .mockImplementation(async (path) =>
+        path === todayPath
+          ? todayResponse()
+          : Promise.reject(new Error(`Unexpected fetch: ${path}`)),
+      )
       .mockImplementationOnce(fail)
       .mockReturnValueOnce(retry.promise);
     renderProtected(fetchImpl);
@@ -190,7 +197,9 @@ test.each([
     await act(async () => retry.resolve(sessionResponse('Employee')));
     await screen.findByRole('heading', { name: 'Сьогодні' });
     expect(screen.queryByRole('link', { name: 'Закупівля' })).toBeNull();
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(
+      fetchImpl.mock.calls.filter(([url]) => url === discoveryPath),
+    ).toHaveLength(2);
   },
 );
 
