@@ -16,9 +16,15 @@ const categoryChoices = [
 const countFormatter = new Intl.NumberFormat('uk-UA', {
   maximumFractionDigits: 0,
 });
+const balanceFormatter = new Intl.NumberFormat('uk-UA', {
+  maximumFractionDigits: 3,
+});
 
 function formatCount(value) {
   return countFormatter.format(value);
+}
+function formatBalance(value) {
+  return balanceFormatter.format(value);
 }
 function formatUnit(unit) {
   return unitLabels[unit] ?? unit;
@@ -38,7 +44,7 @@ function pluralCount(value, [one, few, many]) {
   return `${formatted} ${many}`;
 }
 
-function ProductRow({ product, onEdit, disabled }) {
+function ProductRow({ product, onEdit, onArchive, disabled }) {
   const mobileDetail = `${formatCategory(product.category)} · ${formatUnit(product.unit)} · ${product.supplierName}`;
   return (
     <tr className={styles.tableRow}>
@@ -65,6 +71,15 @@ function ProductRow({ product, onEdit, disabled }) {
         >
           Редагувати
         </button>
+        <button
+          type="button"
+          className={styles.archiveButton}
+          aria-label={`Архівувати ${product.name}`}
+          disabled={disabled}
+          onClick={(event) => onArchive(product, event.currentTarget)}
+        >
+          Архівувати
+        </button>
       </td>
     </tr>
   );
@@ -82,6 +97,11 @@ export default function ProductsAdminPage() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [created, setCreated] = useState(false);
   const [updated, setUpdated] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const [archivingProduct, setArchivingProduct] = useState(null);
+  const [archiveMessage, setArchiveMessage] = useState('');
+  const [archiveUncertain, setArchiveUncertain] = useState(false);
+  const [archivePending, setArchivePending] = useState(false);
   const [state, setState] = useState({
     status: 'loading',
     data: null,
@@ -93,6 +113,10 @@ export default function ProductsAdminPage() {
   const catalogHeadingRef = useRef(null);
   const addProductRef = useRef(null);
   const returnFocus = useRef(null);
+  const archiveLocked = useRef(false);
+  const archiveCancelRef = useRef(null);
+  const archiveTriggerRef = useRef(null);
+  const archiveRestoreFocus = useRef(false);
 
   useLayoutEffect(() => {
     if (creating || editingProduct || !returnFocus.current) return;
@@ -100,6 +124,17 @@ export default function ProductsAdminPage() {
     returnFocus.current = null;
     (target ?? catalogHeadingRef.current)?.focus();
   }, [creating, editingProduct]);
+
+  useEffect(() => {
+    if (archivingProduct) {
+      archiveCancelRef.current?.focus();
+      return;
+    }
+    if (archiveRestoreFocus.current) {
+      archiveRestoreFocus.current = false;
+      archiveTriggerRef.current?.focus();
+    }
+  }, [archivingProduct]);
 
   useEffect(() => {
     const controller = new globalThis.AbortController();
@@ -177,6 +212,82 @@ export default function ProductsAdminPage() {
     setEditingProduct(product);
   }
 
+  function handleArchive(product, trigger) {
+    setUpdated(false);
+    setArchived(false);
+    archiveTriggerRef.current = trigger ?? null;
+    setArchiveMessage('');
+    setArchiveUncertain(false);
+    setArchivePending(false);
+    setArchivingProduct(product);
+  }
+
+  function handleArchiveCancel() {
+    if (archiveLocked.current || archiveUncertain) return;
+    archiveRestoreFocus.current = true;
+    setArchivingProduct(null);
+    setArchiveMessage('');
+    setArchiveUncertain(false);
+  }
+
+  function handleArchiveDialogKeyDown(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      handleArchiveCancel();
+    }
+  }
+
+  function handleArchiveCheckCatalog() {
+    setArchivingProduct(null);
+    setArchiveMessage('');
+    setArchiveUncertain(false);
+    refreshCatalog();
+    catalogHeadingRef.current?.focus();
+  }
+
+  async function handleArchiveConfirm() {
+    if (archiveLocked.current || archiveUncertain || !archivingProduct) return;
+    const product = archivingProduct;
+    archiveLocked.current = true;
+    setArchivePending(true);
+    setArchiveMessage('');
+    let confirmed = false;
+    try {
+      await adminEndpoints.archiveProduct(product.id);
+      confirmed = true;
+    } catch (error) {
+      if (error?.beforeDispatch) {
+        setArchiveMessage('Не вдалося підготувати запит. Спробуйте ще раз.');
+      } else if (error?.status === 403 || error?.code === 'CSRF_REJECTED') {
+        setArchiveMessage(
+          'Доступ заборонено або не вдалося підтвердити запит.',
+        );
+      } else if (error?.status === 404) {
+        setArchiveMessage(
+          'Продукт уже архівовано або не знайдено. Перевірте каталог.',
+        );
+      } else if (error?.status === 400 || error?.status === 415) {
+        setArchiveMessage('Сервіс відхилив запит. Перевірте дані продукту.');
+      } else if (error?.status !== 401) {
+        setArchiveUncertain(true);
+        setArchiveMessage(
+          'Продукт міг бути архівований. Перевірте каталог перед новою спробою.',
+        );
+      }
+    } finally {
+      archiveLocked.current = false;
+      setArchivePending(false);
+    }
+    if (confirmed) {
+      setArchived(true);
+      setArchivingProduct(null);
+      setArchiveMessage('');
+      setArchiveUncertain(false);
+      refreshCatalog();
+      catalogHeadingRef.current?.focus();
+    }
+  }
+
   function handleClearFilters() {
     setSearch('');
     setCategory(null);
@@ -233,6 +344,7 @@ export default function ProductsAdminPage() {
             onClick={() => {
               setCreated(false);
               setUpdated(false);
+              setArchived(false);
               setCreating(true);
             }}
           >
@@ -243,6 +355,7 @@ export default function ProductsAdminPage() {
 
       {created && <p role="status">Продукт створено.</p>}
       {updated && <p role="status">Продукт оновлено.</p>}
+      {archived && <p role="status">Продукт архівовано.</p>}
       {creating && (
         <ProductForm
           endpoints={adminEndpoints}
@@ -260,6 +373,64 @@ export default function ProductsAdminPage() {
           onUpdated={handleUpdated}
           onCheckCatalog={refreshCatalog}
         />
+      )}
+
+      {archivingProduct && (
+        <div className={styles.dialogBackdrop}>
+          <div
+            className={styles.dialogCard}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="archive-product-title"
+            aria-describedby="archive-product-description"
+            onKeyDown={handleArchiveDialogKeyDown}
+          >
+            <h2 id="archive-product-title">Архівувати продукт?</h2>
+            <p id="archive-product-description">
+              {`Продукт «${archivingProduct.name}» буде архівовано. Залишок: ${formatBalance(archivingProduct.currentStock)} ${formatUnit(archivingProduct.unit)}.`}
+            </p>
+            <p>
+              Продукт більше не буде доступний для активного використання, але
+              залишок, партії та історія руху збережуться без змін.
+            </p>
+            {archiveMessage && (
+              <p className={styles.errorText} role="alert">
+                {archiveMessage}
+              </p>
+            )}
+            <div className={styles.formActions}>
+              {archiveUncertain ? (
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  onClick={handleArchiveCheckCatalog}
+                >
+                  Перевірити каталог
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    ref={archiveCancelRef}
+                    className={styles.clearButton}
+                    disabled={archivePending}
+                    onClick={handleArchiveCancel}
+                  >
+                    Скасувати
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.dangerButton}
+                    disabled={archivePending}
+                    onClick={() => void handleArchiveConfirm()}
+                  >
+                    Архівувати
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       <div className={styles.filters}>
@@ -371,7 +542,12 @@ export default function ProductsAdminPage() {
                           key={product.id}
                           product={product}
                           onEdit={handleEdit}
-                          disabled={creating || editingProduct !== null}
+                          onArchive={handleArchive}
+                          disabled={
+                            creating ||
+                            editingProduct !== null ||
+                            archivingProduct !== null
+                          }
                         />
                       ))}
                     </tbody>

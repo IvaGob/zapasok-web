@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ApiError } from '../../src/api/client.js';
@@ -700,4 +706,216 @@ test('locks duplicate edit submits and never replays an uncertain update', async
     screen.getByRole('heading', { name: 'Продукти' }),
   );
   expect(putCalls(requestFn)).toHaveLength(1);
+});
+
+function deleteCalls(requestFn) {
+  return requestFn.mock.calls.filter(
+    ([, options]) => options?.method === 'DELETE',
+  );
+}
+
+async function openArchive(requestFn, productName) {
+  renderProducts(requestFn);
+  const trigger = await screen.findByRole('button', {
+    name: `Архівувати ${productName}`,
+  });
+  fireEvent.click(trigger);
+  return {
+    trigger,
+    dialog: await screen.findByRole('alertdialog', {
+      name: 'Архівувати продукт?',
+    }),
+  };
+}
+
+test('shows the product name, remaining balance and retention note and focuses cancel', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items));
+  const { dialog } = await openArchive(requestFn, 'Сир твердий');
+  const description = within(dialog).getByText(/буде архівовано/);
+  expect(description.textContent).toContain('Сир твердий');
+  expect(description.textContent).toContain('Залишок: 2,5 кг');
+  expect(within(dialog).getByText(/збережуться без змін/)).toBeTruthy();
+  expect(
+    within(dialog).getByText(
+      /більше не буде доступний для активного використання/,
+    ),
+  ).toBeTruthy();
+  expect(document.activeElement).toBe(
+    within(dialog).getByRole('button', { name: 'Скасувати' }),
+  );
+  expect(deleteCalls(requestFn)).toHaveLength(0);
+});
+
+test('cancels archive without a DELETE request and restores focus to the trigger', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items));
+  const { trigger, dialog } = await openArchive(requestFn, 'Сир твердий');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Скасувати' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(deleteCalls(requestFn)).toHaveLength(0);
+  expect(screen.getByText('Сир твердий')).toBeTruthy();
+  expect(document.activeElement).toBe(trigger);
+});
+
+test('cancels archive with Escape without a DELETE request', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items));
+  const { trigger, dialog } = await openArchive(requestFn, 'Сир твердий');
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(deleteCalls(requestFn)).toHaveLength(0);
+  expect(document.activeElement).toBe(trigger);
+});
+
+test('archives a stocked product over protected DELETE and reloads the catalog', async () => {
+  const reload = listPayload(
+    populatedProductList.items.filter((item) => item.id !== 11),
+    { totalCount: 5, attentionCount: 3 },
+  );
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items))
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce(reload);
+  const { dialog } = await openArchive(requestFn, 'Сир твердий');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(await screen.findByText('Продукт архівовано.')).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+  const [url, options, transportOptions] = deleteCalls(requestFn)[0];
+  expect(url).toBe('/api/products/11');
+  expect(options.redirect).toBe('error');
+  expect(transportOptions.protectedWrite).toBe(true);
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Продукти' }),
+  );
+  expect(requestFn).toHaveBeenCalledTimes(3);
+});
+
+test('keeps the archive dialog and product context after a denied write', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items))
+    .mockRejectedValueOnce(new ApiError('http', '', { status: 403 }));
+  const { dialog } = await openArchive(requestFn, 'Сир твердий');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  const message = await within(dialog).findByText(
+    'Доступ заборонено або не вдалося підтвердити запит.',
+  );
+  expect(message).toBeTruthy();
+  expect(screen.getByRole('alertdialog')).toBe(dialog);
+  expect(
+    within(dialog).getByRole('button', { name: 'Архівувати' }).disabled,
+  ).toBe(false);
+  expect(
+    within(dialog).getByRole('button', { name: 'Скасувати' }).disabled,
+  ).toBe(false);
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+});
+
+test('keeps archive retryable when the request was not dispatched', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items))
+    .mockRejectedValueOnce(
+      Object.assign(new ApiError('transport', ''), { beforeDispatch: true }),
+    );
+  const { dialog } = await openArchive(requestFn, 'Сир твердий');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(
+    await within(dialog).findByText(
+      'Не вдалося підготувати запит. Спробуйте ще раз.',
+    ),
+  ).toBeTruthy();
+  expect(screen.getByRole('alertdialog')).toBe(dialog);
+  expect(
+    within(dialog).getByRole('button', { name: 'Архівувати' }).disabled,
+  ).toBe(false);
+  expect(
+    within(dialog).queryByRole('button', { name: 'Перевірити каталог' }),
+  ).toBeNull();
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+});
+
+test('never replays a lost archive response and offers a catalog check instead', async () => {
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items))
+    .mockRejectedValueOnce(new ApiError('transport', ''))
+    .mockResolvedValueOnce(listPayload(populatedProductList.items));
+  const { dialog } = await openArchive(requestFn, 'Сир твердий');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Архівувати' }));
+  expect(
+    await within(dialog).findByText(
+      'Продукт міг бути архівований. Перевірте каталог перед новою спробою.',
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Архівувати' }),
+  ).toBeNull();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Скасувати' }),
+  ).toBeNull();
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Перевірити каталог' }),
+  );
+  expect(await screen.findByText('Показано 6 з 6')).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Продукти' }),
+  );
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+});
+
+test('locks duplicate archive confirms to a single DELETE', async () => {
+  const submission = deferred();
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items))
+    .mockReturnValueOnce(submission.promise)
+    .mockResolvedValueOnce(listPayload(populatedProductList.items));
+  const { dialog } = await openArchive(requestFn, 'Сир твердий');
+  const confirm = within(dialog).getByRole('button', { name: 'Архівувати' });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+  submission.resolve(null);
+  expect(await screen.findByText('Продукт архівовано.')).toBeTruthy();
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+});
+
+test('cancel once then archives the stocked fixture (independent check)', async () => {
+  const reload = listPayload(
+    populatedProductList.items.filter((item) => item.id !== 11),
+    { totalCount: 5, attentionCount: 3 },
+  );
+  const requestFn = vi
+    .fn()
+    .mockResolvedValueOnce(listPayload(populatedProductList.items))
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce(reload);
+  const { trigger, dialog } = await openArchive(requestFn, 'Сир твердий');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Скасувати' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(deleteCalls(requestFn)).toHaveLength(0);
+  expect(document.activeElement).toBe(trigger);
+  expect(screen.getByText('Сир твердий')).toBeTruthy();
+
+  fireEvent.click(trigger);
+  const reopened = await screen.findByRole('alertdialog', {
+    name: 'Архівувати продукт?',
+  });
+  fireEvent.click(within(reopened).getByRole('button', { name: 'Архівувати' }));
+  expect(await screen.findByText('Продукт архівовано.')).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(deleteCalls(requestFn)).toHaveLength(1);
+  expect(deleteCalls(requestFn)[0][0]).toBe('/api/products/11');
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Продукти' }),
+  );
 });

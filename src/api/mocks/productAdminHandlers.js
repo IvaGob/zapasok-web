@@ -6,6 +6,7 @@ import {
   productMetrics,
   productNotFound,
 } from './receiptHandlers.js';
+import { isArchivedProduct, markProductArchived } from './stockHandlers.js';
 
 const headers = { 'Cache-Control': 'no-store' };
 
@@ -42,6 +43,35 @@ function syncTodayAfterProductEdit(inventory, product, oldName) {
     (today.summary.expiringTodayCount ?? 0) +
     (today.summary.useFirstCount ?? 0) +
     (today.summary.lowStockCount ?? 0);
+}
+
+function syncTodayAfterProductArchive(inventory, product) {
+  const today = inventory.today;
+  if (!today) return;
+  const matches = (item) =>
+    item.productId === product.id && item.productName === product.name;
+  today.lowStock = (today.lowStock ?? []).filter((item) => !matches(item));
+  today.expiringToday = (today.expiringToday ?? []).filter(
+    (item) => !matches(item),
+  );
+  today.useFirst = (today.useFirst ?? []).filter((item) => !matches(item));
+  const banner = today.purchaseBanner;
+  if (banner?.urgentNotice && matches(banner.urgentNotice)) {
+    delete banner.urgentNotice;
+  }
+  if (today.consumptionChart && matches(today.consumptionChart)) {
+    delete today.consumptionChart;
+  }
+  today.summary = {
+    ...today.summary,
+    expiringTodayCount: today.expiringToday.length,
+    useFirstCount: today.useFirst.length,
+    lowStockCount: today.lowStock.length,
+  };
+  today.alertsCount =
+    today.summary.expiringTodayCount +
+    today.summary.useFirstCount +
+    today.summary.lowStockCount;
 }
 
 export function createProductAdminHandlers(
@@ -199,7 +229,9 @@ export function createProductAdminHandlers(
         const supplier = inventory.suppliers.find(
           ({ id }) => id === draft.supplierId,
         );
-        if (!existing || !supplier) return productNotFound();
+        if (!existing || !supplier || isArchivedProduct(inventory, productId)) {
+          return productNotFound();
+        }
         const oldName = existing.name;
         const existingDetail = inventory.details[productId];
         const { supplierId, initialDailyConsumption, defaultShelfLifeDays } =
@@ -280,6 +312,40 @@ export function createProductAdminHandlers(
         }
         syncTodayAfterProductEdit(inventory, existing, oldName);
         return HttpResponse.json(existing, { status: 200, headers });
+      },
+    ),
+    http.delete(
+      `${origin}/api/products/:id`,
+      ({ cookies, request, params }) => {
+        const sessionId = cookies[sessionCookieName];
+        const denied = ownerProblem(sessionId);
+        if (denied) return denied;
+        if (
+          !scenario.allowsCsrf(
+            sessionId,
+            cookies['__Host-zapasok-csrf'],
+            request.headers.get('X-XSRF-TOKEN'),
+          )
+        ) {
+          return mockAuthProblem('CSRF_REJECTED');
+        }
+        if (request.url.includes('?')) return mockAuthProblem('BAD_REQUEST');
+
+        const productId = Number(params.id);
+        if (
+          !Number.isSafeInteger(productId) ||
+          productId < 1 ||
+          String(productId) !== params.id
+        ) {
+          return productNotFound();
+        }
+        const existing = inventory.products.find(({ id }) => id === productId);
+        if (!existing || isArchivedProduct(inventory, productId)) {
+          return productNotFound();
+        }
+        markProductArchived(inventory, productId);
+        syncTodayAfterProductArchive(inventory, existing);
+        return new HttpResponse(null, { status: 204, headers });
       },
     ),
   ];

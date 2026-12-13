@@ -1,6 +1,28 @@
 import { http, HttpResponse } from 'msw';
 import { mockAuthProblem, sessionCookieName } from './authHandlers.js';
 
+export function isArchivedProduct(inventory, productId) {
+  const archived = inventory?.archivedProductIds;
+  if (!archived) return false;
+  if (typeof archived.has === 'function') return archived.has(productId);
+  if (Array.isArray(archived)) return archived.includes(productId);
+  return false;
+}
+
+export function markProductArchived(inventory, productId) {
+  if (
+    !inventory.archivedProductIds ||
+    typeof inventory.archivedProductIds.has !== 'function'
+  ) {
+    inventory.archivedProductIds = new Set(
+      Array.isArray(inventory.archivedProductIds)
+        ? inventory.archivedProductIds
+        : [],
+    );
+  }
+  inventory.archivedProductIds.add(productId);
+}
+
 const jsonHeaders = { 'Cache-Control': 'no-store' };
 
 const validCategories = new Set([
@@ -304,8 +326,13 @@ export function createStockHandlers(
       const search = (url.searchParams.get('search') ?? '')
         .trim()
         .toLowerCase();
+      const activeProducts = inventory
+        ? inventory.products.filter(
+            (item) => !isArchivedProduct(inventory, item.id),
+          )
+        : null;
       const source = inventory
-        ? inventory.products
+        ? activeProducts
         : response === 'empty'
           ? emptyProductList.items
           : populatedProducts;
@@ -318,8 +345,8 @@ export function createStockHandlers(
       });
       const counts = inventory
         ? {
-            totalCount: inventory.products.length,
-            attentionCount: inventory.products.filter(
+            totalCount: activeProducts.length,
+            attentionCount: activeProducts.filter(
               (item) => item.status !== 'OK',
             ).length,
           }
@@ -343,7 +370,9 @@ export function createStockHandlers(
       }
       const id = Number(rawId);
       const detail = inventory
-        ? inventory.details[id]
+        ? isArchivedProduct(inventory, id)
+          ? undefined
+          : inventory.details[id]
         : response === 'empty'
           ? undefined
           : productDetails[id];

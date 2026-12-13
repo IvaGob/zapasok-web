@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { mockAuthProblem, sessionCookieName } from './authHandlers.js';
 import { createMockInventory, mockSuppliers } from './receiptHandlers.js';
+import { isArchivedProduct } from './stockHandlers.js';
 
 const jsonHeaders = { 'Cache-Control': 'no-store' };
 const csvHeader =
@@ -39,6 +40,7 @@ export function buildPurchasePlan(inventory) {
   );
 
   for (const product of inventory.products ?? []) {
+    if (isArchivedProduct(inventory, product.id)) continue;
     const quantity = recommendedQuantity(product);
     if (!(quantity > 0)) continue;
     const supplierInfo = supplierDirectory.get(product.supplierId);

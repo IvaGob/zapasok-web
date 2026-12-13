@@ -42,3 +42,23 @@ Evidence: `.sdd/logs/008-products-administration/runs/abdd5d98461c412ea9c58f9b54
 - npx vitest run tests/unit/productAdmin.test.js tests/component/ProductsAdminPage.test.jsx -> 56 passed (35 unit + 21 component), exit 0
 - npx prettier --check <touched files> -> exit 0
 - npx eslint <touched files> -> exit 0
+
+## T004 — 2026-12-13T00:22:06+00:00
+
+Developer: T004 complete: accessible archive alertdialog in ProductsAdminPage names the product, shows remaining balance (formatBalance), states active-use ends but stock/batches/history are retained, focuses Cancel initially, restores trigger focus on cancel/Escape, locks duplicate confirms, and distinguishes pre-dispatch, denied, 404/400/415 and uncertain lost-response outcomes without auto-replay. Protected DELETE /api/products/{id} (strict empty-204 decode, CSRF proof scoping) archives stocked products in mocks while retaining records/batches/balances/movements; archived products are excluded from Stock counts/detail, Receipt/Shift targets, matching Today entries, and Purchase groups/CSV. Products API remains the provisional mock-first contract; full verification left to Ralph.
+
+Reviewer: Independent review supports acceptance. The implementation provides an accessible Ukrainian confirmation naming the product and remaining balance, protects DELETE /api/products/{id} with the canonical same-origin proof flow, accepts only an empty 204 as success, prevents duplicate submission and automatic replay after uncertain outcomes, and handles cancellation, denied writes, lost responses, and empty 204 responses. Archived products are excluded from active counts, detail, selectors, Receipt and Shift targets, linked Today entries, Purchase groups, and CSV output, while stocked records, batches, movements, and balances remain unchanged. Independent checks passed for writes, inventory, build, lint, and formatting. No explicit focus-trap requirement is specified for T004; keyboard-focus inspection is assigned to T005, so this is informational rather than blocking.
+
+Independent checks: 5 commands passed (including any expected-negative probes); see local logs.
+
+Evidence: `.sdd/logs/008-products-administration/runs/5b6c737b42c1440cab76d385c0df55a1/T004/attempt-1` (local logs)
+
+- tests/component/ProductsAdminPage.test.jsx: 30 passed (9 new archive tests: name/balance/retention dialog, focus on Скасувати, cancel+Escape with 0 DELETE, success 1 protected DELETE /api/products/11, denied 403, beforeDispatch retryable, lost-response no replay, duplicate-confirm lock, cancel-once-then-archive)
+- tests/unit/productAdmin.test.js + component: 84 passed (stocked archive retention, 401/403/CSRF denials, 12 proof-scope near-misses, non-204/non-empty-204 rejection, Receipt/Shift/Today/Purchase+CSV exclusion)
+- Affected suites (purchaseEndpoints, purchaseHandlers, receiptEndpoints, receiptHandlers, shiftEndpoints, shiftHandlers, stockEndpoints, todayEndpoints): 280 passed
+- Post-prettier re-run (productAdmin + component + handlers/endpoints): 7 files, 250 passed
+- eslint --max-warnings 0 on 12 touched files: clean; prettier --check: all matched files pass
+- npm run build: succeeded (152 modules)
+- Independent check: cancel => 0 DELETE + trigger focus restored; then archive stocked Сир твердий/Борошно пшеничне => active detail 404, retained product/detail/batch/movement quantities unchanged
+- Evidence file: .sdd/logs/008-products-administration/runs/5b6c737b42c1440cab76d385c0df55a1/T004/attempt-1/T004-evidence.md
+- git status: only the 12 expected files modified; tasks.md/progress.md/docs/controller untouched; no commits made

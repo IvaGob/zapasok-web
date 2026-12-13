@@ -39,6 +39,7 @@ function setup() {
   );
   return {
     inventory,
+    scenario,
     open(role) {
       const jar = createMockBrowser(
         origin,
@@ -485,4 +486,258 @@ test('independent check: create then edit a seeded stocked product and compare a
   expect(detail.recentMovements.map(({ id }) => id)).toEqual([
     9003, 9002, 9001,
   ]);
+});
+
+test('archives a stocked product while retaining balances, batches and history', async () => {
+  const { inventory, open } = setup();
+  const { admin, stock } = open('Owner');
+  const target = inventory.products.find(({ id }) => id === 14);
+  const productBefore = globalThis.structuredClone(target);
+  const detailBefore = globalThis.structuredClone(inventory.details[14]);
+  const beforeList = await stock.listProducts();
+  const archived = await admin.archiveProduct(14);
+  expect(archived).toBeNull();
+  expect(inventory.archivedProductIds.has(14)).toBe(true);
+  expect(target).toEqual(productBefore);
+  expect(inventory.details[14]).toEqual(detailBefore);
+  expect(detailBefore.batches.map(({ id }) => id)).toEqual([1401]);
+  expect(detailBefore.recentMovements.map(({ id }) => id)).toEqual([9101]);
+  const afterList = await stock.listProducts();
+  expect(afterList.items.map(({ id }) => id)).not.toContain(14);
+  expect(afterList.totalCount).toBe(beforeList.totalCount - 1);
+  expect(afterList.attentionCount).toBe(beforeList.attentionCount - 1);
+  expect(afterList.items).toHaveLength(beforeList.items.length - 1);
+  await expect(stock.getProduct(14)).rejects.toMatchObject({ status: 404 });
+  await expect(admin.archiveProduct(14)).rejects.toMatchObject({ status: 404 });
+  await expect(
+    admin.updateProduct(14, editDraftFor(target)),
+  ).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(target).toEqual(productBefore);
+  expect(inventory.details[14]).toEqual(detailBefore);
+});
+
+test('requires Owner and proof for archive without mutating inventory', async () => {
+  const { inventory, open } = setup();
+  const original = globalThis.structuredClone(inventory);
+  const visitor = open();
+  const employee = open('Employee');
+  const owner = open('Owner');
+  await expect(visitor.admin.archiveProduct(14)).rejects.toMatchObject({
+    status: 401,
+  });
+  await expect(employee.admin.archiveProduct(14)).rejects.toMatchObject({
+    status: 403,
+    code: 'FORBIDDEN',
+  });
+  await expect(
+    owner.client('/api/products/14', { method: 'DELETE' }),
+  ).rejects.toMatchObject({ status: 403, code: 'CSRF_REJECTED' });
+  expect(inventory).toEqual(original);
+  expect(inventory.archivedProductIds.has(14)).toBe(false);
+});
+
+test.each([
+  ['/api/products/14', 'DELETE', true],
+  ['/api/products/14?debug=1', 'DELETE', false],
+  ['/api/products/14/', 'DELETE', false],
+  ['/api/products/14/extra', 'DELETE', false],
+  ['/api/products/014', 'DELETE', false],
+  ['/api/products/0', 'DELETE', false],
+  ['/api/products/+14', 'DELETE', false],
+  ['/api/products/1/4', 'DELETE', false],
+  ['https://foreign.test/api/products/14', 'DELETE', false],
+  ['/api/products/14', 'POST', false],
+  ['/api/products/14', 'PATCH', false],
+  ['/api/products/14', 'GET', false],
+])('scopes archive proof for %s %s', async (url, method, withProof) => {
+  const fetchImpl = vi.fn(
+    async () => new globalThis.Response(null, { status: 204 }),
+  );
+  const client = createApiClient({ fetchImpl });
+  const response = client(url, { method }, { protectedWrite: true });
+  if (withProof) {
+    await expect(response).rejects.toMatchObject({ beforeDispatch: true });
+    expect(fetchImpl.mock.calls[0][0]).toBe('/api/auth/csrf');
+  } else {
+    await response;
+    expect(fetchImpl.mock.calls[0][0]).toBe(url);
+    expect(fetchImpl.mock.calls[0][1].headers.has('X-XSRF-TOKEN')).toBe(false);
+  }
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
+
+test('does not confirm archive from a non-empty or non-204 success', async () => {
+  const { inventory, open } = setup();
+  const before = globalThis.structuredClone(inventory);
+  // A real Response cannot carry a body with status 204, so serve an
+  // unexpected 200 instead and prove the success is not confirmed.
+  server.use(
+    http.delete(`${origin}/api/products/14`, async () => {
+      return HttpResponse.text('archived', { status: 200 });
+    }),
+  );
+  const { admin } = open('Owner');
+  await expect(admin.archiveProduct(14)).rejects.toMatchObject({
+    status: 200,
+    kind: 'decode',
+  });
+
+  // A non-empty 204 delivered through a stub fetch proves the strict
+  // byte-length check itself: the success must be rejected, not confirmed.
+  const bytes = new globalThis.TextEncoder().encode('archived');
+  const stubFetch = async (url, options) => {
+    if (url === '/api/auth/csrf') {
+      return new globalThis.Response(
+        JSON.stringify({ token: 'stub-proof-token' }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
+    }
+    expect(options.method).toBe('DELETE');
+    expect(new globalThis.Headers(options.headers).get('X-XSRF-TOKEN')).toBe(
+      'stub-proof-token',
+    );
+    return {
+      ok: true,
+      status: 204,
+      headers: new globalThis.Headers(),
+      arrayBuffer: async () => bytes.buffer,
+      text: async () => 'archived',
+    };
+  };
+  const client = createApiClient({ fetchImpl: stubFetch });
+  const stubbedAdmin = createProductAdminEndpoints(client);
+  await expect(stubbedAdmin.archiveProduct(14)).rejects.toMatchObject({
+    status: 204,
+    kind: 'decode',
+  });
+  expect(inventory).toEqual(before);
+  expect(inventory.archivedProductIds.has(14)).toBe(false);
+});
+
+test('excludes an archived product from Receipt targets without mutating inventory', async () => {
+  const { createReceiptEndpoints } =
+    await import('../../src/api/receiptEndpoints.js');
+  const { createReceiptHandlers } =
+    await import('../../src/api/mocks/receiptHandlers.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createReceiptHandlers(scenario, { origin, inventory }));
+  const { admin, client } = open('Owner');
+  const receipts = createReceiptEndpoints(client);
+  const draft = {
+    productId: 14,
+    quantity: 30,
+    receivedDate: '2026-12-12',
+    expiryDate: '2027-01-12',
+  };
+  await admin.archiveProduct(14);
+  const before = globalThis.structuredClone(inventory);
+  await expect(receipts.createReceipt(draft)).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(inventory).toEqual(before);
+});
+
+test('excludes an archived product from Shift targets without mutating inventory', async () => {
+  const { createShiftEndpoints } =
+    await import('../../src/api/shiftEndpoints.js');
+  const { createShiftHandlers } =
+    await import('../../src/api/mocks/shiftHandlers.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createShiftHandlers(scenario, { origin, inventory }));
+  const { admin, client } = open('Owner');
+  const shift = createShiftEndpoints(client);
+  await admin.archiveProduct(14);
+  const before = globalThis.structuredClone(inventory);
+  await expect(
+    shift.closeShift({
+      items: [{ productId: 14, usedQuantity: 1, spoiledQuantity: 0 }],
+    }),
+  ).rejects.toMatchObject({ status: 404 });
+  expect(inventory).toEqual(before);
+});
+
+test('removes only matching Today entries when a stocked product is archived', async () => {
+  const { createTodayEndpoints } =
+    await import('../../src/api/todayEndpoints.js');
+  const { createTodayHandlers } =
+    await import('../../src/api/mocks/todayHandlers.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createTodayHandlers(scenario, { origin, inventory }));
+  const { admin, client } = open('Owner');
+  const today = createTodayEndpoints(client);
+  const before = await today.getToday();
+  expect(before.alertsCount).toBe(5);
+  expect(before.summary).toMatchObject({
+    expiringTodayCount: 2,
+    useFirstCount: 1,
+    lowStockCount: 2,
+  });
+
+  await admin.archiveProduct(14);
+  const afterFlour = await today.getToday();
+  expect(afterFlour.lowStock.map(({ productId }) => productId)).toEqual([15]);
+  expect(afterFlour.lowStock[0].productName).toBe('Цукор білий');
+  expect(afterFlour.summary.lowStockCount).toBe(1);
+  expect(afterFlour.alertsCount).toBe(4);
+  expect(afterFlour.purchaseBanner.urgentNotice).toBeUndefined();
+  expect(afterFlour.consumptionChart).toBeUndefined();
+  expect(afterFlour.expiringToday).toEqual(before.expiringToday);
+  expect(afterFlour.useFirst).toEqual(before.useFirst);
+
+  // Today reuses ids with different names: archiving stock id 11
+  // «Сир твердий» must not remove the Today entry for
+  // id 11 «Молоко пастеризоване».
+  await admin.archiveProduct(11);
+  const afterCheese = await today.getToday();
+  expect(
+    afterCheese.expiringToday.map(({ productName }) => productName),
+  ).toContain('Молоко пастеризоване');
+  expect(afterCheese.summary).toEqual(afterFlour.summary);
+  expect(afterCheese.alertsCount).toBe(afterFlour.alertsCount);
+  expect(afterCheese.lowStock).toEqual(afterFlour.lowStock);
+});
+
+test('excludes an archived product from Purchase groups and CSV', async () => {
+  const { createPurchaseHandlers } =
+    await import('../../src/api/mocks/purchaseHandlers.js');
+  const { inventory, scenario, open } = setup();
+  server.use(...createPurchaseHandlers(scenario, { origin, inventory }));
+  const { admin, fetchImpl } = open('Owner');
+
+  const planBefore = buildPurchasePlan(inventory);
+  const flourBefore = planBefore.suppliers
+    .flatMap(({ items }) => items)
+    .find(({ productId }) => productId === 14);
+  expect(flourBefore).toBeTruthy();
+  const responseBefore = await fetchImpl(`${origin}/api/purchase/csv`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+  const csvBefore = await responseBefore.text();
+  expect(csvBefore).toContain('Борошно пшеничне');
+
+  await admin.archiveProduct(14);
+
+  const planAfter = buildPurchasePlan(inventory);
+  expect(planAfter.itemsCount).toBe(planBefore.itemsCount - 1);
+  expect(
+    planAfter.suppliers
+      .flatMap(({ items }) => items)
+      .map(({ productId }) => productId),
+  ).not.toContain(14);
+  const responseAfter = await fetchImpl(`${origin}/api/purchase/csv`, {
+    method: 'GET',
+    credentials: 'include',
+  });
+  const csvAfter = await responseAfter.text();
+  expect(csvAfter).not.toContain('Борошно пшеничне');
+  const unrelated = planBefore.suppliers
+    .flatMap(({ items }) => items)
+    .find(({ productId }) => productId !== 14);
+  expect(csvAfter).toContain(unrelated.productName);
 });

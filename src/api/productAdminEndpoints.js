@@ -170,5 +170,24 @@ export function createProductAdminEndpoints(request) {
         },
       );
     },
+    archiveProduct(productId) {
+      return request(
+        `/api/products/${productId}`,
+        {
+          method: 'DELETE',
+          redirect: 'error',
+        },
+        {
+          protectedWrite: true,
+          mapProblem: mapProductProblem,
+          decodeSuccess(bytes, metadata) {
+            if (metadata.status !== 204 || bytes.byteLength !== 0) {
+              throw new TypeError('Expected empty 204 archive response');
+            }
+            return null;
+          },
+        },
+      );
+    },
   };
 }

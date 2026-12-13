@@ -39,7 +39,7 @@ For T002–T004, test each operation before wiring it through `src/api/productAd
 
 ## Phase 5 — US3 · Archive products (P2)
 
-- [ ] T004 [US3] Add accessible confirmation by name with remaining balance in `src/pages/ProductsAdminPage.jsx`.
+- [x] T004 [US3] Add accessible confirmation by name with remaining balance in `src/pages/ProductsAdminPage.jsx`.
   - Prerequisites — T003.
   - Test cancellation, denied writes, lost response and empty 204 from protected DELETE /api/products/{id}.
   - Retain records and history even with stock.
