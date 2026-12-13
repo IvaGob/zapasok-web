@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: zapasOk Purchase Management
+  version: 0.1.0
+  description: >
+    Provisional. Maintainer approved for MSW development only on 2026-12-12.
+    Live integration requires pending backend agreement and resolution of
+    Employee data exposure risks.
+    Both reads require an authenticated Owner. No path or query parameters,
+    request bodies, CSRF proof or field validation errors. All responses use
+    Cache-Control no-store.
+security:
+  - SessionCookie: []
+paths:
+  /api/purchase:
+    get:
+      operationId: getPurchasePlan
+      summary: Read the current Owner purchase plan in supplier order
+      responses:
+        '200':
+          description: Current plan. Zero totals and an empty suppliers array mean no recommendations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchasePlanRs'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/purchase/csv:
+    get:
+      operationId: exportPurchaseCsv
+      summary: Download a freshly calculated Owner purchase plan
+      responses:
+        '200':
+          description: |
+            UTF-8 CSV attachment. One row per item with Ukrainian units and Так/Ні urgency.
+            An empty plan produces just the header.
+            Постачальник,Телефон,Днів доставки,Продукт,Кількість,Одиниця,Терміново
+          headers:
+            Content-Disposition:
+              required: true
+              description: Attachment with a dated filename.
+              schema:
+                type: string
+              example: 'attachment; filename="purchase-2026-12-12.csv"'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  securitySchemes:
+    SessionCookie:
+      $ref: ./authentication.openapi.yaml#/components/securitySchemes/SessionCookie
+  responses:
+    Unauthorized:
+      description: Missing or expired session.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Owner role required.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    InternalServerError:
+      description: Unexpected service failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+  schemas:
+    PurchaseItemRs:
+      type: object
+      required: [productId, productName, quantity, unit, urgent]
+      properties:
+        productId: { type: integer, format: int64 }
+        productName: { type: string }
+        quantity: { type: number }
+        unit:
+          type: string
+          enum: [KG, L, PCS]
+        urgent: { type: boolean }
+    SupplierPurchaseCardRs:
+      type: object
+      required:
+        [supplierId, supplierName, phone, deliveryDays, items, formattedMessage]
+      properties:
+        supplierId: { type: integer, format: int64 }
+        supplierName: { type: string }
+        phone: { type: string }
+        deliveryDays: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PurchaseItemRs' }
+        formattedMessage: { type: string }
+    PurchasePlanRs:
+      type: object
+      required: [generatedAt, suppliersCount, itemsCount, suppliers]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        suppliersCount: { type: integer }
+        itemsCount: { type: integer }
+        suppliers:
+          type: array
+          items: { $ref: '#/components/schemas/SupplierPurchaseCardRs' }
+    ApiError:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, example: 'about:blank' }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string }
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+        retry: { $ref: '#/components/schemas/RetryInfo' }
+    RetryInfo:
+      type: object
+      required: [retryAfterSeconds]
+      properties:
+        retryAfterSeconds: { type: integer, format: int64, minimum: 1 }
